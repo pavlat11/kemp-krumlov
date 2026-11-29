@@ -263,6 +263,26 @@ try {
     $nast = kk_kv('rez.nast', []);
     if (!$ja && $r['mista'] && array_intersect($r['mista'], (array) ($nast['vyp'] ?? []))) kk_chyba('obsazeno', 409);
     if (!$ja) {
+      /* minimální počet kusů a období rezervace podle nastavení – pod limitem / mimo období se nerezervuje, stačí přijet */
+      $poc = [];
+      foreach ($r['mista'] as $m) { $t = explode('-', $m)[0]; $poc[$t] = ($poc[$t] ?? 0) + 1; }
+      foreach ((array) ($r['dalsi'] ?? []) as $t => $n) if ((int) $n > 0) $poc[(string) $t] = ($poc[(string) $t] ?? 0) + (int) $n;
+      $cpol = []; foreach ((array) (kk_cenik()['polozky'] ?? []) as $p) if (isset($p['k'])) $cpol[$p['k']] = $p;
+      $noci = []; for ($d = $od; $d < $do; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $noci[] = substr($d, 5); if (!$noci) $noci = [substr($od, 5)];
+      foreach ($poc as $t => $n) {
+        $p = $cpol[$t] ?? [];
+        if (($p['kat'] ?? '') !== 'ubytovani') continue;
+        if (isset($p['rez']) && (int) $p['rez'] === 0) kk_chyba(($p['n'] ?? $t) . ': bez rezervace – stačí přijet.');
+        $min = (int) ($p['minKs'] ?? 0);
+        if ($min > 1 && $n < $min) kk_chyba(($p['n'] ?? $t) . ': rezervace až od ' . $min . ' ks, při menším počtu stačí přijet.');
+        $o = $nast['rezObd'][$t] ?? null;
+        if (is_array($o) && preg_match('/^\d\d-\d\d$/', $o['od'] ?? '') && preg_match('/^\d\d-\d\d$/', $o['do'] ?? '')) {
+          $v = false; foreach ($noci as $md) if ($o['od'] <= $o['do'] ? ($md >= $o['od'] && $md <= $o['do']) : ($md >= $o['od'] || $md <= $o['do'])) { $v = true; break; }
+          if (!$v) kk_chyba(($p['n'] ?? $t) . ': v tomto termínu není potřeba rezervace – stačí přijet.');
+        }
+      }
+    }
+    if (!$ja) {
       /* cenu, zálohu a stav počítá server podle ceníku a nastavení – z webu se jen převezme, co host vybral */
       if (isset($r['casti'])) { $cc = []; foreach ((array) $r['casti'] as $u) if (is_array($u) && count($u) === 2 && kk_datum($u[0]) && kk_datum($u[1]) && $u[0] < $u[1]) $cc[] = [$u[0], $u[1]];
         if ($cc && in_array([$od, $do], $cc, true)) $r['casti'] = $cc; else unset($r['casti']); }

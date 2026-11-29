@@ -178,7 +178,7 @@ if(tb){
   ['osoby','ubytovani','doplnky'].forEach(function(kat){
     var pol=KKC.kat(kat).filter(function(p){return p.skryt!==1});if(!pol.length)return;
     var o=HZ?hlav(L('Sezóna')+'<small>'+esc(sez)+'</small>',L('Mimo sezónu')):hlav(L('Cena'));
-    pol.forEach(function(p){var pozn=p.pozn?L(p.pozn):'';if(p.luzka)pozn=(pozn?pozn+', ':'')+L('kapacita')+' '+p.luzka;o+=rad(p.n,pozn,KKC.t(p.k,'a'),HZ?KKC.t(p.k,'b'):null)});
+    pol.forEach(function(p){var pozn=p.pozn?L(p.pozn):'';if(p.luzka)pozn=(pozn?pozn+', ':'')+L('kapacita')+' '+p.luzka;var rr=rad(p.n,pozn,KKC.t(p.k,'a'),HZ?KKC.t(p.k,'b'):null);if(kat==='ubytovani')rr=rr.replace('</span>','<small class="ck-rzp" data-rzp="'+p.k+'" hidden></small></span>');o+=rr});
     if(kat==='ubytovani')o+='<div class="ck-sub ck-pozor">'+esc(L('Důležité'))+'<small>'+esc(L('Rezervaci je nutné vyzvednout v den příjezdu do 17:00, jinak se ruší.'))+'</small></div>';
     h+=sek(kat,C.kategorie[kat].n,kat==='osoby'||kat==='ubytovani'?L('za noc'):'',o)});
   var lo=KKC.kat('lode').filter(function(p){return p.skryt!==1});
@@ -190,6 +190,7 @@ if(tb){
   var sv=KKC.slevyText(),top='<nav class="ck-nav" aria-label="'+esc(L('Části ceníku'))+'">'+S.map(function(x){return '<a href="#ck-'+x[0]+'">'+svg(x[0])+esc(x[1])+'</a>'}).join('')+'</nav>'+
     (sv?'<div class="ck-sl"><b>'+esc(L('Delší pobyt = levnější'))+'</b><span>'+sv.split(' · ').map(function(x){return '<i>'+esc(x)+'</i>'}).join('')+'</span></div>':'');
   var tab=tb.closest('table'),box=document.createElement('div');box.className='ck';box.innerHTML=top+h;tab.parentNode.insertBefore(box,tab);tab.remove();
+  setTimeout(function(){if(!window.KKR||!KKR.rezPozn)return;[].forEach.call(box.querySelectorAll('[data-rzp]'),function(e){var t=KKR.rezPozn(e.dataset.rzp);if(t){e.textContent=t;e.hidden=false}})},0);
   box.querySelector('.ck-nav').addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;e.preventDefault();var t=box.querySelector(a.getAttribute('href'));if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
   var no=document.querySelector('#rzPrice .note');if(no)no.textContent=L('Ceny jsou za noc, u lodí za loď a den. Místní poplatek je v ceně za osobu.');
 }
@@ -349,6 +350,19 @@ var R=window.KKR={
  /* režim pro každý typ zvlášť: 'poptavka' (potvrzuje obsluha) nebo 'ihned' */
  nast:function(){var n=cti(KN,{}),z=n.rezim,r={};['chatka','podsad','teepee','stan','karavan'].forEach(function(k){r[k]=(typeof z==='string'?z:(z||{})[k])==='ihned'?'ihned':'poptavka'});n.rezim=r;return n},
  /* stav nové rezervace z webu: potvrzená jen když všechna vybraná místa mají okamžitou rezervaci */
+ /* období, kdy je u typu ubytování potřeba rezervace (Rezervace → Nastavení → Jak se rezervuje); bez období = celou dobu.
+    od/do ve tvaru MM-DD, platí každý rok; může přecházet přes Nový rok */
+ rezObd:function(k){var o=(R.nast().rezObd||{})[k];return o&&/^\d\d-\d\d$/.test(o.od||'')&&/^\d\d-\d\d$/.test(o.do||'')?o:null},
+ vObd:function(k,d){var o=R.rezObd(k);if(!o||!d)return true;var md=String(d).slice(5,10);return o.od<=o.do?(md>=o.od&&md<=o.do):(md>=o.od||md<=o.do)},
+ /* potřebuje pobyt rezervaci? aspoň jedna noc v období */
+ obdPotreba:function(k,od,dk){if(!R.rezObd(k))return true;if(!od||!dk)return true;var n=R.noci(od,dk);if(!n.length)n=[od];return n.some(function(d){return R.vObd(k,d)})},
+ obdText:function(k){var o=R.rezObd(k);if(!o)return '';var f=function(s){return (+s.slice(3))+'. '+(+s.slice(0,2))+'.'};return f(o.od)+' – '+f(o.do)},
+ /* poznámka pro web (ceník, rezervace): kdy není potřeba rezervace */
+ rezPozn:function(k){var p=window.KKC&&KKC.p(k);if(!p)return '';var L=window.KKL&&KKL.t?function(x){return KKL.t(x)}:function(x){return x},a=[];
+  if(p.rez===0)return L('Bez rezervace – stačí přijet.');
+  var ob=R.obdText(k);if(ob)a.push(L('Rezervace jen')+' '+ob+', '+L('jindy není potřeba – stačí přijet.'));
+  if(+p.minKs>1)a.push(L('Rezervace až od')+' '+p.minKs+' '+L('ks, při menším počtu není potřeba – stačí přijet.'));
+  return a.join(' ')},
  stavWeb:function(mista,dalsi){var z=R.nast().rezim,k=[];(mista||[]).forEach(function(m){k.push(m.split('-')[0])});Object.keys(dalsi||{}).forEach(function(t){if(+dalsi[t]>0)k.push(t)});return k.length&&k.every(function(t){return z[t]==='ihned'})?'pot':'pop'},
  /* ---- šablony e-mailů (úprava v Rezervace → Nastavení; server je použije při odesílání) ---- */
  SABL_TYPY:[

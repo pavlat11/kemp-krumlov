@@ -3494,6 +3494,7 @@ footer.ft .ft-col a,footer.ft .ft-col>span{display:block;width:max-content;max-w
 .ck-r .ck-1{grid-column:2/4;text-align:right}
 .ck-n{font-size:15.5px;font-weight:700;color:#0b2419}
 .ck-n small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:#6b756f}
+.ck-n small.ck-rzp{color:#1d6b4a;font-weight:600}.ck-n small.ck-rzp::before{content:"ℹ︎ "}
 .ck-r b{text-align:right;font-size:16px;font-weight:800;color:#0b2419;font-variant-numeric:tabular-nums}
 .ck-r b+b{color:#2d6a4f}
 .ck-r b.ck-st{color:#0b2419}

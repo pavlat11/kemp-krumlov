@@ -49,7 +49,7 @@ const BT=[
  {k:'teepee',n:'Teepee',c:'#d58a2c',bd:'Omezená kapacita',pr:'od <strong>700 Kč</strong>',s:'zážitek pro rodiny s dětmi',cap:4,img:'img/teepee-640.webp',per:'za noc',bed:'4 lůžka'},
  {k:'podsad',n:'Podsadový stan',c:'#2a7c86',bd:'Omezená kapacita',pr:'<strong>300 Kč</strong>',s:'už postavený, stačí přijet',cap:2,img:'img/podsadovy-640.webp',per:'za noc',bed:'2 lůžka'}];
 const TYPES=KC.kat('ubytovani').filter(p=>p.rez!==0&&p.skryt!==1).map(p=>{const b=BT.find(x=>x.k===p.k)||{k:p.k,n:p.n,c:'#6b766f',bd:p.luzka?'Omezená kapacita':'',s:p.pozn||'',img:'img/kemp_reprezentativni-640.webp',per:'za noc'};
- return Object.assign({},b,{minOs:+p.minOs||0,pr:prOd(p.k),cap:p.luzka||undefined,bed:p.luzka?p.luzka+' '+(p.luzka<5?'lůžka':'lůžek'):(b.bed||'vlastní spaní'),s:b.k===p.k&&BT.some(x=>x.k===p.k)?b.s:(p.pozn||'')})});
+ return Object.assign({},b,{minKs:+p.minKs>1?+p.minKs:0,pr:prOd(p.k),cap:p.luzka||undefined,bed:p.luzka?p.luzka+' '+(p.luzka<5?'lůžka':'lůžek'):(b.bed||'vlastní spaní'),s:b.k===p.k&&BT.some(x=>x.k===p.k)?b.s:(p.pozn||'')})});
 const UNIT0={stan:['Počet stanů','stan','stany','stanů'],karavan:['Počet karavanů','karavan','karavany','karavanů'],chatka:['Počet chatek','chatka','chatky','chatek'],teepee:['Počet teepee','teepee','teepee','teepee'],podsad:['Počet podsadových stanů','podsadový stan','podsadové stany','podsadových stanů']};
 const UNIT=Object.assign({},UNIT0);TYPES.forEach(t=>{if(!UNIT[t.k]){const n=KL.male(KL.t(t.n));UNIT[t.k]=['Počet',n,n,n]}});
 const EXTRAS=(window.KKR&&KKR.doplnkyZap&&!KKR.doplnkyZap()?[]:KC.kat('doplnky')).filter(p=>p.rez!==0&&p.skryt!==1).map(p=>({k:p.k,n:p.n,pro:(p.pro||[]).filter(k=>TYPES.some(t=>t.k===k)),s:KC.t(p.k,'a')+(p.pozn?' / '+p.pozn.replace(/^za /,''):' / noc')}));
@@ -168,11 +168,14 @@ PEOPLE.forEach(r=>{const c=document.createElement('div');c.className='rz-pc';
 
 /* ---------- ubytování ---------- */
 TYPES.forEach(t=>{const b=document.createElement('div');b.className='rz-row';b.style.setProperty('--c',t.c);
- b.innerHTML=`<span class="ph" data-bg="${t.img}"><i class="n"></i></span><span class="tx"><b>${t.n}</b><small>${t.s}</small><span class="tg"><em>${t.bed}</em><em class="bd ${t.bc||''}" data-bd>${t.bd}</em>${t.minOs?`<em class="bd mo">${KL.t('jen pro skupiny od')} ${t.minOs} ${KL.t('osob')}</em>`:''}</span></span><span class="rt"><span class="pr">${KL.t(t.per+' + osoby')}<strong>${t.pr.replace(/<\/?strong>/g,'')}</strong></span></span>`;
- const st=stepper(()=>S.q[t.k],v=>{if(v>S.q[t.k]&&t.minOs&&persons()<t.minOs){warn(KL.t(t.n)+': '+KL.t('rezervace jen pro skupiny od')+' '+t.minOs+' '+KL.t('osob')+'.');return}if(v>S.q[t.k]&&!freeK(t.k)){warn(KL.t(t.n)+' '+KL.t('je ve vybraném termínu obsazená, zkuste jiné ubytování.'));return}if(MISTA[t.k]){if(!setCount(t.k,v))warn(KL.t('Více volných míst tohoto typu ve vašem termínu nemáme.'));t.open=true}else S.q[t.k]=v;if(t.k==='karavan'&&v&&('elek' in S)&&!S.elek)S.elek=1},()=>0,MAXQ[t.k]||20);b.querySelector('.rt').append(st);t.st=st;
+ b.innerHTML=`<span class="ph" data-bg="${t.img}"><i class="n"></i></span><span class="tx"><b>${t.n}</b><small>${t.s}</small><span class="tg"><em>${t.bed}</em><em class="bd ${t.bc||''}" data-bd>${t.bd}</em>${t.minKs?`<em class="bd mo">${KL.t('rezervace od')} ${t.minKs} ${KL.t('ks')}</em>`:''}${KKR.rezObd(t.k)?`<em class="bd mo" data-ob>${KL.t('rezervace jen')} ${KKR.obdText(t.k)}</em>`:''}</span></span><span class="rt"><span class="pr">${KL.t(t.per+' + osoby')}<strong>${t.pr.replace(/<\/?strong>/g,'')}</strong></span></span>`;
+ const st=stepper(()=>S.q[t.k],v=>{if(v>S.q[t.k]&&S.from&&S.to&&!KKR.obdPotreba(t.k,iso(S.from),iso(S.to))){warn(KL.t(t.n)+': '+KL.t('v tomto termínu není potřeba rezervace – stačí přijet. Rezervuje se jen')+' '+KKR.obdText(t.k)+'.');return}
+  /* „od počtu“: méně kusů se nerezervuje – z 0 rovnou na minimum, pod minimum zpět na 0 */
+  if(t.minKs&&v>0&&v<t.minKs){if(v>S.q[t.k]){v=t.minKs;warn(KL.t(t.n)+': '+KL.t('rezervace je až od')+' '+t.minKs+' '+KL.t('ks – při menším počtu není potřeba, stačí přijet.'))}else v=0}if(v>S.q[t.k]&&!freeK(t.k)){warn(KL.t(t.n)+' '+KL.t('je ve vybraném termínu obsazená, zkuste jiné ubytování.'));return}if(MISTA[t.k]){if(!setCount(t.k,v))warn(KL.t('Více volných míst tohoto typu ve vašem termínu nemáme.'));t.open=true}else S.q[t.k]=v;if(t.k==='karavan'&&v&&('elek' in S)&&!S.elek)S.elek=1},()=>0,MAXQ[t.k]||20);b.querySelector('.rt').append(st);t.st=st;
  $('rzTypes').append(b);t.el=b});
 /* typy, které se nerezervují – jen informace */
-{const NR=KC.kat('ubytovani').filter(p=>p.rez===0&&p.skryt!==1);if(NR.length){const d=document.createElement('p');d.className='rz-norez';d.innerHTML='<b>'+KL.t('Bez rezervace – stačí přijet:')+'</b> '+NR.map(p=>KL.t(p.n)).join(', ');$('rzTypes').after(d)}}
+{const NR=KC.kat('ubytovani').filter(p=>p.rez===0&&p.skryt!==1),OB=KC.kat('ubytovani').filter(p=>p.rez!==0&&p.skryt!==1&&(KKR.rezObd(p.k)||+p.minKs>1)),esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  if(NR.length||OB.length){const d=document.createElement('p');d.className='rz-norez';d.innerHTML=(NR.length?'<b>'+KL.t('Bez rezervace – stačí přijet:')+'</b> '+NR.map(p=>esc(KL.t(p.n))).join(', '):'')+OB.map((p,i)=>(NR.length||i?'<br>':'')+'<b>'+esc(KL.t(p.n))+':</b> '+esc(KKR.rezPozn(p.k))).join('');$('rzTypes').after(d)}}
 /* výběr konkrétního čísla chatky / stanu */
 TYPES.forEach(t=>{if(!MISTA[t.k])return;const b=t.el,ch=t.k==='chatka';b.classList.add('has-pick');
  const tg=document.createElement('button');tg.type='button';tg.className='rz-pick-t';tg.setAttribute('aria-expanded','false');b.querySelector('.tx').append(tg);t.tg=tg;
@@ -183,7 +186,7 @@ TYPES.forEach(t=>{if(!MISTA[t.k])return;const b=t.el,ch=t.k==='chatka';b.classLi
  p.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('.rz-cn');if(!x||x.disabled)return;const n=+x.dataset.n,c=S.c[t.k],i=c.indexOf(n);if(i>=0)c.splice(i,1);else c.push(n);c.sort((a,z)=>a-z);S.q[t.k]=c.length;render()});
  b.append(p);t.pick=p;t.cns=[...p.querySelectorAll('.rz-cn')];
  b.addEventListener('click',e=>{if(e.target.closest('.rz-st,.rz-pick'))return;t.open=!t.open;render()})});
-function setType(k){const t=TYPES.find(x=>x.k===k);if(!t||t.minOs&&persons()<t.minOs)return;TYPES.forEach(x=>{S.q[x.k]=0;if(S.c[x.k])S.c[x.k]=[]});const q=Math.min(MAXQ[k]||20,t.cap?Math.max(1,Math.ceil(persons()/t.cap)):1);if(MISTA[k]){setCount(k,q);t.open=true}else S.q[k]=q;if(k==='karavan'&&('elek' in S)&&!S.elek)S.elek=1;render()}
+function setType(k){const t=TYPES.find(x=>x.k===k);if(!t||t.minKs||S.from&&S.to&&!KKR.obdPotreba(k,iso(S.from),iso(S.to)))return;TYPES.forEach(x=>{S.q[x.k]=0;if(S.c[x.k])S.c[x.k]=[]});const q=Math.min(MAXQ[k]||20,t.cap?Math.max(1,Math.ceil(persons()/t.cap)):1);if(MISTA[k]){setCount(k,q);t.open=true}else S.q[k]=q;if(k==='karavan'&&('elek' in S)&&!S.elek)S.elek=1;render()}
 const uWrap=$('rzUnits');uWrap.hidden=true;
 
 /* ---------- doplňky ---------- */
@@ -366,7 +369,9 @@ const typeTxt=()=>SEL().map(t=>`${S.q[t.k]}× ${KL.male(KL.t(t.n))}${cis(t.k)}`)
 const dateTxt=()=>S.mod==='lod'?(S.d0?`${fD(S.d0)}${S.l.dni>1?' – '+fD(addD(S.d0,S.l.dni-1)):''} · ${KL.t('lodě')}${R.n?' · '+R.n+' '+plural(R.n,'noc','noci','nocí'):''}`:KL.t('vyberte den')):!S.from?'vyberte termín':denMod()?`${fD(S.from)} · ${KL.t('bez noclehu')}`:S.from&&S.to?`${fD(S.from)} – ${fD(S.to)} · ${R.n} ${plural(R.n,'noc','noci','nocí')}`:'vyberte odjezd';
 
 /* doplněk jen k určitému ubytování (ceník: pro) – jinak zašedlý */
-function xLimit(){TYPES.forEach(t=>{if(!t.el)return;const ne=t.minOs&&persons()<t.minOs;if(ne&&S.q[t.k]){S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[]}t.el.classList.toggle('mo-ne',!!ne)});const selT=SEL().map(t=>t.k);EXTRAS.forEach(x=>{const ne=x.pro.length&&selT.length&&!selT.some(k=>x.pro.includes(k));if(ne&&S[x.k])S[x.k]=0;x.el.classList.toggle('ne',!!ne);x.el.setAttribute('aria-disabled',!!ne);x.el.tabIndex=ne?-1:0})}
+function xLimit(){TYPES.forEach(t=>{if(!t.el)return;const ne=!!(S.from&&S.to&&!KKR.obdPotreba(t.k,iso(S.from),iso(S.to)));if(ne&&S.q[t.k]){S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[]}t.el.classList.toggle('mo-ne',ne);
+  /* mimo období rezervací: na kartě napsat, že stačí přijet */
+  const ob=t.el.querySelector('[data-ob]');if(ob)ob.textContent=ne?KL.t('v tomto termínu stačí přijet bez rezervace'):KL.t('rezervace jen')+' '+KKR.obdText(t.k)});const selT=SEL().map(t=>t.k);EXTRAS.forEach(x=>{const ne=x.pro.length&&selT.length&&!selT.some(k=>x.pro.includes(k));if(ne&&S[x.k])S[x.k]=0;x.el.classList.toggle('ne',!!ne);x.el.setAttribute('aria-disabled',!!ne);x.el.tabIndex=ne?-1:0})}
 /* shrnutí před odesláním (poslední krok) */
 function rekap(nic){const rk=$('rzRek');if(!rk)return;const lod=[lodeTxt(),doprTxt()?KL.t('doprava osob')+' – '+doprTxt():''].filter(Boolean).join(' + '),ex=extrasTxt();
  const Rw=[['termin',S.mod==='lod'?'Den vyplutí':'Termín',dateTxt()],['kdo','Osoby',peopleTxt()]];
