@@ -60,7 +60,7 @@ const OS_VYCH={dosp:['os','Osoba'],dite:['dite','Dítě'],zak:['zak','Žák ve s
 /* vlastní typy osob z ceníku (např. senior, ZTP) */
 const OS_VLASTNI=KC.kat('osoby').filter(p=>!['os','dite','zak'].includes(p.k)&&p.skryt!==1);
 OS_VLASTNI.forEach(p=>{PEOPLE.push({k:p.k,n:p.n,s:p.pozn||'',min:0,vl:1});if(!ICO[p.k])ICO[p.k]=ICO.dosp});
-const S={type:(TYPES[0]||{}).k,q:{},c:{},dosp:1,dite:0,zak:0,units:1,from:null,to:null};OS_VLASTNI.forEach(p=>S[p.k]=0);TYPES.forEach(t=>S.q[t.k]=0);EXTRAS.forEach(x=>S[x.k]=0);
+const S={type:(TYPES[0]||{}).k,q:{},c:{},pod:{},dosp:1,dite:0,zak:0,units:1,from:null,to:null};OS_VLASTNI.forEach(p=>S[p.k]=0);TYPES.forEach(t=>S.q[t.k]=0);EXTRAS.forEach(x=>S[x.k]=0);
 S.l={kusy:{},den:'',dni:1,odkud:'',kam:'kemp',dopr:null,cas:'9:00',vz:null,vcas:'16:00'};S.mod=null;S.d0=null;S.nc=false;S.pr=null;S.ou=null;S.l.chci=false;S.dvM='';S.dvD='';   // mod: 'uby' | 'lod' (čím host začal), d0: den vyplutí, np/nz: noc před / po plavbě
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ')+'\u00a0Kč';
 const KL=window.KKL||{jazyk:'cs',t:x=>x,pl:(n,a,b,c)=>n===1?a:n>=2&&n<=4?b:c,male:x=>x.toLowerCase(),loc:'cs-CZ'};
@@ -169,9 +169,9 @@ PEOPLE.forEach(r=>{const c=document.createElement('div');c.className='rz-pc';
 /* ---------- ubytování ---------- */
 TYPES.forEach(t=>{const b=document.createElement('div');b.className='rz-row';b.style.setProperty('--c',t.c);
  b.innerHTML=`<span class="ph" data-bg="${t.img}"><i class="n"></i></span><span class="tx"><b>${t.n}</b><small>${t.s}</small><span class="tg"><em>${t.bed}</em><em class="bd ${t.bc||''}" data-bd>${t.bd}</em>${t.minKs?`<em class="bd mo">${KL.t('rezervace od')} ${t.minKs} ${KL.t('ks')}</em>`:''}${KKR.rezObd(t.k)?`<em class="bd mo" data-ob>${KL.t('rezervace jen')} ${KKR.obdText(t.k)}</em>`:''}</span></span><span class="rt"><span class="pr">${KL.t(t.per+' + osoby')}<strong>${t.pr.replace(/<\/?strong>/g,'')}</strong></span></span>`;
- const st=stepper(()=>S.q[t.k],v=>{if(v>S.q[t.k]&&S.from&&S.to&&!KKR.obdPotreba(t.k,iso(S.from),iso(S.to))){warn(KL.t(t.n)+': '+KL.t('v tomto termínu není potřeba rezervace – stačí přijet. Rezervuje se jen')+' '+KKR.obdText(t.k)+'.');return}
-  /* „od počtu“: méně kusů se nerezervuje – z 0 rovnou na minimum, pod minimum zpět na 0 */
-  if(t.minKs&&v>0&&v<t.minKs){if(v>S.q[t.k]){v=t.minKs;warn(KL.t(t.n)+': '+KL.t('rezervace je až od')+' '+t.minKs+' '+KL.t('ks – při menším počtu není potřeba, stačí přijet.'))}else v=0}if(v>S.q[t.k]&&!freeK(t.k)){warn(KL.t(t.n)+' '+KL.t('je ve vybraném termínu obsazená, zkuste jiné ubytování.'));return}if(MISTA[t.k]){if(!setCount(t.k,v))warn(KL.t('Více volných míst tohoto typu ve vašem termínu nemáme.'));t.open=true}else S.q[t.k]=v;if(t.k==='karavan'&&v&&('elek' in S)&&!S.elek)S.elek=1},()=>0,MAXQ[t.k]||20);b.querySelector('.rt').append(st);t.st=st;
+ const st=stepper(()=>S.q[t.k]||S.pod[t.k]||0,v=>{if(v>(S.q[t.k]||S.pod[t.k]||0)&&S.from&&S.to&&!KKR.obdPotreba(t.k,iso(S.from),iso(S.to))){warn(KL.t(t.n)+': '+KL.t('v tomto termínu není potřeba rezervace – stačí přijet. Rezervuje se jen')+' '+KKR.obdText(t.k)+'.');return}
+  /* „od počtu“: počítá se normálně po jednom, pod minimem se nerezervuje – jen se u karty ukáže, že stačí přijet */
+  if(t.minKs){if(v>0&&v<t.minKs){S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[];S.pod[t.k]=v;return}S.pod[t.k]=0}if(v>S.q[t.k]&&!freeK(t.k)){warn(KL.t(t.n)+' '+KL.t('je ve vybraném termínu obsazená, zkuste jiné ubytování.'));return}if(MISTA[t.k]){if(!setCount(t.k,v))warn(KL.t('Více volných míst tohoto typu ve vašem termínu nemáme.'));t.open=true}else S.q[t.k]=v;if(t.k==='karavan'&&v&&('elek' in S)&&!S.elek)S.elek=1},()=>0,MAXQ[t.k]||20);b.querySelector('.rt').append(st);t.st=st;if(t.minKs){const h=document.createElement('p');h.className='rz-podmin';h.hidden=true;b.querySelector('.tx').append(h);t.pm=h}
  $('rzTypes').append(b);t.el=b});
 /* typy, které se nerezervují – jen informace */
 {const NR=KC.kat('ubytovani').filter(p=>p.rez===0&&p.skryt!==1),OB=KC.kat('ubytovani').filter(p=>p.rez!==0&&p.skryt!==1&&(KKR.rezObd(p.k)||+p.minKs>1)),esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
@@ -183,7 +183,7 @@ TYPES.forEach(t=>{if(!MISTA[t.k])return;const b=t.el,ch=t.k==='chatka';b.classLi
  p.innerHTML=`<div class="rz-pick-h"><b>${KL.t(ch?'Vyberte si číslo chatky':'Vyberte si číslo stanu')}</b><small>${KL.t('Přeškrtnutá čísla jsou ve vašem termínu obsazená.')}</small></div><div class="rz-pick-g">`+
   (()=>{const cols=[];MISTA[t.k].forEach((g,i)=>{const id=g[3]||i;let c=cols.find(x=>x.id===id);if(!c)cols.push(c={id,g:[],w:0});c.g.push(g);c.w=Math.max(c.w,Math.abs(g[2]-g[1])+1)});
    return cols.map(c=>`<div class="rz-pick-c" style="--n:${c.w}">`+c.g.map(g=>{let h='';const st=g[2]>=g[1]?1:-1;for(let n=g[1];st>0?n<=g[2]:n>=g[2];n+=st)h+=`<button type="button" class="rz-cn" data-n="${n}" aria-pressed="false">${n}</button>`;return `<div class="rz-pick-s" style="--n:${Math.abs(g[2]-g[1])+1}"><span>${KL.t(g[0])}</span><div>${h}</div></div>`}).join('')+'</div>').join('')})()+'</div>';
- p.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('.rz-cn');if(!x||x.disabled)return;const n=+x.dataset.n,c=S.c[t.k],i=c.indexOf(n);if(i>=0)c.splice(i,1);else c.push(n);c.sort((a,z)=>a-z);S.q[t.k]=c.length;render()});
+ p.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('.rz-cn');if(!x||x.disabled)return;const n=+x.dataset.n,c=S.c[t.k],i=c.indexOf(n);if(i>=0)c.splice(i,1);else c.push(n);c.sort((a,z)=>a-z);if(t.minKs&&c.length<t.minKs){S.pod[t.k]=c.length;c.length=0}else S.pod[t.k]=0;S.q[t.k]=c.length;render()});
  b.append(p);t.pick=p;t.cns=[...p.querySelectorAll('.rz-cn')];
  b.addEventListener('click',e=>{if(e.target.closest('.rz-st,.rz-pick'))return;t.open=!t.open;render()})});
 function setType(k){const t=TYPES.find(x=>x.k===k);if(!t||t.minKs||S.from&&S.to&&!KKR.obdPotreba(k,iso(S.from),iso(S.to)))return;TYPES.forEach(x=>{S.q[x.k]=0;if(S.c[x.k])S.c[x.k]=[]});const q=Math.min(MAXQ[k]||20,t.cap?Math.max(1,Math.ceil(persons()/t.cap)):1);if(MISTA[k]){setCount(k,q);t.open=true}else S.q[k]=q;if(k==='karavan'&&('elek' in S)&&!S.elek)S.elek=1;render()}
@@ -369,7 +369,7 @@ const typeTxt=()=>SEL().map(t=>`${S.q[t.k]}× ${KL.male(KL.t(t.n))}${cis(t.k)}`)
 const dateTxt=()=>S.mod==='lod'?(S.d0?`${fD(S.d0)}${S.l.dni>1?' – '+fD(addD(S.d0,S.l.dni-1)):''} · ${KL.t('lodě')}${R.n?' · '+R.n+' '+plural(R.n,'noc','noci','nocí'):''}`:KL.t('vyberte den')):!S.from?'vyberte termín':denMod()?`${fD(S.from)} · ${KL.t('bez noclehu')}`:S.from&&S.to?`${fD(S.from)} – ${fD(S.to)} · ${R.n} ${plural(R.n,'noc','noci','nocí')}`:'vyberte odjezd';
 
 /* doplněk jen k určitému ubytování (ceník: pro) – jinak zašedlý */
-function xLimit(){TYPES.forEach(t=>{if(!t.el)return;const ne=!!(S.from&&S.to&&!KKR.obdPotreba(t.k,iso(S.from),iso(S.to)));if(ne&&S.q[t.k]){S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[]}t.el.classList.toggle('mo-ne',ne);
+function xLimit(){TYPES.forEach(t=>{if(!t.el)return;const ne=!!(S.from&&S.to&&!KKR.obdPotreba(t.k,iso(S.from),iso(S.to)));if(ne){S.pod[t.k]=0;if(S.q[t.k]){S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[]}}t.el.classList.toggle('mo-ne',ne);
   /* mimo období rezervací: na kartě napsat, že stačí přijet */
   const ob=t.el.querySelector('[data-ob]');if(ob)ob.textContent=ne?KL.t('v tomto termínu stačí přijet bez rezervace'):KL.t('rezervace jen')+' '+KKR.obdText(t.k)});const selT=SEL().map(t=>t.k);EXTRAS.forEach(x=>{const ne=x.pro.length&&selT.length&&!selT.some(k=>x.pro.includes(k));if(ne&&S[x.k])S[x.k]=0;x.el.classList.toggle('ne',!!ne);x.el.setAttribute('aria-disabled',!!ne);x.el.tabIndex=ne?-1:0})}
 /* shrnutí před odesláním (poslední krok) */
@@ -396,9 +396,9 @@ function render(){{const cw=$("rzCasW");if(cw)cw.hidden=S.mod==="lod"}Object.key
  {const L=S.mod==='lod',QN=['1 noc','2 noci','3 noci','Týden'],QL=['1 den','2 dny','3 dny','Týden'];root.querySelectorAll('#rzQuick button').forEach((b,i)=>{b.textContent=KL.t((L?QL:QN)[i]||b.textContent);b.classList.toggle('on',L?!!S.d0&&!S.lp&&+b.dataset.n===S.l.dni:!!S.to&&+b.dataset.n===R.n)});
   if(L){$('rzFromT').textContent=S.d0?fD(S.d0):KL.t('vyberte');$('rzFromT').classList.toggle('wait',!S.d0);toT.textContent=S.d0?(S.lp?KL.t('vyberte'):fD(addD(S.d0,S.l.dni-1))):'–';toT.classList.toggle('wait',!!S.lp);$('rzN').textContent=S.d0&&!S.lp?S.l.dni:0;$('rzNl').textContent=plural(S.d0?S.l.dni:0,'den','dny','dní')}}
  PEOPLE.forEach(r=>{r.st.upd();r.el.classList.toggle('has',S[r.k]>0)});
- TYPES.forEach(x=>{const q=S.q[x.k],fr=freeK(x.k);{const bd=x.el.querySelector('[data-bd]');if(bd&&MISTA[x.k]&&S.from&&S.to){let v=0;for(let n=1;n<=CNT[x.k];n++)if(freeU(x.k,n))v++;bd.textContent=v?`${KL.t('volných')} ${v} ${KL.t('z')} ${CNT[x.k]}`:KL.t('obsazeno');bd.classList.toggle('gr',v>3);bd.classList.toggle('zle',!v)}}x.el.classList.toggle('on',q>0);x.el.classList.toggle('busy',!fr);x.el.querySelector('.tx b').dataset.obs=fr?'':KL.t('Plná kapacita – ve vašem termínu obsazeno');x.el.querySelector('.n').textContent=q?q+'×':'';x.st.upd()});
+ TYPES.forEach(x=>{const q=S.q[x.k],fr=freeK(x.k);{const bd=x.el.querySelector('[data-bd]');if(bd&&MISTA[x.k]&&S.from&&S.to){let v=0;for(let n=1;n<=CNT[x.k];n++)if(freeU(x.k,n))v++;bd.textContent=v?`${KL.t('volných')} ${v} ${KL.t('z')} ${CNT[x.k]}`:KL.t('obsazeno');bd.classList.toggle('gr',v>3);bd.classList.toggle('zle',!v)}}x.el.classList.toggle('on',q>0);x.el.classList.toggle('busy',!fr);x.el.querySelector('.tx b').dataset.obs=fr?'':KL.t('Plná kapacita – ve vašem termínu obsazeno');x.el.querySelector('.n').textContent=q?q+'×':'';if(x.pm){const pd=S.pod[x.k]||0;x.pm.hidden=!pd;x.el.classList.toggle('pod',pd>0);if(pd)x.pm.innerHTML='<b>'+pd+' '+KL.t('ks')+' – '+KL.t('rezervace není potřeba, stačí přijet.')+'</b> '+KL.t('Rezervovat lze až od')+' '+x.minKs+' '+KL.t('ks')+'.'}x.st.upd()});
  $('rzTNote').hidden=true;
- TYPES.forEach(t=>{if(!t.pick)return;const c=S.c[t.k],o=!!(t.open||c.length);t.pick.hidden=!o;t.tg.setAttribute('aria-expanded',o);
+ TYPES.forEach(t=>{if(!t.pick)return;if(t.tg)t.tg.hidden=!!(t.minKs&&!S.q[t.k]);const c=S.c[t.k],o=!!((t.open&&!(t.minKs&&!S.q[t.k]))||c.length);t.pick.hidden=!o;t.tg.setAttribute('aria-expanded',o);
   t.tg.textContent=c.length?KL.t('č.')+' '+c.join(', '):KL.t(t.k==='chatka'?'Vybrat číslo chatky':'Vybrat číslo stanu');
   t.cns.forEach(x=>{const n=+x.dataset.n,s=c.includes(n),f=freeU(t.k,n);x.disabled=!f;x.classList.toggle('on',s);x.setAttribute('aria-pressed',s);x.setAttribute('aria-label',KL.t(t.n)+' '+n+(f?'':', '+KL.t('obsazeno')))})});
  EXTRAS.forEach(x=>{x.el.classList.toggle('on',S[x.k]>0);x.el.setAttribute('aria-checked',S[x.k]>0);x.st.upd()});
@@ -459,7 +459,7 @@ function stepOk(k){
  if(k==='volba')return !!S.mod;
  if(k==='termin'){if(S.mod==='lod'){if(!S.d0){warn(KL.t('Vyberte v kalendáři den vyplutí.'));nudge();return false}if(S.lp){warn(KL.t('Vyberte v kalendáři den vrácení. Na jeden den klikněte na stejný den znovu.'));nudge();return false}return true}
   if(!S.to||denMod()){warn(S.from&&!denMod()?'Vyberte v kalendáři den odjezdu.':'Vyberte v kalendáři den příjezdu a odjezdu.');nudge();return false}return true}
- if(k==='uby'){if(S.mod==='uby'&&!SEL().length){warn(KL.t('Vyberte prosím aspoň jedno ubytování.'));return false}
+ if(k==='uby'){if(S.mod==='uby'&&!SEL().length){const pt=TYPES.find(t=>S.pod[t.k]>0);warn(pt?KL.t(pt.n)+': '+KL.t('při')+' '+S.pod[pt.k]+' '+KL.t('ks rezervace není potřeba – stačí přijet. Rezervovat lze až od')+' '+pt.minKs+' '+KL.t('ks')+'.':KL.t('Vyberte prosím aspoň jedno ubytování.'));return false}
   if(S.mod==='lod'&&S.nc){if(!S.ou||!S.pr){warn(KL.t('Zvolte aspoň jednu noc.'));return false}const ch=nocChyba();if(ch){warn(ch);return false}if(!SEL().length){warn(KL.t('Vyberte prosím ubytování, nebo zrušte „Ano, chci u vás přespat“.'));return false}}
   if(SEL().length&&!bedsOk()){warn(KL.t('Ještě nemají všichni kde spát – přidejte chatku, teepee nebo vlastní stan.'));return false}}
  if(k==='lode'&&S.mod==='lod'&&!nLodi()){warn(KL.t('Vyberte prosím aspoň jednu loď.'));return false}
@@ -479,7 +479,7 @@ progW.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.
 $('rzBack').addEventListener('click',()=>go(krok(-1)));
 $('rzNext').addEventListener('click',()=>{if(cur==='kontakt')submit();else go(krok(1))});
 root.querySelectorAll('.rz-sum [data-go]').forEach(r=>r.addEventListener('click',()=>go(r.dataset.go)));
-function setMod(m){if(S.mod!==m){S.mod=m;S.lp=false;S.from=S.to=S.d0=null;S.nc=false;S.pr=S.ou=null;if(S.ns)S.ns.clear();S.l.chci=m==='lod';TYPES.forEach(t=>{S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[]});LODE.forEach(p=>S.l.kusy[p.k]=0);S.l.dopr=null;S.l.vz=null;drawCal();render()}}
+function setMod(m){if(S.mod!==m){S.mod=m;S.lp=false;S.from=S.to=S.d0=null;S.nc=false;S.pr=S.ou=null;if(S.ns)S.ns.clear();S.l.chci=m==='lod';S.pod={};TYPES.forEach(t=>{S.q[t.k]=0;if(S.c[t.k])S.c[t.k]=[]});LODE.forEach(p=>S.l.kusy[p.k]=0);S.l.dopr=null;S.l.vz=null;drawCal();render()}}
 $('rzVolba').addEventListener('click',e=>{const b=e.target.closest('.rz-vc');if(!b)return;setMod(b.dataset.mod);go('termin')});
 mq.addEventListener?mq.addEventListener('change',()=>navState()):mq.addListener(()=>navState());
 if('IntersectionObserver' in window){const io2=new IntersectionObserver(es=>es.forEach(e=>document.body.classList.toggle('rz-inview',e.isIntersecting)),{threshold:.05});io2.observe(root)}

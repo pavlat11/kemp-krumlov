@@ -3701,3 +3701,7 @@ footer.ft .ft-col a,footer.ft .ft-col>span{display:block;width:max-content;max-w
 .rz-lf input[type=date]::-webkit-calendar-picker-indicator{opacity:0;width:24px;height:24px;cursor:pointer}
 .rz-lf input[type=date]:disabled{background-color:#f6f2ea}
 .rz-rek-17{background:#fdecea;color:#8a2a20}
+#rezervace .rz-row.pod{border-color:#e9b46a;background:#fffaf2}
+#rezervace .rz-podmin{margin:8px 0 0;padding:8px 11px;border-radius:10px;background:#eef5ef;color:#24563a;font-size:13px;line-height:1.4}
+#rezervace .rz-row .rz-podmin b{display:inline;font-size:inherit;font-weight:700;margin:0;color:#1d6b4a}
+html[data-web=pela] #rezervace .rz-podmin{background:#0f3a44;color:#d7e6e8}html[data-web=pela] #rezervace .rz-podmin b{color:#ffb81c}
