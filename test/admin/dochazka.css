@@ -207,3 +207,18 @@ span.dh-av{display:inline-grid!important;place-items:center!important;flex-direc
 .dh-arc>span:not(.dh-av){display:flex;flex-direction:column}.dh-arc small{color:#56625A;font-weight:600;font-size:12px}
 .dh-arc.ja{background:#E3F1E7;box-shadow:inset 0 0 0 1.5px #2f7d4c}
 .dh-ar0{color:#8a948d;font-size:13px;padding:6px 0}
+
+/* tisk rozpisu směn – volba */
+.dh-tkv{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.dh-tko{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dh-tko:hover{border-color:var(--sun);background:#fffaf1}.dh-tko b{font-size:16px}.dh-tko small{color:var(--mut)}
+@media print{
+ #tisk .tk-pat{margin:0 0 8pt;color:#444;font-size:8.5pt}
+ #tisk table.tk-rz th,#tisk table.tk-rz td{text-align:center;white-space:nowrap;width:auto;border:.5pt solid #999;padding:3pt 4pt;font-size:9pt;text-transform:none;color:#000}
+ #tisk table.tk-rz tbody th,#tisk table.tk-rz tfoot th{text-align:left;font-weight:700}
+ #tisk table.tk-rz thead th{background:#eee;font-weight:700;font-size:8.5pt}
+ #tisk table.tk-rz .we{background:#f3f3f3}
+ #tisk table.tk-rz td small{display:block;font-size:7pt;color:#444}
+ #tisk table.tk-rz.m th,#tisk table.tk-rz.m td{font-size:7pt;padding:2pt 1.5pt}
+ #tisk .tk-os table td:last-child{width:auto}
+}
