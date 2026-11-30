@@ -37,7 +37,7 @@ jobs:
 
       # Anglická a německá úvodní stránka (/en/, /de/) se vždy znovu vytvoří z index.html, ať nezůstanou pozadu.
       - name: Jazykové stránky EN/DE
-        run: node nastroje/jazykove-stranky.js test
+        run: node nastroje/jazykove-stranky.js . test
 
       - name: Nahrát na FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

@@ -26,15 +26,17 @@ var L=window.KK_LANG||'cs';if(L!=='cs'){var VP=window.KK_PREKLADY&&KK_PREKLADY[L
 var s=get('seo');
 if(s){
   var meta=function(attr,name,val){if(val===undefined)return;var m=document.head.querySelector('meta['+attr+'="'+name+'"]');if(!m){m=document.createElement('meta');m.setAttribute(attr,name);document.head.appendChild(m)}m.setAttribute('content',val)};
-  if(s.title)document.title=s.title;
-  meta('name','description',s.description);
+  var CS=L==='cs';/* EN/DE: titulek a popis dá js/start.js z překladů */
+  if(s.title&&CS)document.title=s.title;
+  if(CS)meta('name','description',s.description);
   meta('name','robots',s.index===false?'noindex, nofollow':'index, follow');
-  meta('property','og:title',s.ogTitle||s.title);meta('property','og:description',s.ogDescription||s.description);
+  if(CS){meta('property','og:title',s.ogTitle||s.title);meta('property','og:description',s.ogDescription||s.description)}
+  var KAN=s.canonical&&window.KK_LANG_PEVNY?s.canonical.replace(/\/?$/,'/')+window.KK_LANG_PEVNY+'/':s.canonical;
   if(s.ogImage)meta('property','og:image',/^https?:/.test(s.ogImage)?s.ogImage:(s.canonical||'').replace(/\/$/,'')+'/'+s.ogImage.replace(/^\//,''));
   if(s.googleVerify)meta('name','google-site-verification',s.googleVerify);
   if(s.keywords)meta('name','keywords',s.keywords);
-  var c=document.head.querySelector('link[rel=canonical]');if(c&&s.canonical)c.href=s.canonical;
-  var u=document.head.querySelector('meta[property="og:url"]');if(u&&s.canonical)u.setAttribute('content',s.canonical);
+  var c=document.head.querySelector('link[rel=canonical]');if(c&&KAN)c.href=KAN;
+  var u=document.head.querySelector('meta[property="og:url"]');if(u&&KAN)u.setAttribute('content',KAN);
   var ld=document.getElementById('ld-kemp');
   if(ld&&s.firma)try{var j=JSON.parse(ld.textContent),f=s.firma;j.name=f.nazev||j.name;j.telephone=f.telefon||j.telephone;j.email=f.email||j.email;if(s.keywords)j.keywords=s.keywords;if(s.canonical)j.url=s.canonical;
     j.address.streetAddress=f.ulice||j.address.streetAddress;j.address.addressLocality=f.mesto||j.address.addressLocality;j.address.postalCode=f.psc||j.address.postalCode;
@@ -128,8 +130,11 @@ t.addEventListener('click',e=>{e.stopPropagation();const o=w.classList.toggle('o
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(!b)return;const l=b.dataset.lang;zavri();if(l===ted)return;
   if(window.KKE&&KKE.neulozeno()&&!confirm('Máte neuložené změny. Přepnout jazyk bez uložení?'))return;
   const kod=KOD[l];try{localStorage.setItem('kkt.jazyk',JSON.stringify(kod))}catch(x){}
+  if(window.KKE)window.KKE.opust=true;
+  /* web: jazyky na vlastních adresách (/, /en/, /de/); v editaci z administrace zůstává ?lang= */
+  if(!window.KKE&&window.KK_WEB!=='pela'&&/\/(index\.html)?$/.test(location.pathname)){location.href=new URL(kod==='cs'?'./':kod+'/',document.baseURI).href+location.hash;return}
   const u=new URL(location.href);if(kod==='cs')u.searchParams.delete('lang');else u.searchParams.set('lang',kod);
-  if(window.KKE)window.KKE.opust=true;location.href=u.toString()});
+  location.href=u.toString()});
 document.addEventListener('click',zavri);document.addEventListener('keydown',e=>{if(e.key==='Escape')zavri()});
 })();
 ;

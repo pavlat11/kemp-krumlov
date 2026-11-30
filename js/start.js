@@ -41,7 +41,13 @@ var BASE=window.KK_START_BASE||(document.currentScript&&document.currentScript.s
 if(EDIT){window.KK_BEZ_ANIMACI=true;document.documentElement.classList.add('kk-bez-animaci')}
 /* jazyk: ?lang=en|de, jinak poslední volba návštěvníka, jinak čeština */
 var JAZYKY=['cs','en','de'],qp=(location.search.match(/[?&]lang=([a-z]{2})/)||[])[1];
-var L=PELA?(JAZYKY.indexOf(window.KK_LANG_PEVNY)>=0?window.KK_LANG_PEVNY:'cs'):JAZYKY.indexOf(qp)>=0?qp:JAZYKY.indexOf(get('jazyk'))>=0?get('jazyk'):'cs';
+/* stránky /en/ a /de/ (nastroje/jazykove-stranky.js): jazyk daný adresou, zapamatuje se i pro rezervaci */
+var PEV=JAZYKY.indexOf(window.KK_LANG_PEVNY)>=0?window.KK_LANG_PEVNY:null;
+var L=PELA?(PEV||'cs'):PEV||(JAZYKY.indexOf(qp)>=0?qp:JAZYKY.indexOf(get('jazyk'))>=0?get('jazyk'):'cs');
+if(!PELA&&PEV){qp=PEV;
+  /* <base href="../"> by kotvy (#cenik) poslal na českou stránku – zůstanou na této */
+  document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey)return;
+    e.preventDefault();var h=a.getAttribute('href');if(h.length>1)location.hash=h;else scrollTo(0,0)})}
 if(!PELA&&qp&&L===qp)try{localStorage.setItem('kkt.jazyk',JSON.stringify(L))}catch(e){}
 window.KK_LANG=L;document.documentElement.lang=L;
 var Tcs=get('dtexty')||{},TL=L==='cs'?{}:(get('dtexty.'+L)||{}),T={};
