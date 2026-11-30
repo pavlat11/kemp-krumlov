@@ -21,6 +21,7 @@ var kc=function(n){return Number(n||0).toLocaleString('cs-CZ')+' Kč'};
 var pl=function(n,a,b,c){return n===1?a:n>=2&&n<=4?b:c};
 var sv=function(p,s){return '<svg viewBox="0 0 24 24" width="'+(s||22)+'" height="'+(s||22)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'};
 var IK={
+  dochazka:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
   prehled:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   ubytovani:'<path d="M3 10l9-6 9 6"/><path d="M5 9v11h14V9"/><path d="M10 20v-5h4v5"/>',
   pujcovna:'<path d="M2 13h20c-2 4-6 5-10 5S4 17 2 13z"/><path d="M8 3l8 14"/><path d="M3 21c2 0 2-1 4.5-1s2.5 1 4.5 1 2-1 4.5-1 2.5 1 4.5 1"/>',
@@ -32,7 +33,7 @@ var IK={
   sipven:'<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',dovnitr:'<path d="M17 7L7 17"/><path d="M15 17H7V9"/>',seznam:'<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',kal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',dost:'<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
   hledat:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',ok:'<path d="M5 12l5 5 9-10"/>',zprava:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',lide:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.2 3.2 0 0 1 0 6.2M21 20c0-2.8-1.7-5.1-4-5.8"/>'
 };
-var MOD={ubytovani:{n:'Ubytování',c:'u'},pujcovna:{n:'Lodě',c:'l'},doprava:{n:'Doprava',c:'d'}};
+var MOD={ubytovani:{n:'Ubytování',c:'u'},pujcovna:{n:'Lodě',c:'l'},doprava:{n:'Doprava',c:'d'},dochazka:{n:'Docházka',c:'x'}};
 
 /* ---------- data jednoho dne ---------- */
 var akt=function(){return R.vse().filter(function(r){return r.stav!=='zru'&&r.stav!=='blk'})};
@@ -146,7 +147,7 @@ var AKCE={
 };
 
 /* ---------- kostra aplikace ---------- */
-function moduly(){return KK.APP_SEKCE.filter(function(k){return KK.auth.muze(k)})}
+function moduly(){var me=KK.auth.meSync()||{};return KK.APP_SEKCE.filter(function(k){return KK.auth.muze(k)}).concat(me.dochazka&&window.KKD?['dochazka']:[])} /* Docházka: každý, kdo eviduje docházku (admin/dochazka.js) */
 function sekce(){var h=location.hash.replace(/^#o\/?/,'').split('/')[0],M=moduly();if(h==='hledat')return 'hledat';if(h==='ridic'&&M.indexOf('doprava')>=0)return 'ridic';if(M.length===1)return M[0];return M.indexOf(h)>=0?h:''}
 function navOdkazy(cls){var M=moduly(),s=sekce(),a=[];if(M.length>1)a.push(['','Přehled','prehled']);M.forEach(function(k){a.push([k,MOD[k].n,k])});a.push(['hledat','Hledat','hledat']);
   return a.map(function(x){return '<a class="'+cls+(MOD[x[0]]?' m-'+MOD[x[0]].c:'')+(x[0]==='hledat'?' ob-nvh':'')+'" href="#o'+(x[0]?'/'+x[0]:'')+'"'+(x[0]===s?' aria-current="page"':'')+'>'+sv(IK[x[2]],24)+'<span>'+x[1]+'</span></a>'}).join('')}
@@ -199,9 +200,9 @@ var tlac=function(cls,attr,txt,hot){return '<button type="button" class="ob-b '+
 function prehled(){var X=data(den),M=moduly(),dz=den===DNES(),h=hl(dz?'Přehled':'Přehled dne',0)+'<div class="ob-bar">'+qBox('Hledat rezervaci – jméno, telefon, chatka…')+'</div>';
   var T={ubytovani:[zbyva(X.pri,'pri')+zbyva(X.odj,'odj'),X.pri.length+' '+pl(X.pri.length,'příjezd','příjezdy','příjezdů')+' · '+X.odj.length+' '+pl(X.odj.length,'odjezd','odjezdy','odjezdů')],
     pujcovna:[zbyva(X.vyd,'vyd')+zbyva(X.vra,'vra'),X.vyd.length+' '+pl(X.vyd.length,'výdej','výdeje','výdejů')+' · '+X.vra.length+' '+pl(X.vra.length,'vrácení','vrácení','vrácení')],
-    doprava:[X.jiz.filter(function(g){return !g.hot}).length+X.vyz.filter(function(g){return !g.hot}).length,X.jiz.length+' '+pl(X.jiz.length,'odvoz','odvozy','odvozů')+' · '+X.vyz.length+' '+pl(X.vyz.length,'vyzvednutí','vyzvednutí','vyzvednutí')]};
+    doprava:[X.jiz.filter(function(g){return !g.hot}).length+X.vyz.filter(function(g){return !g.hot}).length,X.jiz.length+' '+pl(X.jiz.length,'odvoz','odvozy','odvozů')+' · '+X.vyz.length+' '+pl(X.vyz.length,'vyzvednutí','vyzvednutí','vyzvednutí')],dochazka:[0,'Moje hodiny a směny']};
   h+='<div class="ob-tiles n'+M.length+'">'+M.map(function(k){var t=T[k];return '<a class="ob-tile m-'+MOD[k].c+'" href="#o/'+k+'"><span class="ob-tile-i">'+sv(IK[k],34)+'</span><span class="ob-tile-t"><b>'+MOD[k].n+'</b><span>'+t[1]+'</span></span>'+
-    '<span class="ob-tile-n'+(t[0]?'':' nic')+'" aria-label="'+(t[0]?'Zbývá '+t[0]:'Hotovo')+'">'+(t[0]||sv(IK.ok,20))+'</span></a>'}).join('')+'</div>';
+    (k==='dochazka'?'':'<span class="ob-tile-n'+(t[0]?'':' nic')+'" aria-label="'+(t[0]?'Zbývá '+t[0]:'Hotovo')+'">'+(t[0]||sv(IK.ok,20))+'</span>')+'</a>'}).join('')+'</div>';
   /* co je potřeba udělat – podle času */
   var U=[],on=function(k){return M.indexOf(k)>=0};
   if(on('doprava')){X.jiz.forEach(function(g){if(!g.hot)U.push({c:g.cas,m:'d',s:'doprava',t:'Odvoz – '+R.mistoN(g.misto),p:g.osob+' '+pl(g.osob,'osoba','osoby','osob')+(lodiN(g.kusy)?' · '+lodiN(g.kusy)+' '+pl(lodiN(g.kusy),'loď','lodě','lodí'):'')})});
@@ -341,9 +342,10 @@ function ridic(){var X=data(den),G=X.jiz.concat(X.vyz).sort(function(a,b){return
      (g.hot?'':'<button type="button" class="ob-b '+(vy?'k-zpet':'k-ven')+'" data-j="'+i+'" data-hot="1">'+sv(IK.ok,18)+(vy?'Vyzvednuto':'Odjeto')+'</button>')+'</div></li>'});
   return h+'</ol>'}
 function kresli(){if(!box||!document.body.contains(box))return;var s=sekce(),sc=window.scrollY,stejne=s===poslSek;poslSek=s;
-  var f={ubytovani:ubytovani,pujcovna:pujcovna,doprava:doprava,hledat:hledat,ridic:ridic}[s]||prehled;
+  var f={ubytovani:ubytovani,pujcovna:pujcovna,doprava:doprava,hledat:hledat,ridic:ridic,dochazka:function(){return hl('Moje docházka',1,1)+'<div id="obdoch"></div>'}}[s]||prehled;
   box.className='ob-c'+(MOD[s]?' m-'+MOD[s].c:s==='ridic'?' m-'+MOD.doprava.c+' ob-rid-v':'');box.innerHTML=f();
   if(s==='hledat')hledatPo();
+  if(s==='dochazka'&&window.KKD)KKD.app($('#obdoch',box));
   filtruj();
   /* plánek a kalendář ubytování = stejná obrazovka jako v plné administraci (přesuny přetažením, detail rezervace) */
   var rz=$('#obrz',box);if(rz&&A.rezervace){box.classList.add('siroky');var rs=rz.dataset.sek||'ubytovani';if(rs==='pujcovna')KK.LS.set('rez.tab.pujcovna','lodd');else KK.LS.set('rez.tab.ubytovani',KK.LS.get('o.tab.u')==='kal'?'kal':'dnes');try{A.rezervace(rz,rs);new MutationObserver(function(){clearTimeout(rz._zt);rz._zt=setTimeout(function(){var i=$('.ob-qi',box);if(i&&i.value.trim()){var q=bezD(i.value).trim();qStav(i,q,zvyrazni(q,0))}},40)}).observe(rz,{childList:true,subtree:true})}catch(x){rz.innerHTML='<p class="ob-0">Plánek se nepodařilo načíst.</p>'}}

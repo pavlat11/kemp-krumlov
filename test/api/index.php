@@ -20,6 +20,8 @@ if ($POST && ($_SERVER['HTTP_X_KK'] ?? '') !== '1') kk_chyba('Neplatný požadav
 try {
   if (!kk_env('DB_DATABASE')) kk_chyba('Server není nastavený (chybí private/.env).', 503);
   $db = kk_db();
+  /* docházka obsluhy (api/dochazka.php) */
+  if (strpos($A, 'doch_') === 0) { require __DIR__ . '/dochazka.php'; kk_doch($A, $POST); }
 
   switch ($A) {
 
@@ -154,7 +156,7 @@ try {
   case 'uziv_smaz':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_spravce(); $V = kk_vstup();
-    $sekce = ['prehled','upravit','galerie','seo','pela_upravit','pela_galerie','pela_seo','ubytovani','pujcovna','doprava','rez_nastaveni','rezervace','cenik','nastaveni','zaznam','kalkulace'];
+    $sekce = ['prehled','upravit','galerie','seo','pela_upravit','pela_galerie','pela_seo','ubytovani','pujcovna','doprava','rez_nastaveni','rezervace','cenik','nastaveni','zaznam','kalkulace','dochazka'];
     $prava = function ($p) use ($sekce) { $o = []; foreach ($sekce as $k) if ($k !== 'prehled') $o[$k] = !empty($p[$k]) ? 1 : 0; return $o; };
     if ($A === 'uziv_pridej') {
       $login = trim((string) ($V['login'] ?? ''));

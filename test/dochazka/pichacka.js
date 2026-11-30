@@ -1,0 +1,109 @@
+/* =====================================================================
+   Kemp Krumlov – PÍCHAČKA NA RECEPCI (/dochazka/)
+   Ťuknout na jméno → 4místný PIN → systém sám pozná příchod / odchod.
+   Zařízení musí jednou povolit správce (přihlásí se přímo tady).
+   API: ../api/?a=doch_kiosk | doch_pichni | doch_parovat (+ login, logout)
+   ===================================================================== */
+(function(){
+'use strict';
+var API='../api/?a=';
+var $=function(s,r){return (r||document).querySelector(s)};
+var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var pad=function(n){return ('0'+n).slice(-2)};
+var DNY=['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'],MES=['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'];
+var hm=function(m){m=Math.max(0,Math.round(m||0));return Math.floor(m/60)+' h '+m%60+' min'};
+var ini=function(j){return String(j||'').split(/\s+/).map(function(x){return x.charAt(0)}).join('').slice(0,2).toUpperCase()};
+var BARVY=['#2f6b4f','#1d5a85','#a3501a','#6b4f8a','#4d6b2f','#85421d'];
+var barva=function(id){var h=0;String(id).split('').forEach(function(c){h=(h*31+c.charCodeAt(0))>>>0});return BARVY[h%BARVY.length]};
+var avatar=function(u,cls){return u.foto?'<img class="'+cls+'" src="../'+esc(u.foto)+'" alt="">':'<span class="'+cls+'" style="background:'+barva(u.id)+'" aria-hidden="true">'+esc(ini(u.jmeno))+'</span>'};
+var box=$('#pk'),D=null,vyb=null,pin='',zpetT=null,obnovT=null,zamek=false;
+
+function req(a,body){var o={method:body?'POST':'GET',credentials:'same-origin',headers:{'X-KK':'1'}};if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  return fetch(API+a,o).then(function(r){return r.json().catch(function(){return {}}).then(function(d){if(!r.ok){var e=new Error(d.chyba||('Server neodpověděl ('+r.status+').'));e.kod=r.status;e.d=d;throw e}return d})})}
+
+/* hodiny */
+function hodiny(){var d=new Date();$('#pkcas').textContent=d.getHours()+':'+pad(d.getMinutes());$('#pkden').textContent=DNY[d.getDay()]+' '+d.getDate()+'. '+MES[d.getMonth()]}
+hodiny();setInterval(hodiny,5000);
+
+/* po chvíli nečinnosti zpět na jména */
+function casovac(ms){clearTimeout(zpetT);if(ms)zpetT=setTimeout(jmena,ms)}
+
+function nacti(){return req('doch_kiosk').then(function(d){D=d;if(!d.zarizeni)return povolit(d);if(!vyb)jmena()}).catch(function(x){box.innerHTML='<div class="pk-msg"><h1>Píchačka není dostupná</h1><p>'+esc(x.message)+'</p><button type="button" class="pk-b" data-znovu>Zkusit znovu</button></div>';box.onclick=function(e){if(e.target.closest('[data-znovu]'))nacti()}})}
+
+/* ---------- zařízení ještě není povolené ---------- */
+function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
+  box.innerHTML='<form class="pk-msg pk-pov" novalidate><h1>Píchačka na tomto zařízení</h1><p>Aby nešla otevřít odkudkoli z internetu, musí ji tady jednou povolit <b>správce</b> svým přihlášením. Zařízení si to pak zapamatuje.</p>'+
+    (d.muzeParovat?'<p>Přihlášen(a): <b>'+esc(d.jmeno)+'</b></p>':'<label>Přihlašovací jméno<input name="u" autocomplete="username" autocapitalize="none"></label><label>Heslo<input name="p" type="password" autocomplete="current-password"></label>')+
+    '<label>Název zařízení<input name="n" value="Recepce"></label><p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Povolit píchačku</button></form>';
+  var f=$('form',box),er=$('.pk-err',box);
+  f.onsubmit=function(e){e.preventDefault();er.hidden=true;var b=$('button',f);b.disabled=true;
+    var krok=d.muzeParovat?Promise.resolve():req('login',{login:f.u.value.trim(),heslo:f.p.value});
+    krok.then(function(){return req('doch_parovat',{nazev:f.n.value.trim()})})
+      /* správce se na recepčním PC hned zase odhlásí – píchačka přihlášení nepotřebuje */
+      .then(function(){return req('logout',{}).catch(function(){})}).then(function(){$('#pkpod').textContent='Ťukněte na své jméno';nacti()})
+      .catch(function(x){b.disabled=false;er.textContent=x.kod===403?'Píchačku smí povolit jen správce.':x.message;er.hidden=false;if(!d.muzeParovat)req('logout',{}).catch(function(){})})}}
+
+/* ---------- výběr jména ---------- */
+function jmena(){vyb=null;pin='';casovac(0);$('#pkpod').textContent='Ťukněte na své jméno';if(!D||!D.zarizeni)return;
+  var L=D.lide;
+  box.innerHTML=L.length?'<div class="pk-leg"><span><i class="pr"></i>v práci</span>'+(D.pauzy?'<span><i class="pa"></i>na pauze</span>':'')+'<span><i></i>není v práci</span></div><div class="pk-g">'+L.map(function(u,i){
+      var st=u.blok?'zablokováno do '+u.blok:u.stav==='prace'?'od '+u.od+' · '+hm(u.min):u.stav==='pauza'?'pauza od '+u.pauzaOd:'není v práci';
+      return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'">'+avatar(u,'pk-av')+'<span><b>'+esc(u.jmeno)+'</b><small><i></i>'+esc(st)+'</small></span></button>'}).join('')+'</div>':
+    '<div class="pk-msg"><h1>Nikdo neeviduje docházku</h1><p>Správce ji zapne u lidí v administraci: Provoz → Docházka → Nastavení.</p></div>';
+  box.onclick=function(e){var t=e.target.closest('[data-i]');if(t)pinObr(D.lide[+t.dataset.i])}}
+
+/* ---------- PIN ---------- */
+function pinObr(u,hlaska){vyb=u;pin='';casovac(30000);$('#pkpod').textContent=u.jmeno;
+  box.innerHTML='<div class="pk-pin"><div class="pk-pl"><button type="button" class="pk-b gh" data-zpet>← Zpět na jména</button>'+avatar(u,'pk-av xl')+'<h1>'+esc(u.jmeno)+'</h1><p>Zadejte svůj 4místný PIN</p><div class="pk-dots" aria-label="Zadáno 0 ze 4"><i></i><i></i><i></i><i></i></div><p class="pk-err" role="alert"'+(hlaska?'':' hidden')+'>'+esc(hlaska||'')+'</p></div>'+
+    '<div class="pk-kl">'+['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'?' aria-label="Smazat vše"':k==='⌫'?' aria-label="Smazat číslici"':'')+'>'+k+'</button>'}).join('')+'</div></div>';
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return jmena();if(t.dataset.k)klavesa(t.dataset.k)}}
+function tecky(){var d=box.querySelectorAll('.pk-dots i');[].forEach.call(d,function(x,i){x.className=i<pin.length?'on':''});var w=$('.pk-dots',box);if(w)w.setAttribute('aria-label','Zadáno '+pin.length+' ze 4')}
+function klavesa(k){if(zamek||!vyb||!$('.pk-kl',box))return;casovac(30000);
+  if(k==='C')pin='';else if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;
+  tecky();var er=$('.pk-err',box);if(er&&pin.length)er.hidden=true;
+  if(pin.length===4)pichni({})}
+document.addEventListener('keydown',function(e){if(!$('.pk-kl',box))return;if(/^\d$/.test(e.key))klavesa(e.key);else if(e.key==='Backspace')klavesa('⌫');else if(e.key==='Escape')jmena()});
+
+function pichni(x){if(zamek)return;zamek=true;var u=vyb;
+  req('doch_pichni',Object.assign({uid:u.id,pin:pin},x)).then(function(d){zamek=false;
+    if(d.potreba==='volba')return volba(u,d);
+    if(d.potreba==='zapomenuto')return zapomenuto(u,d.smena);
+    hotovo(u,d)}).catch(function(e){zamek=false;
+    if(e.kod===401){var z=e.d&&e.d.zbyva;pinObr(u,'Špatný PIN.'+(z!=null?' Zbývá '+z+' '+(z===1?'pokus':z<5&&z>1?'pokusy':'pokusů')+', pak se zadávání na 5 minut zablokuje.':''));var w=$('.pk-dots',box);if(w){w.classList.add('chyba');setTimeout(function(){w.classList.remove('chyba')},500)}return}
+    if(e.kod===423){zprava('Zablokováno',e.message,'err');return}
+    zprava('Nepodařilo se',e.message,'err')})}
+
+/* ---------- v práci: Pauza / Odchod ---------- */
+function volba(u,d){casovac(30000);
+  box.innerHTML='<div class="pk-msg"><p>'+esc(u.jmeno)+' · v práci od '+esc(d.od)+'</p><h1>Co chcete udělat?</h1><div class="pk-vol"><button type="button" class="pk-vb pa" data-a="pauza">Pauza<small>oběd, přestávka</small></button><button type="button" class="pk-vb od" data-a="odchod">Odchod<small>konec směny</small></button></div><button type="button" class="pk-b gh" data-zpet>Zrušit</button></div>';
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return jmena();if(t.dataset.a)pichni({akce:t.dataset.a})}}
+
+/* ---------- zapomenutý odchod ---------- */
+function zapomenuto(u,s){casovac(60000);
+  var p=s.prichod.split(':'),m0=(+p[0])*60+(+p[1]),m=Math.min(23*60,Math.ceil((m0+8*60)/15)*15);
+  var kdy=s.vcera?'Včera':'Dne '+s.den.split('-').reverse().map(Number).slice(0,2).join('. ')+'.';
+  var kresli=function(){$('#pkzc').textContent=Math.floor(m/60)+':'+pad(m%60)};
+  box.innerHTML='<div class="pk-msg"><span class="pk-stit">Neukončeno – ke kontrole</span><h1>'+kdy+' jsi nepíchl(a) odchod.<br>V kolik jsi odešel/odešla?</h1><p>Příchod '+esc(s.prichod)+' · směna se sama uzavřela</p>'+
+    '<div class="pk-step"><button type="button" data-d="-15" aria-label="O 15 minut dřív">−</button><b id="pkzc"></b><button type="button" data-d="15" aria-label="O 15 minut později">+</button></div>'+
+    '<button type="button" class="pk-b pri" data-ok>Odeslat ke schválení a píchnout příchod</button><p class="pk-pozn">Čas schválí vedoucí. Dnešní příchod se zapíše hned.</p><button type="button" class="pk-b gh" data-zpet>Zrušit</button></div>';
+  kresli();
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;casovac(60000);
+    if(t.hasAttribute('data-zpet'))return jmena();
+    if(t.dataset.d){m=Math.max(m0+15,Math.min(23*60+45,m+(+t.dataset.d)));return kresli()}
+    if(t.hasAttribute('data-ok'))pichni({akce:'zapomenuto',cas:Math.floor(m/60)+':'+pad(m%60)})}}
+
+/* ---------- potvrzení ---------- */
+function hotovo(u,d){var T={prichod:['Příchod '+d.cas,d.doplneno?'Včerejší odchod '+d.doplneno+' jde ke schválení':'Hezký den!','pr'],
+    odchod:['Odchod '+d.cas,'Dnes '+hm(d.min)+(d.pauza?' · pauza '+d.pauza+' min':''),'od'],
+    pauza:['Pauza '+d.cas,'Po návratu ťukněte znovu na své jméno.','pa'],
+    konecPauzy:['Konec pauzy '+d.cas,'Pauza '+d.pauza+' min · vítejte zpět','pr']}[d.akce]||['Hotovo','','pr'];
+  zprava(T[0],T[1],T[2],u.jmeno);obnov()}
+function zprava(h,p,cls,kdo){casovac(cls==='err'?5000:4000);vyb=null;
+  box.innerHTML='<div class="pk-ok '+cls+'"><span class="pk-ic" aria-hidden="true">'+(cls==='err'?'!':'<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')+'</span><h1>'+esc(h)+'</h1><p>'+esc(p)+'</p>'+(kdo?'<small>'+esc(kdo)+'</small>':'')+'<button type="button" class="pk-b" data-zpet>Hotovo</button></div>';
+  box.onclick=function(e){if(e.target.closest('[data-zpet]'))jmena()}}
+
+/* jména a stavy se obnovují každých 30 s (kdyby někdo píchal z jiného zařízení) */
+function obnov(){return req('doch_kiosk').then(function(d){D=d;if(!d.zarizeni)return povolit(d);if(!vyb&&$('.pk-g',box))jmena()}).catch(function(){})}
+clearInterval(obnovT);obnovT=setInterval(obnov,30000);
+nacti();
+})();
