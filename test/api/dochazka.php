@@ -550,12 +550,7 @@ function kk_doch($A, $POST) {
     $pp = $db->prepare("SELECT pichani_profil FROM kk_users WHERE id = ?"); $pp->execute([$ja['id']]);
     $zap = kk_doch_zapomenuta($ja['id']);
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), $ja['id']);
-    /* rozpis celého týmu na týden (jen jména a časy – bez sazeb a PINů) */
-    $rt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['tyden'] ?? '') ? $_GET['tyden'] : date('Y-m-d', strtotime('monday this week'));
-    $rt = date('Y-m-d', strtotime('monday this week', strtotime($rt . ' 12:00')));
-    $kol = []; foreach (kk_doch_lide(true) as $u) $kol[] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'foto' => $u['foto']];
-    $rozpis = kk_doch_plan($rt, date('Y-m-d', strtotime('+7 days', strtotime($rt . ' 12:00'))));
-    kk_out(['mesic' => $m, 'plan' => $plan, 'ja' => $ja['id'], 'tyden0' => $rt, 'rozpis' => $rozpis, 'kolegove' => $kol, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
+    kk_out(['mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
       'zapomenuto' => $zap && !kk_doch_otevrena($ja['id']) ? ['den' => substr($zap['prichod'], 0, 10), 'prichod' => kk_doch_hm($zap['prichod'])] : null, 'tyden' => $tyd, 'mesicMin' => $mes,
       'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null] : null]);
 
