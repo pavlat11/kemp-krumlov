@@ -169,6 +169,8 @@ function kk_rev_ted() { return (int) kk_db()->query("SELECT r FROM kk_rev WHERE 
 
 /* ---------------- ochrana proti zkoušení (počet pokusů za okno) ---------------- */
 function kk_limit($klic, $max, $okno) {
+  /* testovací verze: vlastní klíče, ať pokusy v testu neblokují ostrý web (tabulka kk_limity je společná) */
+  if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
   /* přes web PE-LA navíc společný strop, ať ho nejde obejít podvrženou adresou */
   if (kk_proxy() && strpos($klic, 'pela-celkem:') !== 0) kk_limit('pela-celkem:' . explode(':', $klic)[0], $max * 15, $okno);
   $db = kk_db(); $t = time();
@@ -179,14 +181,19 @@ function kk_limit($klic, $max, $okno) {
   if ($n > $max) kk_chyba('Příliš mnoho pokusů. Zkuste to prosím za chvíli znovu.', 429);
 }
 
-/* ---------------- přihlášení (PHP session) ---------------- */
+/* ---------------- přihlášení (PHP session) ----------------
+   Testovací verze má vlastní session cookie (jiné jméno i cesta /test/),
+   aby se přihlášení a odhlášení v testu nepletlo s ostrou administrací. */
+const KK_TEST_PREFIX = 'test:';
+const KK_SESS_JMENO = 'kksess_test';
+function kk_sess_cesta() { $p = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/test/api/index.php'))), '/'); return ($p === '' ? '' : $p) . '/'; }
 function kk_session($zalozit = false) {
   if (session_status() === PHP_SESSION_ACTIVE) return true;
-  $jm = 'kksess';
+  $jm = KK_SESS_JMENO;
   if (!$zalozit && empty($_COOKIE[$jm])) return false;
   $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
   session_name($jm);
-  session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+  session_set_cookie_params(['lifetime' => 0, 'path' => kk_sess_cesta(), 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
   session_start();
   return true;
 }
@@ -206,7 +213,7 @@ function kk_odhlas() {
   if (session_status() !== PHP_SESSION_ACTIVE) kk_session(false);
   if (session_status() === PHP_SESSION_ACTIVE) {
     $_SESSION = [];
-    setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => '/']);
+    setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => kk_sess_cesta()]);
     session_destroy();
   }
 }

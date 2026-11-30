@@ -124,3 +124,28 @@
 .dh-demo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}.dh-demo>div{flex:1 1 320px}.dh-demo h2{margin:0 0 4px}
 .dh-dpin{font-size:20px;letter-spacing:.15em}
 .dh-moje{max-width:640px}
+/* Dnes: skupiny lidí */
+.dh-sum{margin:0 0 6px;font-size:14px}
+.dh-gh{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.dh-gh span{background:#efe9dc;color:var(--deep2);border-radius:99px;padding:1px 8px;font-size:12px;letter-spacing:0}
+.dh-gh.ok{color:var(--ok)}.dh-gh.ok span{background:var(--okBg);color:var(--ok)}
+.dh-gh.err{color:var(--err)}.dh-gh.err span{background:var(--errBg);color:var(--err)}
+.dh-gh.warn{color:var(--warn)}.dh-gh.warn span{background:var(--warnBg);color:var(--warn)}
+.dh-g0{margin:4px 0 0;font-size:14px}
+.dh-ost summary{cursor:pointer;list-style:none}.dh-ost summary::-webkit-details-marker{display:none}
+.dh-ost summary .dh-gh::after{content:"▾";font-size:12px}.dh-ost[open] summary .dh-gh::after{content:"▴"}
+button.dh-tile{cursor:pointer}
+/* Přidat záznam */
+.dh-vyb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:min(60vh,520px);overflow:auto}
+.dh-vyb button{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dh-vyb button:hover{border-color:var(--sun);background:#fffaf1}
+.dh-vyb span{display:flex;flex-direction:column}.dh-vyb small{color:var(--mut)}
+.dh-vyb i{font-style:normal;font-weight:800;font-size:13px;padding:6px 12px;border-radius:99px}.dh-vyb i.pr{background:var(--okBg);color:var(--ok)}.dh-vyb i.od{background:var(--deep2);color:#fff}
+.dh-prh{display:flex;align-items:center;gap:12px}
+.dh-cas{font-size:22px;font-weight:800}
+.dh-stv{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;margin:12px 0;font-size:14px}
+.dh-stv.ok{background:var(--okBg);color:#1f5c35}.dh-stv.w{background:var(--warnBg);color:var(--warn);box-shadow:inset 4px 0 0 var(--warn)}
+.dh-stv b{font-size:15px}
+.btn.dh-okw{background:var(--warn);border-color:var(--warn);color:#fff}
+@media(max-width:600px){.dh-tiles{grid-template-columns:1fr 1fr;gap:10px}.dh-tile{padding:12px;gap:10px}.dh-tile>b{font-size:26px}.dh-tile small{display:none}}
+.sw.dh-sw{width:auto;max-width:100%;flex-wrap:nowrap}.dh-sw .dh-swt{min-width:0}
