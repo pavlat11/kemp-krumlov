@@ -117,7 +117,7 @@ function kresli(m){
   var body=$('.kp-body',m);
   ({prehled:prehled,pohyby:pohyby,faktury:faktury,nastaveni:nastaveni})[TAB](body,m);
   m.onclick=function(e){var b=e.target.closest('[data-tab],[data-k]');if(!b||!m.contains(b))return;
-    if(b.dataset.tab){TAB=b.dataset.tab;history.replaceState(null,'','#platby/'+TAB);kresli(m);return}
+    if(b.dataset.tab){if(b.dataset.tab!==TAB)FIL.q='';if(b.dataset.pf)FIL.pf=b.dataset.pf;TAB=b.dataset.tab;history.replaceState(null,'','#platby/'+TAB);kresli(m);if(b.dataset.pf)scrollTo(0,0);return}
     var k=b.dataset.k;
     if(k==='sync'){b.disabled=true;akce('sync').then(function(d){kresli(m);var t=d.nove?'Načteno '+d.nove+' '+pl(d.nove,'nový pohyb','nové pohyby','nových pohybů')+(d.sparovano?', '+d.sparovano+' automaticky '+pl(d.sparovano,'spárován','spárovány','spárováno'):'')+'.':'Žádné nové pohyby na účtu.';A.toast(t);if(d.nove)zaznam('načteno z banky: '+d.nove+' nových, spárováno '+d.sparovano)},function(e){b.disabled=false;A.toast(e.message,1)});return}
     if(k==='pridej'){pridej().then(function(ok){if(ok)kresli(m)});return}
@@ -140,7 +140,7 @@ function prehled(body,m){
     '<div class="kp-k k-ceka"><b>'+G.ceka.length+'</b><span>Čeká na platbu<small>'+kc(sum(G.ceka,'zb'))+'</small></span></div>'+
     '<div class="kp-k k-po"><b>'+G.po.length+'</b><span>Nezaplaceno<small>'+kc(sum(G.po,'zb'))+' po splatnosti</small></span></div>'+
     '<div class="kp-k k-zap"><b>'+(G.zap.length+G.cast.length)+'</b><span>Zaplaceno<small>'+G.zap.length+' celé · '+G.cast.length+' záloha</small></span></div>'+
-    '<button type="button" class="kp-k k-nesp" data-tab="pohyby"><b>'+nesp.length+'</b><span>Nespárované platby<small>přijato tento měsíc '+kc(prijMes)+'</small></span></button>'+
+    '<button type="button" class="kp-k k-nesp" data-tab="pohyby" data-pf="nesp" title="Zobrazit nespárované platby"><b>'+nesp.length+'</b><span>Nespárované platby<small>přijato tento měsíc '+kc(prijMes)+'</small></span></button>'+
   '</div>'+
   '<div class="card kp-fil"><label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, číslo rezervace, VS…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+
     '<select class="inp" data-f="obd" aria-label="Období">'+[['akt','Aktuální a budoucí + dluhy'],['mes','Tento měsíc'],['rok','Letos ('+rok+')'],['vse','Vše']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===FIL.obd?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
