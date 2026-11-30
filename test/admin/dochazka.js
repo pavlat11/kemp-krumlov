@@ -104,7 +104,7 @@ function mesic(b){return get('doch_mesic','&mesic='+stav.mesic+(stav.uid?'&uid='
   var mx=new Date(y,mo-1,1);
   var h='<div class="dh-bar"><button type="button" class="btn ic gh" data-mes="-1" aria-label="Předchozí měsíc">‹</button><strong class="dh-mes">'+MES[mo-1]+' '+y+'</strong><button type="button" class="btn ic gh" data-mes="1" aria-label="Další měsíc">›</button>'+
     '<label class="dh-os">Osoba <select class="inp" id="dhuid"><option value="">Všichni</option>'+d.lide.map(function(u){return '<option value="'+esc(u.id)+'"'+(u.id===stav.uid?' selected':'')+'>'+esc(u.jmeno)+'</option>'}).join('')+'</select></label><span style="flex:1"></span>'+
-    '<button type="button" class="btn sm" data-novy>+ Přidat záznam</button><button type="button" class="btn sm" data-tisk>Tisk / PDF</button><button type="button" class="btn sm" data-csv>Excel (CSV)</button></div>';
+    '<button type="button" class="btn sm" data-novy>+ Přidat záznam</button><button type="button" class="btn sm" data-tisk>Tisk / PDF</button><button type="button" class="btn sm" data-csv>Excel (CSV)</button><button type="button" class="btn sm" data-csvs title="Jeden řádek na člověka: hodiny, sazba, částka">Souhrn pro účetní</button></div>';
   h+=L.length?'<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t"><thead><tr><th class="dh-jm" scope="col">Osoba</th>'+dny.map(function(x){return '<th scope="col" class="'+(x.we?'we':'')+(x.dnes?' dn':'')+'">'+x.i+'<small>'+DNK[x.w]+'</small></th>'}).join('')+'<th class="dh-s" scope="col">Hodin</th>'+(pen?'<th class="dh-s" scope="col">Sazba</th><th class="dh-s" scope="col">Částka</th>':'')+'</tr></thead><tbody>'+rows+
     '<tr class="dh-cel"><th class="dh-jm" scope="row">Celkem</th>'+dny.map(function(x){return '<td>'+(sumD[x.i]?hd(sumD[x.i]):'')+'</td>'}).join('')+'<td class="dh-s">'+hd(cel)+'</td>'+(pen?'<td class="dh-s"></td><td class="dh-s">'+kc(celKc)+'</td>':'')+'</tr></tbody></table></div></section>'+
     '<p class="mut dh-leg"><span><b>7,5</b> = odpracované hodiny'+(d.nast.zaokrouhleni?', zaokrouhleno na '+d.nast.zaokrouhleni+' min':'')+'</span><span><i class="kon">?</i> ke kontrole – nepočítá se, dokud není schváleno</span><span>Kliknutím na den otevřete směnu nebo přidáte novou.</span></p>':'<div class="card mut">V tomto měsíci nikdo neeviduje docházku.</div>';
@@ -116,6 +116,7 @@ function mesic(b){return get('doch_mesic','&mesic='+stav.mesic+(stav.uid?'&uid='
     if(t.hasAttribute('data-novy'))return pridat({uid:stav.uid});
     if(t.hasAttribute('data-tisk'))return tisk(d,L);
     if(t.hasAttribute('data-csv'))return csv(d,L);
+    if(t.hasAttribute('data-csvs'))return csvSouhrn(d,L);
     if(t.dataset.zaz)return editor(+t.dataset.zaz);
     if(t.dataset.u){var Z=C[t.dataset.u+'|'+t.dataset.d]||[];var ds=d.mesic+'-'+pad(+t.dataset.d);
       if(!Z.length)return editor(null,{uid:t.dataset.u,den:ds});if(Z.length===1)return editor(Z[0].id);
@@ -138,6 +139,16 @@ function tisk(d,L){var y=d.mesic.slice(0,4),mo=+d.mesic.slice(5,7),pen=!!d.nast.
       '</tbody></table><p><b>Celkem '+hm(v.min)+' ('+hd(v.min)+' h)</b>'+(pen&&v.u.sazba?' · sazba '+esc(String(v.u.sazba).replace('.',','))+' Kč/h · <b>'+kc(v.kc)+'</b>':'')+(v.u.uvazek==='DPP'?' · DPP za rok '+hd(v.u.dppRok)+' h z '+d.nast.dppLimit+' h':'')+'</p>'}).join('')+
     (V.length>1?'<h2>Celkem všichni: '+hd(V.reduce(function(a,v){return a+v.min},0))+' h'+(pen?' · '+kc(V.reduce(function(a,v){return a+v.kc},0)):'')+'</h2>':'');
   print()}
+function stahniCsv(r,jm){var q=function(v){v=String(v==null?'':v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  var blob=new Blob(['\ufeff'+r.map(function(x){return x.map(q).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=jm;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+/* souhrn za měsíc pro účetní: jeden řádek na člověka */
+function csvSouhrn(d,L){var pen=!!d.nast.penize,V=vykazData(d,L),cis=function(x){return String(x).replace('.',',')};
+  var r=[['Měsíc','Jméno','Úvazek','Směn','Odpracováno (h)','Ke kontrole (nezapočteno)'].concat(pen?['Sazba (Kč/h)','Částka (Kč)']:[]).concat(['DPP za rok (h)'])];
+  var cH=0,cK=0;V.forEach(function(v){var sm=v.Z.filter(function(z){return z.pocita}).length,kk=v.Z.filter(function(z){return !z.pocita&&z.odchod&&z.stav!=='smazano'}).length;cH+=v.min;cK+=v.kc;
+    r.push([d.mesic,v.u.jmeno,v.u.uvazek||'',sm,hd(v.min),kk||''].concat(pen?[v.u.sazba?cis(v.u.sazba):'',v.kc?Math.round(v.kc):'']:[]).concat([v.u.uvazek==='DPP'?hd(v.u.dppRok):'']))});
+  r.push([d.mesic,'Celkem','','',hd(cH),''].concat(pen?['',Math.round(cK)]:[]).concat(['']));
+  stahniCsv(r,'dochazka-souhrn-'+d.mesic+'.csv');A.toast('Souhrn stažen (otevřete v Excelu).')}
 function csv(d,L){var pen=!!d.nast.penize,V=vykazData(d,L);
   var q=function(v){v=String(v==null?'':v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   var r=[['Jméno','Úvazek','Datum','Příchod','Odchod','Odpracováno (h)','Stav','Poznámka'].concat(pen?['Sazba (Kč/h)','Částka (Kč)']:[])];
@@ -146,6 +157,20 @@ function csv(d,L){var pen=!!d.nast.penize,V=vykazData(d,L);
   var blob=new Blob(['﻿'+r.map(function(x){return x.map(q).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dochazka-'+d.mesic+(stav.uid&&L[0]?'-'+L[0].jmeno.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-'):'')+'.csv';
   document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);A.toast('Výkaz stažen (otevřete v Excelu).')}
+
+/* očekávaná práce z rezervací po dnech (data rezervací z prohlížeče, window.KKR):
+   p = příjezdy ubytování, o = odjezdy, l = lodě k výdeji, j = jízdy dopravy (počet aut na odvoz i vyzvednutí) */
+function vytizeni(dny){var K=window.KKR;if(!K||!K.vse)return null;var V,o={};try{V=K.vse()}catch(e){return null}
+  dny.forEach(function(x){o[x.s]={p:0,o:0,l:0,j:0,sk:0}});
+  var aut=function(x){return K.aut?K.aut(x.osob):Math.max(1,Math.ceil((+x.osob||0)/8))};
+  (V||[]).forEach(function(r){if(!r||r.stav==='zru'||r.stav==='blk')return;var jl=K.jenLode?K.jenLode(r):!(r.mista||[]).length;
+    if(!jl){if(o[r.od])o[r.od].p++;if(o[r.do]&&r.stav!=='odj')o[r.do].o++}
+    if(r.lode&&r.lode.den){var n=K.lodePocet?K.lodePocet(r.lode):0;if(o[r.lode.den])o[r.lode.den].l+=n;
+      if(r.doprava&&r.doprava.misto&&r.doprava.misto!=='kemp'&&o[r.lode.den])o[r.lode.den].j+=aut(r.doprava);
+      if(r.vyzved&&r.vyzved.misto){var dv=r.vyzved.den||(K.lodeDny?K.lodeDny(r.lode).pop():r.lode.den);if(o[dv])o[dv].j+=aut(r.vyzved)}}});
+  Object.keys(o).forEach(function(k){var v=o[k];v.sk=v.p+v.o+Math.ceil(v.l/3)+v.j});return o}
+function skl(n,a,b,c){return n===1?a:n>1&&n<5?b:c}
+function vyTxt(v){var t=[];if(v.p)t.push(v.p+' '+skl(v.p,'příjezd','příjezdy','příjezdů'));if(v.o)t.push(v.o+' '+skl(v.o,'odjezd','odjezdy','odjezdů'));if(v.l)t.push(v.l+' '+skl(v.l,'loď k výdeji','lodě k výdeji','lodí k výdeji'));if(v.j)t.push(v.j+' '+skl(v.j,'jízda','jízdy','jízd')+' dopravy');return t.join(' · ')}
 
 /* ----- rozpis směn: lidé × dny (týden nebo celý měsíc), plán vs. skutečnost ----- */
 var PON=null,PMES=null,PREZ='tyden',PLAN=null;
@@ -160,6 +185,7 @@ function smeny(b){if(!PON)PON=pondeli(new Date());if(!PMES){var t=new Date();PME
     var P={},R={};d.plan.forEach(function(p){(P[p.uid+'|'+p.den]=P[p.uid+'|'+p.den]||[]).push(p)});
     d.zaznamy.forEach(function(z){var k=z.uid+'|'+z.prichod.slice(0,10);(R[k]=R[k]||[]).push(z)});
     var kon=dny[N-1].d,celP=0,celR=0,sumD={};
+    var VY=vytizeni(dny),vyMax=VY?Math.max.apply(null,dny.map(function(x){return VY[x.s].sk}).concat([1])):1;
     var rows=d.lide.map(function(u){var sp=0,sr=0;
       var td=dny.map(function(x){var k=u.id+'|'+x.s,pp=P[k]||[],rr=R[k]||[];
         pp.forEach(function(p){sp+=p.min;sumD[x.s]=(sumD[x.s]||0)+1});rr.forEach(function(z){if(z.pocita||(!z.odchod&&z.stav==='ok'))sr+=z.min});
@@ -174,9 +200,10 @@ function smeny(b){if(!PON)PON=pondeli(new Date());if(!PMES){var t=new Date();PME
       '<button type="button" class="btn ic gh" data-pos="-1" aria-label="'+(mes?'Předchozí měsíc':'Předchozí týden')+'">‹</button><strong class="dh-mes">'+titul+'</strong><button type="button" class="btn ic gh" data-pos="1" aria-label="'+(mes?'Další měsíc':'Další týden')+'">›</button>'+
       (tedJe?'':'<button type="button" class="btn sm gh" data-pos="0">'+(mes?'Tento měsíc':'Tento týden')+'</button>')+'<span style="flex:1"></span>'+
       (mes?'':'<button type="button" class="btn sm" data-kopie>Zkopírovat minulý týden</button>')+'<button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></div>';
-    h+=d.lide.length?'<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t dh-pt'+(mes?' dh-ptm':'')+'"><thead><tr><th class="dh-jm" scope="col">Osoba</th>'+dny.map(function(x){return '<th scope="col" class="'+(x.we?'we':'')+(x.dnes?' dn':'')+'">'+(mes?x.d.getDate()+'<small>'+DNK[x.d.getDay()]+'</small>':DNK[x.d.getDay()]+' '+x.d.getDate()+'. '+(x.d.getMonth()+1)+'.<small>'+(sumD[x.s]?sumD[x.s]+' '+(sumD[x.s]===1?'směna':sumD[x.s]<5?'směny':'směn'):'—')+'</small>')+'</th>'}).join('')+'<th class="dh-s" scope="col">Plán</th></tr></thead><tbody>'+rows+
+    h+=d.lide.length?'<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t dh-pt'+(mes?' dh-ptm':'')+'"><thead><tr><th class="dh-jm" scope="col">Osoba</th>'+dny.map(function(x){return '<th scope="col" class="'+(x.we?'we':'')+(x.dnes?' dn':'')+'">'+(mes?x.d.getDate()+'<small>'+DNK[x.d.getDay()]+'</small>':DNK[x.d.getDay()]+' '+x.d.getDate()+'. '+(x.d.getMonth()+1)+'.<small>'+(sumD[x.s]?sumD[x.s]+' '+(sumD[x.s]===1?'směna':sumD[x.s]<5?'směny':'směn'):'—')+'</small>')+'</th>'}).join('')+'<th class="dh-s" scope="col">Plán</th></tr></thead><tbody>'+(VY?'<tr class="dh-vy"><th class="dh-jm" scope="row">Provoz podle rezervací<small>příjezdy · lodě · jízdy</small></th>'+dny.map(function(x){var v=VY[x.s],t=vyTxt(v),st=v.sk?Math.min(4,Math.ceil(v.sk/vyMax*4)):0;
+        return '<td class="'+(x.we?'we ':'')+(x.dnes?'dn ':'')+'vy'+st+'" title="'+esc(t||'Nic z rezervací')+'">'+(v.sk?(mes?'<span class="dh-vyc">'+(v.p?'<i>P '+v.p+'</i>':'')+(v.l?'<i>L '+v.l+'</i>':'')+(v.j?'<i>J '+v.j+'</i>':'')+'</span>':'<span class="dh-vyc">'+(v.p?'<i>'+v.p+' '+skl(v.p,'příjezd','příjezdy','příjezdů')+'</i>':'')+(v.o?'<i>'+v.o+' '+skl(v.o,'odjezd','odjezdy','odjezdů')+'</i>':'')+(v.l?'<i>'+v.l+' '+skl(v.l,'loď','lodě','lodí')+'</i>':'')+(v.j?'<i>'+v.j+' '+skl(v.j,'jízda','jízdy','jízd')+'</i>':'')+'</span>'):'<span class="mut">—</span>')+'</td>'}).join('')+'<td class="dh-s"></td></tr>':'')+rows+
       '<tr class="dh-cel"><th class="dh-jm" scope="row">Celkem</th>'+dny.map(function(x){return '<td>'+(mes&&sumD[x.s]?sumD[x.s]:'')+'</td>'}).join('')+'<td class="dh-s">'+hd(celP)+' h<small class="dh-sr">'+hd(celR)+' h odprac.</small></td></tr></tbody></table></div></section>'+
-      '<p class="mut dh-leg"><span><i class="dh-lch">'+(mes?'7–15':'8:00–16:00')+'</i> naplánovaná směna (klikněte pro úpravu)</span><span><i class="dh-lsk">'+(mes?'✓ 8,0':'7:56–16:04')+'</i> skutečně odpracováno podle docházky</span><span>Obsluha vidí svůj rozpis v aplikaci.</span></p>'+dppHtml(d.dpp,d.nast,d.rok):
+      '<p class="mut dh-leg"><span><i class="dh-lch">'+(mes?'7–15':'8:00–16:00')+'</i> naplánovaná směna (klikněte pro úpravu)</span><span><i class="dh-lsk">'+(mes?'✓ 8,0':'7:56–16:04')+'</i> skutečně odpracováno podle docházky</span><span>Obsluha vidí svůj rozpis v aplikaci.</span>'+(VY&&mes?'<span><i class="dh-lch">P L J</i> příjezdy ubytování · lodě k výdeji · jízdy dopravy (aut)</span>':'')+'</p>'+dppHtml(d.dpp,d.nast,d.rok):
       '<div class="card mut">Docházku zatím nikdo neeviduje. Zapněte ji u lidí v Nastavení docházky.</div>';
     b.innerHTML=h;
     b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
