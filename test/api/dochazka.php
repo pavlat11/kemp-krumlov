@@ -496,7 +496,11 @@ function kk_doch($A, $POST) {
       if (kk_doch_pin_blok($u['id'])) $x['blok'] = date('G:i', kk_doch_pin_blok($u['id']));
       $o[] = $x;
     }
-    kk_out(['zarizeni' => true, 'nazev' => $z['nazev'], 'osobni' => (bool) $z['user_id'], 'pauzy' => (bool) $nast['pauzy'], 'lide' => $o, 'cas' => date('G:i')]);
+    /* rozpis směn na 7 dní od dneška – vidí ho všichni u píchačky (jen jména a časy) */
+    $ids = array_column($o, 'id');
+    $plan = array_values(array_filter(kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+7 days'))), function ($p) use ($ids) { return in_array($p['uid'], $ids, true); }));
+    $plan = array_map(function ($p) { return ['uid' => $p['uid'], 'den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'poznamka' => $p['poznamka']]; }, $plan);
+    kk_out(['zarizeni' => true, 'nazev' => $z['nazev'], 'osobni' => (bool) $z['user_id'], 'pauzy' => (bool) $nast['pauzy'], 'lide' => $o, 'plan' => $plan, 'dnes' => date('Y-m-d'), 'cas' => date('G:i')]);
 
   case 'doch_parovat':
     if (!$POST) kk_chyba('POST', 405);
