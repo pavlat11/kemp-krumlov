@@ -62,7 +62,7 @@ function dnes(b){return get('doch_dnes').then(function(d){pocetKontrol(d.kontrol
   var det=function(x){var pl=PL[x.id]?' · plán '+PL[x.id].map(function(p){return p.od+'–'+p.do}).join(', '):'';if(x.od)return 'od '+x.od+' · '+hm(x.min)+pl;var p=x.posledni;if(!p)return 'zatím žádná směna'+pl;return 'naposledy '+den(p.prichod)+' '+cas(p.prichod)+(p.odchod?'–'+cas(p.odchod):', neukončeno')+pl};
   h+='<div class="dh-2"><section class="card"><div class="dh-h"><h2>Kdo je právě v práci</h2><button type="button" class="btn sm" data-novy>+ Přidat záznam</button></div>'+
     (L.length?'<ul class="dh-lid">'+L.map(function(x){var zid=x.zaznam||(x.posledni&&x.posledni.id)||'';return '<li>'+avatar(x)+'<span><b>'+esc(x.jmeno)+'</b><small>'+esc(det(x))+'</small></span>'+pill(x)+(zid?'<button type="button" class="btn sm gh" data-zaz="'+zid+'">Detail</button>':'<span></span>')+'</li>'}).join('')+'</ul>':
-      '<p class="mut">Docházku zatím nikdo neeviduje. Zapněte ji u lidí v <a href="#dochazka/nastaveni" data-tab-go="nastaveni">Nastavení docházky</a> nebo v Uživatelích (tlačítko Docházka).</p>')+'</section>';
+      '<p class="mut">Docházku zatím nikdo neeviduje. Zapněte ji u lidí v <a href="#dochazka/nastaveni" data-tab-go="nastaveni">Nastavení docházky</a> nebo v Uživatelích (tlačítko Docházka).</p>'+(ja().role==='admin'?'<p><button type="button" class="btn pri" data-demo="vloz">Vložit ukázková data</button></p>':''))+'</section>';
   if(d.dpp.length){var lim=d.nast.dppLimit*60,var0=d.nast.dppVarovani*60;
     h+='<section class="card"><h2>Limit DPP '+d.rok+'</h2><p class="mut" style="margin:0 0 12px">Odpracováno za kalendářní rok z '+d.nast.dppLimit+' h. Od '+d.nast.dppVarovani+' h varování.</p>'+
       d.dpp.map(function(x){var w=x.min>=var0;return '<div class="dh-dpp'+(w?' w':'')+'"><div><b>'+esc(x.jmeno)+'</b><span>'+hd(x.min)+' / '+d.nast.dppLimit+' h'+(w?' · zbývá '+hd(Math.max(0,lim-x.min))+' h':'')+'</span></div><i><u style="width:'+Math.min(100,x.min/lim*100)+'%"></u></i></div>'}).join('')+'</section>'}
@@ -70,6 +70,7 @@ function dnes(b){return get('doch_dnes').then(function(d){pocetKontrol(d.kontrol
   b.onclick=function(e){var t=e.target.closest('button,a');if(!t)return;
     if(t.dataset.tabGo){e.preventDefault();var tb=$('[data-tab="'+t.dataset.tabGo+'"]',M);if(tb)tb.click();return}
     if(t.hasAttribute('data-novy'))return editor(null,{});
+    if(t.dataset.demo)return demo(t.dataset.demo);
     if(t.dataset.zaz)return editor(+t.dataset.zaz)};
 }).catch(function(x){chyba(b,x)})}
 
@@ -225,15 +226,30 @@ function nastaveni(b){return Promise.all([get('doch_nast'),get('doch_uziv')]).th
     '<div class="dh-nr"><span><b>Limit DPP</b><small>Za kalendářní rok, varování od</small></span><b>'+n.dppLimit+' h · '+n.dppVarovani+' h</b></div></section>'+
     '<section class="card"><h2>Zařízení s píchačkou</h2><p class="mut" style="margin:0 0 10px">Píchačku na zařízení odemkne správce svým přihlášením. Zrušené zařízení se musí odemknout znovu.</p>'+
     (Z.length?'<ul class="dh-zar">'+Z.map(function(z){return '<li><span><b>'+esc(z.nazev||'Zařízení')+(z.id===r[0].tentoId?' <span class="badge">toto</span>':'')+'</b><small>'+'povolil(a) '+esc(z.vytvoril||'')+' '+esc((z.created_at||'').slice(0,10).split('-').reverse().join('. '))+(z.posledni?' · naposledy '+esc(z.posledni.slice(8,10)+'. '+z.posledni.slice(5,7)+'. '+cas(z.posledni)):'')+'</small></span><button type="button" class="btn sm gh" data-zrus="'+z.id+'">Zrušit</button></li>'}).join('')+'</ul>':'<p class="mut">Zatím žádné. Otevřete <a href="../dochazka/" target="_blank" rel="noopener">píchačku</a> na recepčním PC a odemkněte ji.</p>')+'</section></div>'+
+    '<section class="card dh-demo" style="margin-top:16px"><div><h2>Ukázková data</h2><p class="mut" style="margin:0">'+(r[0].demo?'Vložení 4 ukázkoví lidé „(ukázka)“ se směnami, rozpisem a záznamy ke schválení. Smazáním zmizí jen oni a jejich data.':'Vloží 4 ukázkové lidi se směnami za 5 týdnů, rozpisem na 2 týdny, záznamy ke schválení a DPP blízko limitu. Skuteční lidé se nemění.')+'</p></div>'+
+      (r[0].demo?'<button type="button" class="btn dan2" data-demo="smaz">Smazat ukázková data</button>':'<button type="button" class="btn pri" data-demo="vloz">Vložit ukázková data</button>')+'</section>'+
     '<section class="card" style="margin-top:16px"><h2>Lidé v docházce</h2><div class="tw-wrap"><table class="ct"><thead><tr><th>Jméno</th><th>Eviduje</th><th>Z profilu</th><th>Úvazek</th><th class="n">Sazba</th><th>PIN</th><th></th></tr></thead><tbody>'+
     U.filter(function(u){return u.aktivni}).map(function(u){return '<tr><td><span class="dh-jm2">'+avatar(u,'dh-av sm')+'<b>'+esc(u.jmeno)+'</b></span></td><td>'+(u.eviduje?'<span class="badge ok">ano</span>':'<span class="badge">ne</span>')+'</td><td>'+(u.profil?'<span class="badge ok">smí</span>':'<span class="mut">jen recepce</span>')+'</td><td>'+esc(u.uvazek||'—')+'</td><td class="n">'+(u.sazba?esc(String(u.sazba).replace('.',','))+' Kč/h':'—')+'</td><td>'+(u.maPin?'nastaven':'<span class="badge warn">chybí</span>')+'</td><td class="c"><button type="button" class="btn sm gh" data-uz="'+esc(u.id)+'">Upravit</button></td></tr>'}).join('')+'</tbody></table></div></section>';
   var uloz=function(z){post('doch_nast',z).then(function(){A.toast('Uloženo.')}).catch(function(x){A.toast(x.message,1);kresli()})};
   b.onchange=function(e){var t=e.target;if(!t.dataset.n)return;var z={};z[t.dataset.n]=t.type==='checkbox'?t.checked:t.value;if(t.type==='time'&&!t.value)return;uloz(z)};
   b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
     if(t.dataset.zao!=null){$$('[data-zao]',b).forEach(function(x){x.setAttribute('aria-pressed',x===t)});return uloz({zaokrouhleni:+t.dataset.zao})}
+    if(t.dataset.demo)return demo(t.dataset.demo);
     if(t.dataset.uz){var u=U.filter(function(x){return x.id===t.dataset.uz})[0];return uzivatel(u,A,kresli)}
     if(t.dataset.zrus)A.ptej('Zrušit toto zařízení?\n\nPíchačka na něm přestane fungovat, dokud ji někdo znovu neodemkne.',{ok:'Zrušit zařízení',nebezp:1}).then(function(ok){if(!ok)return;post('doch_zarizeni_smaz',{id:+t.dataset.zrus}).then(function(){A.toast('Zařízení zrušeno.');kresli()}).catch(function(x){A.toast(x.message,1)})})};
 }).catch(function(x){chyba(b,x)})}
+
+/* ----- ukázková data: vložit (ukáže PINy) / smazat ----- */
+function demo(akce){
+  var q=akce==='smaz'?A.ptej('Smazat ukázková data docházky?\n\nZmizí 4 ukázkoví lidé „(ukázka)“ a všechny jejich směny, rozpis i historie. Skutečných lidí se to netýká.',{ok:'Smazat',nebezp:1}):
+    A.ptej('Vložit ukázková data do docházky?\n\nPřibudou 4 ukázkoví lidé s koncovkou „(ukázka)“ (bez možnosti přihlášení) a jejich směny. Databáze je společná, takže je uvidíte i v Uživatelích na ostrém webu, dokud je nesmažete.',{ok:'Vložit'});
+  q.then(function(ok){if(!ok)return;
+    post('doch_demo',{akce:akce}).then(function(r){
+      if(akce==='smaz'){A.toast('Ukázková data smazána.');return kresli()}
+      kresli();
+      var dl=document.createElement('dialog');dl.className='dlg dh-dlg';dl.setAttribute('aria-labelledby','dhdm');
+      dl.innerHTML='<form method="dialog"><h2 id="dhdm">Ukázková data vložena</h2><p class="mut">Směn: '+r.smen+'. Na píchačce můžete píchat za ukázkové lidi těmito PINy:</p><ul class="dh-zar">'+r.lide.map(function(u){return '<li><b>'+esc(u.jmeno)+'</b><b class="dh-dpin">'+esc(u.pin)+'</b></li>'}).join('')+'</ul><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri">Rozumím</button></div></form>';
+      document.body.appendChild(dl);dl.addEventListener('close',function(){dl.remove()});dl.showModal()}).catch(function(x){A.toast(x.message,1)})})}
 
 /* ----- úprava / přidání směny (vlastní okno, každá změna jde do historie) ----- */
 var HIST_P={prichod:'příchod',odchod:'odchod',pauza_min:'pauza',stav:'stav',poznamka:'poznámka'};
@@ -285,7 +301,7 @@ function uzivatel(u0,api,hotovo){A=api||A;
     var foto=function(){return '<div class="dh-foto">'+avatar(u,'dh-av xl')+'<div class="row"><label class="btn sm gh">Nahrát fotku<input type="file" accept="image/*" hidden data-foto></label>'+(u.foto?'<button type="button" class="btn sm gh" data-fx>Odebrat</button>':'')+'</div></div>'};
     dl.innerHTML='<form method="dialog" novalidate><h2 id="dhut">Docházka – '+esc(u.jmeno)+'</h2><div class="grid" style="gap:14px"><div id="dhf">'+foto()+'</div>'+
       '<label class="sw"><input type="checkbox" name="ev"'+(u.eviduje?' checked':'')+'><span aria-hidden="true"></span>Eviduje docházku (ukáže se na píchačce)</label>'+
-      '<label class="sw"><input type="checkbox" name="pf"'+(u.profil?' checked':'')+'><span aria-hidden="true"></span><i class="dh-swt">Smí píchat i ze svého profilu<small class="dh-swm">Příchod a odchod v aplikaci obsluhy, třeba když začíná mimo recepci.</small></i></label>'+
+      '<label class="sw"><input type="checkbox" name="pf"'+(u.profil?' checked':'')+'><span aria-hidden="true"></span><i class="dh-swt">Smí zaznamenat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci obsluhy i v administraci (Moje docházka).</small></i></label>'+
       '<div class="dh-2c"><label class="f">Typ úvazku<select class="inp" name="uv"><option value="">—</option>'+['DPP','DPČ','HPP','OSVČ'].map(function(x){return '<option'+(u.uvazek===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'+
       '<label class="f">Hodinová sazba (Kč/h)<small>Nepovinné</small><input class="inp" name="sz" inputmode="decimal" value="'+(u.sazba!=null?esc(String(u.sazba).replace('.',',')):'')+'"></label></div>'+
       '<div class="dh-pin"><span><b>PIN pro píchačku</b><small>'+(u.maPin?'Nastavený. Uložený jen jako otisk, zpětně ho nejde zobrazit.':'Zatím nenastavený – bez PINu nejde píchat.')+'</small></span><button type="button" class="btn sm" data-pin>'+(u.maPin?'Vygenerovat nový PIN':'Vygenerovat PIN')+'</button></div><div id="dhpn"></div>'+

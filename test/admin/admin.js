@@ -39,7 +39,7 @@ var IC={
  kalkulace:'<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/>',
  zaznam:'<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
- dochazka:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>'
+ dochazka:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',moje_dochazka:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>'
 };
 var SEK={web:'Ostatní',hlavicka:'Hlavička a menu','menu-mobil':'Mobilní menu',top:'Úvod (hero)','kemp-v-cislech':'Kemp v číslech','o-kempu':'O kempu a Pro vodáky',ubytovani:'Ubytování',rezervace:'Rezervace',areal:'Mapa kempu',doprava:'Doprava osob',pela:'Půjčovna PE-LA',galerie:'Galerie',okoli:'Okolí',kontakt:'Kontakt',paticka:'Patička',lista:'Spodní lišta (mobil)'};
 var toastT;function toast(m,err,akce){var t=$('#toast');t.textContent=m;if(akce){var b=document.createElement('button');b.type='button';b.textContent=akce.t;b.onclick=function(){t.className='toast';akce.fn()};t.appendChild(b)}t.className='toast on'+(err?' err':'')+(akce?' akc':'');clearTimeout(toastT);toastT=setTimeout(function(){t.className='toast'},akce?9000:3500)}
@@ -79,10 +79,10 @@ function jazykVolba(){var j=jazykAdm();return seg('Jazyk','data-jz',Object.keys(
 function jazykKlik(m){$$('[data-jz]',m).forEach(function(b){b.addEventListener('click',function(){if(b.dataset.jz===jazykAdm())return;var jd=function(){KK.LS.set('admin-jazyk',b.dataset.jz);neulozeno=null;route()};if(neulozeno&&neulozeno())ptej('Máte neuložené změny\n\nKdyž přepnete jazyk, změny se neuloží.',{ok:'Přepnout bez uložení',ne:'Zůstat'}).then(function(a){if(a)jd()});else jd()})})}
 
 /* ---------- kostra ---------- */
-var VIEWS={dochazka:function(m){return window.KKD?KKD.admin(m,{toast:toast,ptej:ptej}):(m.innerHTML='<p class="mut">Docházka se nenačetla.</p>')},rez_nastaveni:rezervace,upravit:upravit,prehled:prehled,galerie:galerie,seo:seo,cenik:cenik,rezervace:rezervace,ubytovani:rezervace,pujcovna:rezervace,doprava:rezervace,nastaveni:function(){location.replace('#rez_nastaveni')},zaznam:zaznam,kalkulace:kalkulace,platby:function(m){return window.KKP?KKP.view(m,{ptej:ptej,toast:toast}):''},uzivatele:uzivatele,ucet:ucet};
+var VIEWS={moje_dochazka:function(m){m.innerHTML='<div class="ph"><div><h1>Moje docházka</h1><p>Vaše hodiny, rozpis směn'+((KK.auth.meSync()||{}).dochazkaProfil?' a záznam příchodu a odchodu':'')+'</p></div></div><div class="dh-moje"></div>';return window.KKD?KKD.app($('.dh-moje',m)):null},dochazka:function(m){return window.KKD?KKD.admin(m,{toast:toast,ptej:ptej}):(m.innerHTML='<p class="mut">Docházka se nenačetla.</p>')},rez_nastaveni:rezervace,upravit:upravit,prehled:prehled,galerie:galerie,seo:seo,cenik:cenik,rezervace:rezervace,ubytovani:rezervace,pujcovna:rezervace,doprava:rezervace,nastaveni:function(){location.replace('#rez_nastaveni')},zaznam:zaznam,kalkulace:kalkulace,platby:function(m){return window.KKP?KKP.view(m,{ptej:ptej,toast:toast}):''},uzivatele:uzivatele,ucet:ucet};
 /* finanční souhrny a kalkulace: právo „smí vidět souhrny“ se nastavuje každému uživateli zvlášť (Uživatelé); správce vidí vždy */
 var citSkryt=function(){var u=KK.auth.meSync();return !!u&&u.souhrny===false};
-var NAV=[['Web',[['prehled','Přehled'],['upravit','Upravit web'],['galerie','Galerie'],['seo','SEO']]],['Provoz',[['rezervace','Rezervace'],['ubytovani','Ubytování'],['pujcovna','Půjčovna lodí'],['doprava','Doprava'],['dochazka','Docházka'],['platby','Platby'],['cenik','Ceník a kapacity'],['kalkulace','Kalkulace']]],['Systém',[['zaznam','Záznam akcí'],['rez_nastaveni','Nastavení'],['uzivatele','Uživatelé']]]];
+var NAV=[['Web',[['prehled','Přehled'],['upravit','Upravit web'],['galerie','Galerie'],['seo','SEO']]],['Provoz',[['rezervace','Rezervace'],['ubytovani','Ubytování'],['pujcovna','Půjčovna lodí'],['doprava','Doprava'],['dochazka','Docházka'],['moje_dochazka','Moje docházka'],['platby','Platby'],['cenik','Ceník a kapacity'],['kalkulace','Kalkulace']]],['Systém',[['zaznam','Záznam akcí'],['rez_nastaveni','Nastavení'],['uzivatele','Uživatelé']]]];
 function shell(s){
   /* bez práv k webu PE-LA zpět na kemp (Provoz je společný) */
   if(PELA&&!KK.auth.muzeWeb('pela')){KK.LS.set('admin-web','kemp');location.reload();return}
@@ -93,7 +93,7 @@ function shell(s){
   document.documentElement.classList.remove('ob-on');
   app.innerHTML='<div class="top"><div class="logo"><i>'+(PELA?LOGO_PELA:SV(IC.lode,20))+'</i>'+NAZEV+'</div>'+prepinac('wsw-top')+'<button type="button" id="mb" aria-label="Otevřít menu" aria-expanded="false" aria-controls="side">'+SV(IC.menu,22)+'</button></div>'+
   '<div class="app"><nav class="side" id="side" aria-label="Administrace"><div class="logo"><i>'+(PELA?LOGO_PELA:SV(IC.lode,22))+'</i><span>'+NAZEV+'<small>Administrace</small></span></div>'+prepinac('')+
-  NAV.map(function(g){var pol=g[1].filter(function(n){return KK.auth.muze(n[0])&&!(n[0]==='kalkulace'&&citSkryt())});if(!pol.length)return '';return '<div class="nav-t">'+g[0]+'</div>'+pol.map(function(n){return '<a class="nv" href="#'+n[0]+'">'+SV(IC[n[0]],19)+n[1]+(n[2]?'<span class="soon">brzy</span>':'')+'</a>'}).join('')}).join('')+
+  NAV.map(function(g){var pol=g[1].filter(function(n){return (n[0]==='moje_dochazka'?!!s.dochazka&&!!window.KKD:KK.auth.muze(n[0]))&&!(n[0]==='kalkulace'&&citSkryt())});if(!pol.length)return '';return '<div class="nav-t">'+g[0]+'</div>'+pol.map(function(n){return '<a class="nv" href="#'+n[0]+'">'+SV(IC[n[0]],19)+n[1]+(n[2]?'<span class="soon">brzy</span>':'')+'</a>'}).join('')}).join('')+
   '<a class="nv" href="'+WEB+'index.html" target="_blank" rel="noopener">'+SV(IC.ven,19)+(PELA?'Zobrazit web PE-LA':'Zobrazit web')+'</a>'+
   '<div class="who"><a href="#'+(KK.auth.muze('uzivatele')?'uzivatele':'ucet')+'" class="who-n" title="Můj účet a heslo"><b>'+esc(s.jmeno)+'</b><small>'+esc(KK.ROLE[s.role]||s.role)+'</small></a><button type="button" id="lo">Odhlásit</button></div></nav>'+
   '<main id="main" tabindex="-1"></main></div>';
@@ -145,7 +145,8 @@ var predHash=null;
 function route(){
   var v=(location.hash.slice(1)||'prehled').split('/')[0];if(!VIEWS[v])v='prehled';
   var ja=KK.auth.meSync();if(!ja){onhashchange=null;login();return}
-  if(!KK.auth.muze(v)){var prvni=['prehled','upravit','galerie','ucet'].filter(function(x){return KK.auth.muze(x)})[0]||'ucet';if(v!==prvni){toast('Do sekce „'+(KK.SEKCE[v]||v)+'“ nemáte přístup.',1);location.replace('#'+prvni);return}}
+  if(v==='moje_dochazka'&&!ja.dochazka)v='prehled';
+  if(v!=='moje_dochazka'&&!KK.auth.muze(v)){var prvni=['prehled','upravit','galerie','ucet'].filter(function(x){return KK.auth.muze(x)})[0]||'ucet';if(v!==prvni){toast('Do sekce „'+(KK.SEKCE[v]||v)+'“ nemáte přístup.',1);location.replace('#'+prvni);return}}
   if(predHash&&predHash!==location.hash&&neulozeno&&neulozeno()){var cilH=location.hash;history.replaceState(null,'',predHash);odejit().then(function(a){if(a){neulozeno=null;location.hash=cilH}});return}
   predHash=location.hash||'#prehled';neulozeno=null;
   $$('.side a.nv').forEach(function(a){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -1703,6 +1704,9 @@ function uzivatele(m){
         '<label class="sw"><input type="checkbox" name="platby"><span aria-hidden="true"></span>Smí potvrzovat platby</label></div></fieldset>'+
       '<fieldset class="f up-f" data-souh><legend>Citlivé údaje<small>Tržby, částky v Kč za sezónu a kalkulace (Přehled, Kalkulace). Správce je vidí vždy.</small></legend><div class="sw-l"><label class="sw"><input type="checkbox" name="souhrny"><span aria-hidden="true"></span>Smí vidět finanční souhrny a kalkulace</label></div></fieldset>'+
       '<fieldset class="f up-f" data-prava><legend>Co smí upravovat<small>Přehled vidí každý. Správce smí vždy všechno.</small></legend><div class="up-g">'+SKG.map(function(g){var kl=g[1].filter(function(k){return SK.indexOf(k)>=0});return '<div class="up-gs'+(g[2]==='PE-LA'?' pe':g[2]?' ke':'')+'"><b>'+esc(g[0])+'</b><div class="sw-l">'+kl.map(function(k){return '<label class="sw"><input type="checkbox" name="pr_'+k+'"><span aria-hidden="true"></span>'+esc(KK.SEKCE[k])+'</label>'}).join('')+'</div></div>'}).join('')+'</div></fieldset>'+
+      '<fieldset class="f up-f"><legend>Docházka<small>Píchání na recepci PINem a záznam docházky ze svého účtu. PIN, úvazek a sazba jsou v Provoz → Docházka.</small></legend><div class="sw-l">'+
+        '<label class="sw"><input type="checkbox" name="dh_ev"><span aria-hidden="true"></span>Eviduje docházku (píchá na recepci)</label>'+
+        '<label class="sw"><input type="checkbox" name="dh_pf"><span aria-hidden="true"></span>Smí zaznamenat docházku ze svého účtu (aplikace i administrace)</label></div></fieldset>'+
       '<label class="f" data-heslo>Heslo<small>Aspoň 8 znaků. Předejte ho uživateli, heslo si pak může změnit kliknutím na své jméno vlevo dole.</small><span class="row" style="gap:8px"><input class="inp" name="heslo" type="text" autocomplete="new-password" spellcheck="false" style="flex:1"><button type="button" class="btn sm gh" id="ug">Vytvořit</button></span></label>'+
       '<p class="err-msg" role="alert" hidden></p></div><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn gh" id="uz">Zrušit</button><button class="btn pri" id="uo" value="ok">Uložit</button></div></form></dialog>';
     var dlg=$('#ud'),f=$('#uf'),er=$('.err-msg',f),edit=null;
@@ -1710,7 +1714,7 @@ function uzivatele(m){
       f.jmeno.value=u?u.jmeno:'';f.login.value=u?u.login:'';f.login.disabled=!!u;f.email.value=u?u.email:'';f.role.value=u?u.role:'obsluha';f.role.disabled=!!(u&&u.id===ja.id);
       $('[data-heslo]',f).hidden=!!u;if(!u)f.heslo.value=KK.uzivatele.heslo();
       var pv=u?u.prava:KK.prava.vse().obsluha;SK.forEach(function(k){f['pr_'+k].checked=!!pv[k]});
-      KK.APP_SEKCE.forEach(function(k){f['ap_'+k].checked=!!pv[k]});f.platby.checked=u?u.platby!==false:true;f.souhrny.checked=u?u.souhrny!==false:true;vzNastav(u?(u.role==='admin'?'aplikace':u.vzhled):'aplikace');prUkaz();
+      KK.APP_SEKCE.forEach(function(k){f['ap_'+k].checked=!!pv[k]});f.platby.checked=u?u.platby!==false:true;f.souhrny.checked=u?u.souhrny!==false:true;f.dh_ev.checked=!!(u&&u.dochazka);f.dh_pf.checked=!!(u&&u.dochazkaProfil);vzNastav(u?(u.role==='admin'?'aplikace':u.vzhled):'aplikace');prUkaz();
       if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');f.jmeno.focus()}
     function vzhled(){var x=$('[name=vzhled]:checked',f);return x?x.value:'plna'}
     function vzNastav(v){$$('[name=vzhled]',f).forEach(function(x){x.checked=x.value===v})}
@@ -1728,6 +1732,9 @@ function uzivatele(m){
       z.vzhled=z.role==='admin'?'plna':vzhled();z.platby=f.platby.checked;z.souhrny=f.souhrny.checked;if(z.vzhled==='aplikace')KK.APP_SEKCE.forEach(function(k){z.prava[k]=f['ap_'+k].checked?1:0});
       if(z.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(z.email)){er.textContent='E-mail nevypadá správně.';er.hidden=false;f.email.focus();return}
       var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny}):KK.uzivatele.pridej(z);
+      var dhEv=f.dh_ev.checked||f.dh_pf.checked,dhPf=f.dh_pf.checked;
+      pr=pr.then(function(u){var id=edit?edit.id:u&&u.id;if(!id||(edit&&!!edit.dochazka===dhEv&&!!edit.dochazkaProfil===dhPf)||(!edit&&!dhEv))return u;
+        return KKS.post('doch_uziv_prava',{id:id,eviduje:dhEv,profil:dhPf}).then(function(r){if(r&&r.uzivatele)KKS.uloz('uzivatele',r.uzivatele);return u})});
       pr.then(function(u){dlg.close();toast(edit?'Uživatel upraven.':'Uživatel '+u.jmeno+' přidán. Heslo: '+z.heslo);if(edit&&edit.id===ja.id)shell(KK.auth.meSync());else route()}).catch(function(x){er.textContent=x.message;er.hidden=false})});
     var najdi=function(id){return U.filter(function(u){return u.id===id})[0]};
     $('#ul').addEventListener('change',function(e){var t=e.target,id=t.closest('tr').dataset.id,z={};z[t.dataset.u]=t.type==='checkbox'?t.checked:t.value;

@@ -233,6 +233,7 @@ function kk_uzivatel_ven($r) {
         'posledni' => $d['posledni'] ?? null, 'vytvoren' => $d['vytvoren'] ?? null];
   if (!empty($d['vychozi'])) $o['vychozi'] = true;
   if (!empty($r['eviduje_dochazku'])) $o['dochazka'] = true;   /* docházka: dlaždice v aplikaci obsluhy */
+  if (!empty($r['pichani_profil'])) $o['dochazkaProfil'] = true; /* smí zaznamenat docházku ze svého účtu */
   if (isset($d['prava']) && is_array($d['prava'])) $o['prava'] = $d['prava'];
   return $o;
 }

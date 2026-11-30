@@ -121,3 +121,6 @@
 .dh-wk input:checked+span{background:var(--deep2);border-color:var(--deep2);color:#fff}.dh-wk input:checked+span small{color:#cfe0d6}
 .dh-wk input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
 @media(max-width:600px){.dh-pb{flex:1}}
+.dh-demo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}.dh-demo>div{flex:1 1 320px}.dh-demo h2{margin:0 0 4px}
+.dh-dpin{font-size:20px;letter-spacing:.15em}
+.dh-moje{max-width:640px}
