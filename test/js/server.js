@@ -71,7 +71,7 @@ S.nacti=function(){
   var q='&web='+(window.KK_WEB==='pela'?'pela':'kemp'),p=new URLSearchParams(location.search);
   if(/storno\.html$/.test(location.pathname)&&p.get('r'))q+='&r='+encodeURIComponent(p.get('r'))+'&k='+encodeURIComponent(p.get('k')||'');
   var d=xhr('GET','data',null,q),D=d.data||{};
-  S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.test=!!d.test;
+  S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.test=!!d.test;S.autoServer=d.autoMaily==='server';
   zalohujNahled();
   var pryc=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('kkt.')===0){var b=k.slice(4);if((SYNC.test(b)||SPEC[b])&&!(b in D))pryc.push(b)}}
   pryc.forEach(rdel);
@@ -179,16 +179,16 @@ S.novaRez=function(r){
     if(e.kod===409)throw new Error(/vybaven/.test(e.message)?'Na tento termín už není dost vybavení.':'V tomto termínu je obsazeno.');
     throw new Error(e.message||'Rezervaci se nepodařilo uložit.')}
   vlozMistne(d.r);zapsano=Date.now();
-  if(!S.prihlasen&&!d.r.spoj){var r2=d.r,mt=d.mt,pl=r2.platba||{};
+  if(!S.prihlasen&&!d.r.spoj&&d.maily!=='server'){var r2=d.r,mt=d.mt,pl=r2.platba||{};
     setTimeout(function(){S.mail(r2,+pl.zaloha>0?'zaloha':r2.stav==='pot'?'rezervace':'poptavka',mt).then(function(){return S.mail(r2,'kemp',mt)})},0)}
   return d.r};
 S.storno=function(id,k,duvod){
   var d=xhr('POST','storno',{r:id,k:k,duvod:duvod||''});vlozMistne(d.r);
-  var r2=d.r,mt=d.mt;setTimeout(function(){S.mail(r2,'zruseno',mt).then(function(){return S.mail(r2,'stornoKemp',mt)})},0);
+  var r2=d.r,mt=d.mt;if(d.maily!=='server')setTimeout(function(){S.mail(r2,'zruseno',mt).then(function(){return S.mail(r2,'stornoKemp',mt)})},0);
   return d.r};
 
 /* ---------- e-maily: text a vzhled ze šablon (KKR), odešle server ---------- */
-var NAZ={poptavka:'Poptávka přijata',rezervace:'Rezervace potvrzena',zaloha:'Výzva k zaplacení zálohy',zaplaceno:'Záloha přijata',propadla:'Rezervace propadla',zruseno:'Rezervace zrušena',predPrijezdem:'Den před příjezdem',plavba:'Ráno v den plavby',recenze:'Prosba o recenzi',kemp:'Upozornění pro kemp',stornoKemp:'Host zrušil rezervaci'};
+var NAZ={pripominka:'Připomínka zálohy',pripFaktura:'Připomínka splatnosti faktury',poptavka:'Poptávka přijata',rezervace:'Rezervace potvrzena',zaloha:'Výzva k zaplacení zálohy',zaplaceno:'Záloha přijata',propadla:'Rezervace propadla',zruseno:'Rezervace zrušena',predPrijezdem:'Den před příjezdem',plavba:'Ráno v den plavby',recenze:'Prosba o recenzi',kemp:'Upozornění pro kemp',stornoKemp:'Host zrušil rezervaci'};
 S.mail=function(r,druh,mt){
   var R=window.KKR;if(!R||!R.sablona||!r)return Promise.resolve(null);
   var kemp=druh==='kemp'||druh==='stornoKemp';if(!kemp&&!r.email)return Promise.resolve(null);
@@ -220,7 +220,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 var autoKdy=0;
 function den(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 S.autoMaily=function(){
-  var R=window.KKR;if(!S.prihlasen||!ADMIN||!R||!R.vse||Date.now()-autoKdy<600000)return;autoKdy=Date.now();
+  var R=window.KKR;if(S.autoServer||!S.prihlasen||!ADMIN||!R||!R.vse||Date.now()-autoKdy<600000)return;/* posílá je cron na serveru */autoKdy=Date.now();
   var n=R.nast(),am=n.autoMail||{},t=new Date(),h=t.getHours(),dnes=den(t),z=new Date(t);z.setDate(z.getDate()+1);var zitra=den(z);z=new Date(t);z.setDate(z.getDate()-4);var pred4=den(z);
   var fronta=[];
   R.vse().forEach(function(r){if(!r||!r.email||r.spoj)return;var m=r.maily||{},ub=(r.mista||[]).length||+(r.dalsi||{}).stan||+(r.dalsi||{}).karavan;

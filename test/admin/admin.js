@@ -1160,7 +1160,7 @@ function rezervace(m,sekV){
   function nas(){
     var n=R.nast();
     var ub=(window.KKC?KKC.kat('ubytovani'):[]).filter(function(p){return p.skryt!==1}),vy=R.vyp(),dis=adm||KK.auth.muze('rez_nastaveni')?'':' disabled';
-    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm&&window.KKZ?[['zal','Záloha dat']]:[]).concat(adm?[['data','Testovací data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
+    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm&&window.KKZ?[['zal','Záloha a úlohy']]:[]).concat(adm?[['data','Testovací data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
     var h='<div class="rnt-tabs" role="tablist" aria-label="Části nastavení">'+NT.map(function(x){return '<button type="button" role="tab" data-nt="'+x[0]+'" aria-selected="'+(x[0]===nT)+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(nT==='zal'){h+='<div id="kkzal"></div>';setTimeout(function(){var b=document.getElementById('kkzal');if(b&&!b.childNodes.length)KKZ.view(b,{ptej:ptej,toast:toast})},0)}
     if(nT==='szn'){h+='<div id="szn"></div>';setTimeout(function(){var b=document.getElementById('szn');if(b&&!b.childNodes.length)sezona(b)},0)}

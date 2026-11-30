@@ -67,7 +67,7 @@ try {
       }
     }
     $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => (bool) $ja, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'data' => $o]);
+    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => (bool) $ja, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'autoMaily' => 'server', 'data' => $o]);
 
   /* ---------- data pro web PE-LA (jiný hosting si je stáhne a uloží do mezipaměti) ---------- */
   case 'pela':
@@ -340,6 +340,13 @@ try {
       kk_rez_uloz($r);
       unset($r['_mt']);
     } finally { $db->query("SELECT RELEASE_LOCK('kk_rez')"); }
+    if (!$ja && empty($r['spoj'])) {
+      /* potvrzení hostovi a upozornění kempu pošle server sám – až po odpovědi, host nečeká */
+      require_once __DIR__ . '/maily.php';
+      $prvni = kk_n($r['platba']['zaloha'] ?? 0) > 0 ? 'zaloha' : (($r['stav'] ?? '') === 'pot' ? 'rezervace' : 'poptavka');
+      $rid = $r['id'];
+      kk_out_a_pak(['r' => $r, 'mt' => $mt, 'rev' => kk_rev_ted(), 'maily' => 'server'], function () use ($rid, $prvni) { kk_posli_maily_rez($rid, [$prvni, 'kemp']); });
+    }
     kk_out(['r' => $r, 'mt' => $mt, 'rev' => kk_rev_ted()]);
 
   /* ---------- kontrola ceny podle ceníku (administrace) ---------- */
@@ -379,7 +386,9 @@ try {
     kk_rez_uloz($r);
     $tel = $r['telefon'] ?? '';
     unset($r['hist'], $r['zprava'], $r['maily'], $r['_mt']);
-    kk_out(['r' => $r, 'mt' => $mt]);
+    require_once __DIR__ . '/maily.php';
+    $rid = $r['id'];
+    kk_out_a_pak(['r' => $r, 'mt' => $mt, 'maily' => 'server'], function () use ($rid) { kk_posli_maily_rez($rid, ['zruseno', 'stornoKemp'], 'Host'); });
 
   /* ---------- záznam akcí ---------- */
   case 'hist':
@@ -395,8 +404,9 @@ try {
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_ja(); $V = kk_vstup();
     $druh = (string) ($V['druh'] ?? '');
-    $DRUHY = ['poptavka','rezervace','zaloha','zaplaceno','propadla','zruseno','predPrijezdem','plavba','recenze','kemp','stornoKemp'];
-    $AUTO = ['predPrijezdem','plavba','recenze','poptavka','rezervace','zaloha','kemp','stornoKemp','propadla','zaplaceno'];
+    require_once __DIR__ . '/maily.php';
+    $DRUHY = KK_MAIL_DRUHY;
+    $AUTO = ['predPrijezdem','plavba','recenze','poptavka','rezervace','zaloha','kemp','stornoKemp','propadla','zaplaceno','pripominka','pripFaktura'];
     if (!in_array($druh, $DRUHY, true)) kk_chyba('Neznámý druh e-mailu.');
     if (!$ja) kk_limit('mail:' . kk_ip(), 30, 3600);
     $zamek = (int) $db->query("SELECT GET_LOCK('kk_mail', 20)")->fetchColumn();
@@ -410,7 +420,15 @@ try {
       $r['_mt']['druhy'] = array_values(array_diff($m['druhy'], [$druh]));
     }
     /* každý druh se k jedné rezervaci pošle jen jednou (zrušení může přijít znovu po obnovení) */
-    if (in_array($druh, $AUTO, true) && !empty(kk_maily($r)[$druh]) && empty($V['znovu'])) kk_out(['ok' => true, 'uz' => true]);
+    if (in_array($druh, $AUTO, true) && !empty(kk_maily($r)[$druh]) && empty($V['znovu'])) { if (!$ja) kk_rez_uloz($r); kk_out(['ok' => true, 'uz' => true]); }
+    /* host (stránka po rezervaci / zrušení) a požadavky bez textu: e-mail složí server ze šablony – obsah od hosta se nikdy neposílá */
+    if (!$ja || (string) ($V['html'] ?? '') === '') {
+      try { $x = kk_posli_mail_rez($r, $druh, !empty($V['znovu'])); }
+      catch (Exception $e) { error_log('KK mail: ' . $e->getMessage()); if (!$ja) kk_rez_uloz($r); kk_chyba('E-mail se nepodařilo odeslat: ' . $e->getMessage(), 502); }
+      if (!empty($x['ulozit']) || !$ja) kk_rez_uloz($r);
+      unset($x['ulozit']);
+      kk_out($x + ['test' => KK_TEST]);
+    }
     $kemp = $druh === 'kemp' || $druh === 'stornoKemp';
     $komu = $kemp ? kk_email_kemp() : (string) ($r['email'] ?? '');
     if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) kk_out(['ok' => false, 'bez' => true]);
@@ -434,6 +452,26 @@ try {
     $kdy = kk_ms();
     if (kk_maily_zapis($r, $druh, $kdy) || !$ja) kk_rez_uloz($r); /* host: uložit i spotřebovaný token */
     kk_out(['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy, 'test' => KK_TEST]);
+
+  /* ---------- automatické úlohy ručně (jen správce) a náhled e-mailu ze serveru ---------- */
+  case 'cron_ted':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_spravce(); kk_limit('cron:' . $ja['id'], 20, 3600);
+    $GLOBALS['KK_CRON_VZDY'] = true;
+    kk_out(kk_cron());
+  case 'cron_stav':
+    kk_spravce();
+    kk_out(['posledni' => json_decode((string) kk_meta(KK_TEST ? 'cron_test' : 'cron_posledni'), true), 'test' => KK_TEST]);
+  case 'mail_nahled':
+    if (!$POST) kk_chyba('POST', 405);
+    kk_musi_pravo(kk_musi(), KK_PROVOZ); $V = kk_vstup();
+    require_once __DIR__ . '/maily.php';
+    $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([(string) ($V['id'] ?? '')]);
+    $r = json_decode((string) $s->fetchColumn(), true); if (!$r) kk_chyba('Rezervace nenalezena.', 404);
+    $druh = (string) ($V['druh'] ?? ''); if (!in_array($druh, KK_MAIL_DRUHY, true)) kk_chyba('Neznámý druh e-mailu.');
+    if (isset($V['faktura']) && is_array($V['faktura'])) $r['_faktura'] = $V['faktura'];
+    $j = isset($V['jazyk']) && in_array($V['jazyk'], ['cs', 'en', 'de'], true) ? $V['jazyk'] : kk_mail_jazyk($r, $druh); $sb = kk_sablona($druh, $j);
+    kk_out(['predmet' => kk_dosad($sb['predmet'], $r, $j), 'text' => kk_dosad($sb['text'], $r, $j), 'html' => kk_email_html($druh, $j, $sb['predmet'], $sb['text'], $r, '')]);
 
   /* ---------- záloha databáze (jen správce) ---------- */
   case 'zalohy':

@@ -1,0 +1,188 @@
+{
+ "sablony": {
+  "poptavka": {
+   "cs": {
+    "predmet": "Poptávka {cislo} – Kemp Krumlov",
+    "text": "Dobrý den, {jmeno},\n\nděkujeme za vaši poptávku. Termín vám zatím držíme, ale rezervace ještě není potvrzená – ozveme se vám co nejdříve.\n\nČíslo poptávky: {cislo}\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nOsoby: {osoby}\nDoplňky: {doplnky}\nDůležité: {chatky}\nLodě: {lode}\nDoprava: {doprava}\nOrientační cena: {cena}\n\nKdyž budete potřebovat cokoli změnit, stačí odpovědět na tento e-mail.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Inquiry {cislo} – Kemp Krumlov",
+    "text": "Hello {jmeno},\n\nthank you for your inquiry. We are holding the dates for you, but the booking is not confirmed yet – we will get back to you as soon as possible.\n\nInquiry number: {cislo}\nDates: {od} – {do} ({noci})\nAccommodation: {mista}\nGuests: {osoby}\nExtras: {doplnky}\nImportant: {chatky}\nBoats: {lode}\nTransport: {doprava}\nEstimated price: {cena}\n\nIf you need to change anything, just reply to this e-mail.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Anfrage {cislo} – Kemp Krumlov",
+    "text": "Guten Tag {jmeno},\n\nvielen Dank für Ihre Anfrage. Wir halten den Termin für Sie frei, die Reservierung ist aber noch nicht bestätigt – wir melden uns so bald wie möglich.\n\nAnfragenummer: {cislo}\nTermin: {od} – {do} ({noci})\nUnterkunft: {mista}\nPersonen: {osoby}\nExtras: {doplnky}\nWichtig: {chatky}\nBoote: {lode}\nTransport: {doprava}\nVoraussichtlicher Preis: {cena}\n\nWenn Sie etwas ändern möchten, antworten Sie einfach auf diese E-Mail.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "rezervace": {
+   "cs": {
+    "predmet": "Rezervace {cislo} potvrzena – Kemp Krumlov",
+    "text": "Dobrý den, {jmeno},\n\nvaše rezervace je potvrzená. Těšíme se na vás!\n\nČíslo rezervace: {cislo}\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nOsoby: {osoby}\nDoplňky: {doplnky}\nDůležité: {chatky}\nLodě: {lode}\nDoprava: {doprava}\nCena: {cena} (platí se na místě)\n\nKdyž budete potřebovat cokoli změnit nebo zrušit, stačí odpovědět na tento e-mail.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Booking {cislo} confirmed – Kemp Krumlov",
+    "text": "Hello {jmeno},\n\nyour booking is confirmed. We look forward to seeing you!\n\nBooking number: {cislo}\nDates: {od} – {do} ({noci})\nAccommodation: {mista}\nGuests: {osoby}\nExtras: {doplnky}\nImportant: {chatky}\nBoats: {lode}\nTransport: {doprava}\nPrice: {cena} (paid on site)\n\nIf you need to change or cancel anything, just reply to this e-mail.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Reservierung {cislo} bestätigt – Kemp Krumlov",
+    "text": "Guten Tag {jmeno},\n\nIhre Reservierung ist bestätigt. Wir freuen uns auf Sie!\n\nReservierungsnummer: {cislo}\nTermin: {od} – {do} ({noci})\nUnterkunft: {mista}\nPersonen: {osoby}\nExtras: {doplnky}\nWichtig: {chatky}\nBoote: {lode}\nTransport: {doprava}\nPreis: {cena} (Zahlung vor Ort)\n\nWenn Sie etwas ändern oder stornieren möchten, antworten Sie einfach auf diese E-Mail.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "zaloha": {
+   "cs": {
+    "predmet": "Rezervace {cislo} – zaplaťte prosím zálohu do {splatnost}",
+    "text": "Dobrý den, {jmeno},\n\nděkujeme za rezervaci. Vše vám držíme do {splatnost}. Aby rezervace platila, zaplaťte prosím do tohoto dne zálohu.\n\nZáloha: {zaloha}\nČíslo účtu: {ucet}\nVariabilní symbol: {vs}\nSplatnost: {splatnost}\n\nČíslo rezervace: {cislo}\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nOsoby: {osoby}\nDoplňky: {doplnky}\nDůležité: {chatky}\nLodě: {lode}\nDoprava: {doprava}\nCena celkem: {cena}\nDoplatek na místě: {doplatek}\n\nJakmile platba dorazí, pošleme vám potvrzení. Když záloha do data splatnosti nepřijde, rezervace se sama zruší.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Booking {cislo} – please pay the deposit by {splatnost}",
+    "text": "Hello {jmeno},\n\nthank you for your booking. We are holding everything for you until {splatnost}. To confirm the booking, please pay the deposit by that date.\n\nDeposit: {zaloha}\nAccount number: {ucet}\nPayment reference: {vs}\nDue date: {splatnost}\n\nBooking number: {cislo}\nDates: {od} – {do} ({noci})\nAccommodation: {mista}\nGuests: {osoby}\nExtras: {doplnky}\nImportant: {chatky}\nBoats: {lode}\nTransport: {doprava}\nTotal price: {cena}\nBalance on site: {doplatek}\n\nWe will send you a confirmation as soon as the payment arrives. If the deposit does not arrive by the due date, the booking is cancelled automatically.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Reservierung {cislo} – bitte Anzahlung bis {splatnost} leisten",
+    "text": "Guten Tag {jmeno},\n\nvielen Dank für Ihre Reservierung. Wir halten alles bis {splatnost} für Sie frei. Damit die Reservierung gilt, überweisen Sie bitte bis zu diesem Tag die Anzahlung.\n\nAnzahlung: {zaloha}\nKontonummer: {ucet}\nVerwendungszweck: {vs}\nFällig bis: {splatnost}\n\nReservierungsnummer: {cislo}\nTermin: {od} – {do} ({noci})\nUnterkunft: {mista}\nPersonen: {osoby}\nExtras: {doplnky}\nWichtig: {chatky}\nBoote: {lode}\nTransport: {doprava}\nGesamtpreis: {cena}\nRestzahlung vor Ort: {doplatek}\n\nSobald die Zahlung eingeht, senden wir Ihnen eine Bestätigung. Geht die Anzahlung nicht rechtzeitig ein, wird die Reservierung automatisch storniert.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "zaplaceno": {
+   "cs": {
+    "predmet": "Záloha přijata – rezervace {cislo} je potvrzená",
+    "text": "Dobrý den, {jmeno},\n\nvaše záloha dorazila a rezervace je potvrzená. Těšíme se na vás!\n\nČíslo rezervace: {cislo}\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nOsoby: {osoby}\nDoplňky: {doplnky}\nDůležité: {chatky}\nLodě: {lode}\nDoprava: {doprava}\nCena celkem: {cena}\nZaplacená záloha: {zaloha}\nDoplatek na místě: {doplatek}\n\nKdyž budete potřebovat cokoli změnit, stačí odpovědět na tento e-mail.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Deposit received – booking {cislo} is confirmed",
+    "text": "Hello {jmeno},\n\nyour deposit has arrived and the booking is confirmed. We look forward to seeing you!\n\nBooking number: {cislo}\nDates: {od} – {do} ({noci})\nAccommodation: {mista}\nGuests: {osoby}\nExtras: {doplnky}\nImportant: {chatky}\nBoats: {lode}\nTransport: {doprava}\nTotal price: {cena}\nDeposit paid: {zaloha}\nBalance on site: {doplatek}\n\nIf you need to change anything, just reply to this e-mail.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Anzahlung erhalten – Reservierung {cislo} ist bestätigt",
+    "text": "Guten Tag {jmeno},\n\nIhre Anzahlung ist eingegangen und die Reservierung ist bestätigt. Wir freuen uns auf Sie!\n\nReservierungsnummer: {cislo}\nTermin: {od} – {do} ({noci})\nUnterkunft: {mista}\nPersonen: {osoby}\nExtras: {doplnky}\nWichtig: {chatky}\nBoote: {lode}\nTransport: {doprava}\nGesamtpreis: {cena}\nGeleistete Anzahlung: {zaloha}\nRestzahlung vor Ort: {doplatek}\n\nWenn Sie etwas ändern möchten, antworten Sie einfach auf diese E-Mail.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "propadla": {
+   "cs": {
+    "predmet": "Rezervace {cislo} propadla – záloha nepřišla",
+    "text": "Dobrý den, {jmeno},\n\nzáloha za rezervaci {cislo} na termín {od} – {do} nám do {splatnost} nepřišla, a tak jsme rezervaci zrušili a místa uvolnili.\n\nPokud jste platbu poslali nebo máte o termín stále zájem, odpovězte prosím na tento e-mail – rádi to dáme do pořádku.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Booking {cislo} has expired – no deposit received",
+    "text": "Hello {jmeno},\n\nwe did not receive the deposit for booking {cislo} ({od} – {do}) by {splatnost}, so the booking has been cancelled.\n\nIf you have sent the payment or are still interested, please reply to this e-mail – we will be happy to sort it out.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Reservierung {cislo} verfallen – keine Anzahlung erhalten",
+    "text": "Guten Tag {jmeno},\n\ndie Anzahlung für die Reservierung {cislo} ({od} – {do}) ist bis {splatnost} nicht eingegangen, daher wurde die Reservierung storniert.\n\nFalls Sie bereits bezahlt haben oder weiterhin Interesse besteht, antworten Sie bitte auf diese E-Mail.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "zruseno": {
+   "cs": {
+    "predmet": "Rezervace {cislo} zrušena – Kemp Krumlov",
+    "text": "Dobrý den, {jmeno},\n\nvaše rezervace {cislo} na termín {od} – {do} byla zrušena.\n\nPokud jde o omyl nebo si chcete vybrat jiný termín, odpovězte prosím na tento e-mail.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Booking {cislo} cancelled – Kemp Krumlov",
+    "text": "Hello {jmeno},\n\nyour booking {cislo} for {od} – {do} has been cancelled.\n\nIf this is a mistake or you would like to choose other dates, please reply to this e-mail.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Reservierung {cislo} storniert – Kemp Krumlov",
+    "text": "Guten Tag {jmeno},\n\nIhre Reservierung {cislo} für {od} – {do} wurde storniert.\n\nFalls es sich um einen Irrtum handelt oder Sie einen anderen Termin wählen möchten, antworten Sie bitte auf diese E-Mail.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "predPrijezdem": {
+   "cs": {
+    "predmet": "Zítra se vidíme – Kemp Krumlov",
+    "text": "Dobrý den, {jmeno},\n\nzítra se na vás těšíme v Kempu Krumlov!\n\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nPříjezd kolem: {prijezd}\nDoplatek na místě: {doplatek}\nLodě: {lode}\n\nRecepce je otevřená od 8 do 21 hodin. Když přijedete později, zavolejte nám prosím na +420 720 514 943.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "See you tomorrow – Kemp Krumlov",
+    "text": "Hello {jmeno},\n\nwe look forward to seeing you tomorrow at Kemp Krumlov!\n\nDates: {od} – {do} ({noci})\nAccommodation: {mista}\nArrival around: {prijezd}\nBalance on site: {doplatek}\nBoats: {lode}\n\nReception is open from 8 am to 9 pm. If you arrive later, please call us on +420 720 514 943.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Bis morgen – Kemp Krumlov",
+    "text": "Guten Tag {jmeno},\n\nwir freuen uns, Sie morgen im Kemp Krumlov zu begrüßen!\n\nTermin: {od} – {do} ({noci})\nUnterkunft: {mista}\nAnkunft gegen: {prijezd}\nRestbetrag vor Ort: {doplatek}\nBoote: {lode}\n\nDie Rezeption ist von 8 bis 21 Uhr geöffnet. Wenn Sie später ankommen, rufen Sie uns bitte an: +420 720 514 943.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "plavba": {
+   "cs": {
+    "predmet": "Dnes jedete na vodu – Kemp Krumlov",
+    "text": "Dobrý den, {jmeno},\n\ndnes vás čeká Vltava! Krátké shrnutí:\n\nLodě: {lode}\nOdvoz: {odvoz}\nNávoz lodí (platí se na místě): {navoz}\n\nVezměte si: plavky, oblečení na převlečení, opalovací krém, pokrývku hlavy, pití a nepromokavý obal na telefon. Pádla, vesty a barely máte od nás.\n\nAhoj na vodě!\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Today you go on the river – Kemp Krumlov",
+    "text": "Hello {jmeno},\n\nthe Vltava is waiting for you today! A short summary:\n\nBoats: {lode}\nRide: {odvoz}\nBoat delivery (paid on site): {navoz}\n\nPlease bring: swimwear, spare clothes, sunscreen, a hat, drinks and a waterproof phone case. Paddles, life jackets and barrels are provided.\n\nHave a great trip!\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Heute geht es aufs Wasser – Kemp Krumlov",
+    "text": "Guten Tag {jmeno},\n\nheute wartet die Moldau auf Sie! Kurz zusammengefasst:\n\nBoote: {lode}\nFahrt: {odvoz}\nBootstransport (vor Ort zu zahlen): {navoz}\n\nBitte mitbringen: Badesachen, Wechselkleidung, Sonnencreme, Kopfbedeckung, Getränke und eine wasserdichte Handyhülle. Paddel, Westen und Tonnen bekommen Sie von uns.\n\nAhoj und gute Fahrt!\nKemp Krumlov"
+   }
+  },
+  "recenze": {
+   "cs": {
+    "predmet": "Děkujeme, že jste byli u nás – Kemp Krumlov",
+    "text": "Dobrý den, {jmeno},\n\nděkujeme, že jste strávili čas v Kempu Krumlov. Doufáme, že se vám u nás líbilo.\n\nPokud ano, moc nám pomůže krátké hodnocení na Googlu – zabere minutu:\n{recenze}\n\nBudeme se těšit zase příště!\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Thank you for staying with us – Kemp Krumlov",
+    "text": "Hello {jmeno},\n\nthank you for staying at Kemp Krumlov. We hope you enjoyed it.\n\nIf you did, a short review on Google would help us a lot – it only takes a minute:\n{recenze}\n\nWe hope to see you again!\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Danke für Ihren Besuch – Kemp Krumlov",
+    "text": "Guten Tag {jmeno},\n\nvielen Dank für Ihren Aufenthalt im Kemp Krumlov. Wir hoffen, es hat Ihnen gefallen.\n\nWenn ja, hilft uns eine kurze Bewertung bei Google sehr – es dauert nur eine Minute:\n{recenze}\n\nWir freuen uns auf ein Wiedersehen!\nKemp Krumlov"
+   }
+  },
+  "pripominka": {
+   "cs": {
+    "predmet": "Připomínka: záloha za rezervaci {cislo} do {splatnost}",
+    "text": "Dobrý den, {jmeno},\n\nzálohu za rezervaci {cislo} jsme zatím neobdrželi. Rezervaci vám držíme do {splatnost}, potom se sama zruší.\n\nZáloha: {zaloha}\nČíslo účtu: {ucet}\nVariabilní symbol: {vs}\nSplatnost: {splatnost}\n\nČíslo rezervace: {cislo}\nTermín: {od} – {do} ({noci})\n\nPokud jste už zaplatili, tento e-mail prosím ignorujte – platba může být na cestě.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Reminder: deposit for booking {cislo} due {splatnost}",
+    "text": "Hello {jmeno},\n\nwe have not received the deposit for booking {cislo} yet. We are holding the booking for you until {splatnost}, after that it is cancelled automatically.\n\nDeposit: {zaloha}\nAccount number: {ucet}\nPayment reference: {vs}\nDue date: {splatnost}\n\nBooking number: {cislo}\nDates: {od} – {do} ({noci})\n\nIf you have already paid, please ignore this e-mail – the payment may be on its way.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Erinnerung: Anzahlung für Reservierung {cislo} bis {splatnost}",
+    "text": "Guten Tag {jmeno},\n\ndie Anzahlung für die Reservierung {cislo} ist bei uns noch nicht eingegangen. Wir halten die Reservierung bis {splatnost} für Sie frei, danach wird sie automatisch storniert.\n\nAnzahlung: {zaloha}\nKontonummer: {ucet}\nVerwendungszweck: {vs}\nFällig bis: {splatnost}\n\nReservierungsnummer: {cislo}\nTermin: {od} – {do} ({noci})\n\nFalls Sie bereits bezahlt haben, ignorieren Sie bitte diese E-Mail – die Zahlung ist eventuell unterwegs.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "pripFaktura": {
+   "cs": {
+    "predmet": "Připomínka: faktura {faktura} je splatná {fakturaSplatnost}",
+    "text": "Dobrý den, {jmeno},\n\npřipomínáme, že faktura {faktura} k rezervaci {cislo} je splatná {fakturaSplatnost}.\n\nČástka k úhradě: {fakturaCastka}\nČíslo účtu: {ucet}\nVariabilní symbol: {vs}\nSplatnost: {fakturaSplatnost}\n\nPokud jste už zaplatili, tento e-mail prosím ignorujte.\n\nS pozdravem\nKemp Krumlov"
+   },
+   "en": {
+    "predmet": "Reminder: invoice {faktura} is due {fakturaSplatnost}",
+    "text": "Hello {jmeno},\n\nthis is a reminder that invoice {faktura} for booking {cislo} is due on {fakturaSplatnost}.\n\nAmount due: {fakturaCastka}\nAccount number: {ucet}\nPayment reference: {vs}\nDue date: {fakturaSplatnost}\n\nIf you have already paid, please ignore this e-mail.\n\nBest regards\nKemp Krumlov"
+   },
+   "de": {
+    "predmet": "Erinnerung: Rechnung {faktura} fällig am {fakturaSplatnost}",
+    "text": "Guten Tag {jmeno},\n\nwir erinnern Sie daran, dass die Rechnung {faktura} zur Reservierung {cislo} am {fakturaSplatnost} fällig ist.\n\nOffener Betrag: {fakturaCastka}\nKontonummer: {ucet}\nVerwendungszweck: {vs}\nFällig am: {fakturaSplatnost}\n\nFalls Sie bereits bezahlt haben, ignorieren Sie bitte diese E-Mail.\n\nMit freundlichen Grüßen\nKemp Krumlov"
+   }
+  },
+  "kemp": {
+   "cs": {
+    "predmet": "Nová {stav} {cislo}: {jmeno}, {od} – {do}",
+    "text": "Z webu přišla nová {stav}.\n\nČíslo: {cislo}\nHost: {jmeno}\nTelefon: {telefon}\nE-mail: {email}\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nOsoby: {osoby}\nDoplňky: {doplnky}\nDůležité: {chatky}\nLodě: {lode}\nDoprava: {doprava}\nCena: {cena}\n\nZpráva od hosta:\n{zprava}\n\nDetail najdete v administraci v Rezervacích."
+   }
+  },
+  "stornoKemp": {
+   "cs": {
+    "predmet": "Host zrušil rezervaci {cislo}: {jmeno}, {od} – {do}",
+    "text": "Host sám zrušil rezervaci přes odkaz v e-mailu.\n\nČíslo: {cislo}\nHost: {jmeno}\nTelefon: {telefon}\nE-mail: {email}\nTermín: {od} – {do} ({noci})\nUbytování: {mista}\nLodě: {lode}\nZáloha: {zaloha}\nDůvod: {duvod}\n\nMísto i vybavení se uvolnilo. Pokud host zaplatil zálohu, vyřiďte prosím její vrácení podle storno podmínek."
+   }
+  }
+ },
+ "kontakt": {
+  "adresa": "Domoradice 107, 381 01 Český Krumlov",
+  "tel": [
+   "+420 720 514 943",
+   "+420 725 336 601"
+  ],
+  "email": "kempkrumlov2017@gmail.com",
+  "web": "https://www.kemp-krumlov.cz/"
+ },
+ "kontaktPela": {
+  "adresa": "Domoradice 107, 381 01 Český Krumlov",
+  "tel": [
+   "+420 725 336 601"
+  ],
+  "email": "pelalode@seznam.cz",
+  "web": "https://www.pe-la.cz/",
+  "webTxt": "pe-la.cz"
+ }
+}

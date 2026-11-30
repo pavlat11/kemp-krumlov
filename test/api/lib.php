@@ -621,32 +621,58 @@ function kk_cron() {
   $db = kk_db();
   if (!(int) $db->query("SELECT GET_LOCK('kk_cron', 0)")->fetchColumn()) return ['bezi' => true];
   if (!kk_cron_due() && empty($GLOBALS['KK_CRON_VZDY'])) return ['brzy' => true];
+  @set_time_limit(240); ignore_user_abort(true);
+  require_once __DIR__ . '/maily.php';
   $o = [];
   if (KK_TEST) {
-    /* test: jen ukáže, co by se stalo – nic neukládá (ostrý cron běží z ostrého webu) */
+    /* test: rezervace nemění; propadlé jen vypíše, e-maily jdou na adresu kempu (nejvýš 5 za běh) */
     $o['test'] = true;
     try { $o['propadle'] = kk_propadle(true); } catch (Throwable $e) { $o['propadle'] = 'chyba: ' . $e->getMessage(); }
+    try { $o['maily'] = kk_auto_maily(5); } catch (Throwable $e) { $o['maily'] = 'chyba: ' . $e->getMessage(); }
+    kk_meta('cron_test', json_encode(['kdy' => time(), 'vysledek' => $o], JSON_UNESCAPED_UNICODE));
     return $o;
   }
   kk_kv_uloz('cron', json_encode(['kdy' => time()]), 'Systém');
   try { $o['voda'] = kk_voda(); } catch (Throwable $e) { $o['voda'] = 'chyba: ' . $e->getMessage(); error_log('KK voda: ' . $e->getMessage()); }
+  /* nejdřív platby z banky, až potom rušení – záloha zaplacená v den splatnosti se tak stihne spárovat */
+  try { require_once __DIR__ . '/platby.php'; if (function_exists('kk_platby_cron')) $o['platby'] = kk_platby_cron(); }
+  catch (Throwable $e) { $o['platby'] = 'chyba'; error_log('KK platby cron: ' . $e->getMessage()); }
   try { $o['propadle'] = kk_propadle(); } catch (Throwable $e) { $o['propadle'] = 'chyba'; error_log('KK propadle: ' . $e->getMessage()); }
+  try { $o['maily'] = kk_auto_maily(20); } catch (Throwable $e) { $o['maily'] = 'chyba'; error_log('KK auto maily: ' . $e->getMessage()); }
   $o['zaloha'] = kk_zaloha_cron();
+  kk_meta('cron_posledni', json_encode(['kdy' => time(), 'vysledek' => $o], JSON_UNESCAPED_UNICODE));
   return $o;
 }
-/* rezervace se zálohou, která nepřišla do splatnosti → zrušit (e-mail „Rezervace propadla“ pošle administrace) */
+/* rezervace se zálohou, která nepřišla do splatnosti → zrušit a poslat e-mail „Rezervace propadla“.
+   Když už přišla aspoň část zálohy (spárovaná platba z banky), rezervace se neruší –
+   do historie se zapíše upozornění a e-mail dostane kemp, ať se domluví s hostem. */
 function kk_propadle($nanecisto = false) {
-  $db = kk_db(); $dnes = date('Y-m-d'); $n = 0; $seznam = [];
+  $db = kk_db(); $dnes = date('Y-m-d'); $n = 0; $seznam = []; $castecne = [];
+  if (!function_exists('kk_platby_prijato')) { try { require_once __DIR__ . '/platby.php'; } catch (Throwable $e) {} }
   foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav = 'pop'")->fetchAll() as $x) {
     $r = json_decode($x['data'], true);
     $p = $r['platba'] ?? [];
     if (($p['stav'] ?? '') !== 'ceka' || empty($p['splatnost']) || $p['splatnost'] >= $dnes) continue;
+    $prijato = 0.0;
+    if (function_exists('kk_platby_prijato')) { try { $prijato = (float) kk_platby_prijato($r['id']); } catch (Throwable $e) { $prijato = 0.0; } }
+    if ($prijato > 0) {
+      $castecne[] = ($r['cislo'] ?? $r['id']) . ' (přišlo ' . round($prijato) . ' z ' . round(kk_n($p['zaloha'] ?? 0)) . ' Kč)';
+      if ($nanecisto || !empty($p['castecneHlaseno'])) continue;
+      $r['platba']['castecneHlaseno'] = kk_ms();
+      $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Po splatnosti přišlo jen ' . round($prijato) . ' Kč ze zálohy ' . round(kk_n($p['zaloha'] ?? 0)) . ' Kč – rezervace se nezrušila, domluvte se s hostem.']]), -200);
+      kk_rez_uloz($r);
+      try { require_once __DIR__ . '/maily.php'; kk_mail(kk_email_kemp(), 'Částečná záloha po splatnosti: ' . ($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? ''),
+        '<p>Rezervace <b>' . htmlspecialchars((string) ($r['cislo'] ?? '')) . '</b> (' . htmlspecialchars((string) ($r['jmeno'] ?? '')) . ') má po splatnosti zaplaceno jen ' . round($prijato) . ' Kč ze zálohy ' . round(kk_n($p['zaloha'] ?? 0)) . ' Kč.</p><p>Systém ji nezrušil. Domluvte se prosím s hostem a v administraci rezervaci potvrďte nebo zrušte.</p>',
+        'Rezervace ' . ($r['cislo'] ?? '') . ' má po splatnosti zaplaceno jen ' . round($prijato) . ' Kč ze zálohy. Systém ji nezrušil – domluvte se s hostem.'); } catch (Throwable $e) { error_log('KK castecna: ' . $e->getMessage()); }
+      continue;
+    }
     if ($nanecisto) { $seznam[] = ($r['cislo'] ?? $r['id']) . ' (splatnost ' . $p['splatnost'] . ')'; continue; }
     $r['stav'] = 'zru';
-    $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Propadla – záloha nepřišla do ' . $p['splatnost']]]), -30);
+    $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Propadla – záloha nepřišla do ' . $p['splatnost']]]), -200);
     kk_rez_uloz($r); $n++;
+    try { require_once __DIR__ . '/maily.php'; kk_posli_maily_rez($r['id'], ['propadla']); } catch (Throwable $e) { error_log('KK propadla mail: ' . $e->getMessage()); }
   }
-  return $nanecisto ? ['zrusilo_by_se' => $seznam] : $n;
+  return $nanecisto ? ['zrusilo_by_se' => $seznam, 'castecne_zaplaceno' => $castecne] : ['zruseno' => $n, 'castecne' => $castecne];
 }
 /* ČHMÚ – operativní data (opendata.chmi.cz/hydrology/now/data/), uloží se jako kkt.voda.data pro web */
 const KK_VODA_STANICE = [['0-203-1-109000', 'Vyšší Brod'], ['0-203-1-CB110100', 'Český Krumlov']];
