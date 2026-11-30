@@ -182,7 +182,8 @@ function souhrn(r,s){return '<dl class="kp-sum"><div><dt>Cena celkem</dt><dd>'+k
   '<div><dt>Přijato na účet</dt><dd>'+kc(s.banka)+'<small>'+s.L.length+' '+pl(s.L.length,'platba','platby','plateb')+'</small></dd></div>'+(s.ozn>s.banka?'<div><dt>Označeno v rezervaci</dt><dd>'+kc(s.ozn)+'<small>ručně (hotově / mimo účet)</small></dd></div>':'')+
   '<div class="kp-sum-z '+s.g+'"><dt>'+(s.zb>0?'Zbývá zaplatit':s.zb<0?'Přeplatek':'Zaplaceno')+'</dt><dd>'+(s.zb?kc(Math.abs(s.zb)):'✓')+'</dd></div></dl>'+bar(s)}
 function seznamFaktur(r){var L=fakturyRez(r);if(!L.length)return '';
-  return '<ul class="kp-pl kp-fl">'+L.map(function(f){var fs=fStav(f);return '<li><button type="button" data-kf="'+f.id+'"><span><b>'+SV(IK.pdf,14)+' '+TYPF[fs.typ]+' '+esc(f.cislo)+'</b><small>na '+kc(fs.cil)+' · vystaveno '+KRR(f.vystaveno)+'</small></span>'+fChip(fs)+'</button></li>'}).join('')+'</ul>'}
+  var nahr=function(f){var n=D.faktury.filter(function(x){return x.data&&x.data.opravuje===f.cislo})[0];return n?n.cislo:''};
+  return '<ul class="kp-pl kp-fl">'+L.map(function(f){var fs=fStav(f);return '<li><button type="button" data-kf="'+f.id+'"><span><b>'+SV(IK.pdf,14)+' '+(f.data&&f.data.opravuje?'Opravný doklad':TYPF[fs.typ])+' '+esc(f.cislo)+'</b><small>na '+kc(fs.cil)+' · vystaveno '+KRR(f.vystaveno)+(f.data&&f.data.opravuje?' · opravuje '+esc(f.data.opravuje):'')+(nahr(f)?' · nahrazena dokladem '+esc(nahr(f)):'')+'</small></span>'+fChip(fs)+'</button></li>'}).join('')+'</ul>'}
 function stahniF(id){var f=D.faktury.filter(function(x){return String(x.id)===String(id)})[0];if(f)pdf(f).catch(function(x){A.toast(x.message,1)})}
 /* na co platba šla: nejdřív se plní záloha, zbytek je doplatek (podle data přijetí) */
 function rozdel(r){var s=stav(r),zbZ=s.zal,zbC=s.cena-s.zal,o={};
@@ -361,23 +362,23 @@ function faktura(r,typ){if(!D.nacteno)return P.nacti().then(function(){return fa
   var s=stav(r);typ=s.zal?'zal':'cela';/* druh faktury určuje rezervace: se zálohou → zálohová, bez zálohy → celá částka */
   var f0=fakturaRez(r,typ),o0=(f0&&f0.data&&f0.data.odberatel)||((fakturyRez(r)[0]||{}).data||{}).odberatel||{},hot=null,jiny=null;
   return okno(function(d,konec){
-    d.innerHTML='<form class="kp-dlg kp-frm" novalidate><header><small>Rezervace '+esc(r.cislo||'')+' · '+kc(r.cena)+'</small><h2>'+(f0?TYPF[typ]+' '+esc(f0.cislo):'Vystavit fakturu')+'</h2><button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
+    d.innerHTML='<form class="kp-dlg kp-frm" novalidate><header><small>Rezervace '+esc(r.cislo||'')+' · '+kc(r.cena)+'</small><h2>'+(f0?(f0.data&&f0.data.opravuje?'Opravný doklad':TYPF[typ])+' '+esc(f0.cislo):'Vystavit fakturu')+'</h2><button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
       '<div class="kp-druh t-'+typ+'"><span>'+(typ==='zal'?'Rezervace se zálohou':'Rezervace bez zálohy')+'</span><b>'+(typ==='zal'?'Zálohová faktura na '+kc(s.zal):'Faktura na celou částku '+kc(s.cena))+'</b><small>'+
         (typ==='zal'?'Čeká se jen na zálohu – zbytek '+kc(Math.max(0,s.cena-s.zal))+' se doplácí na místě. Po přijetí zálohy je faktura zaplacená.':'Po přijetí celé částky je faktura zaplacená.')+(f0?' · '+(fStav(f0).zap?'✓ zaplaceno':'čeká na platbu '+kc(fStav(f0).zb)):'')+'</small></div>'+
-      (f0?'<p class="kp-info">'+SV(IK.info,15)+'Faktura už je vystavená '+KRR(f0.vystaveno)+'. Stáhnete ji znovu se stejným číslem; když změníte údaje nebo přišla další platba, uložte ji jako aktualizovanou.</p>':'<p class="mut">Odběratel je předvyplněný z rezervace. Firma? Doplňte název, adresu a IČO.</p>')+
+      (f0?'<p class="kp-info">'+SV(IK.info,15)+'Faktura je vystavená '+KRR(f0.vystaveno)+' a už se nemění. Stáhnete ji znovu beze změny. Když je potřeba opravit údaje, vystaví se opravný doklad s novým číslem a původní faktura zůstane.</p>':'<p class="mut">Odběratel je předvyplněný z rezervace. Firma? Doplňte název, adresu a IČO.</p>')+
       '<label class="f">Odběratel (jméno nebo firma)<input class="inp" name="jmeno" value="'+esc(o0.jmeno||r.jmeno)+'" required maxlength="160"></label>'+
       '<label class="f">Adresa<textarea class="inp" name="adresa" rows="2" maxlength="300" placeholder="Ulice a číslo, PSČ Město">'+esc(o0.adresa||'')+'</textarea></label>'+
       '<div class="kp-g2"><label class="f">IČO<input class="inp" name="ico" value="'+esc(o0.ico||'')+'" maxlength="12"></label><label class="f">DIČ<input class="inp" name="dic" value="'+esc(o0.dic||'')+'" maxlength="14"></label></div>'+
       '<div class="kp-g2"><label class="f">E-mail<input class="inp" name="email" value="'+esc(o0.email||r.email||'')+'" maxlength="190"></label><label class="f">Telefon<input class="inp" name="telefon" value="'+esc(o0.telefon||r.telefon||'')+'" maxlength="40"></label></div>'+
       (D.ukazka?'<p class="mut kp-uk-s">Ukázkový režim: faktura dostane číslo z testovací řady '+esc((D.nast.faktura||{}).rada||'T')+'… a po smazání ukázkových dat zmizí.</p>':'')+
-      '<p class="err-msg" role="alert" hidden></p><div class="kp-dlg-b"><span class="sp"></span>'+(f0?'<button type="button" class="btn gh" data-a="znovu">'+SV(IK.pdf,16)+'Stáhnout beze změny</button><button type="submit" class="btn pri">Aktualizovat a stáhnout</button>':'<button type="button" class="btn gh" data-n>Zrušit</button><button type="submit" class="btn pri">'+SV(IK.pdf,16)+'Vystavit a stáhnout PDF</button>')+'</div></form>';
+      '<p class="err-msg" role="alert" hidden></p><div class="kp-dlg-b"><span class="sp"></span>'+(f0?'<button type="button" class="btn gh" data-a="znovu">'+SV(IK.pdf,16)+'Stáhnout beze změny</button><button type="submit" class="btn pri">Vystavit opravný doklad</button>':'<button type="button" class="btn gh" data-n>Zrušit</button><button type="submit" class="btn pri">'+SV(IK.pdf,16)+'Vystavit a stáhnout PDF</button>')+'</div></form>';
     var f=$('form',d),er=$('.err-msg',d);
     var posli=function(obnov){var o={jmeno:f.jmeno.value.trim(),adresa:f.adresa.value.trim(),ico:f.ico.value.trim(),dic:f.dic.value.trim(),email:f.email.value.trim(),telefon:f.telefon.value.trim()};
       if(!o.jmeno){er.textContent='Vyplňte odběratele.';er.hidden=false;return}
       var data=podklady(r,o,typ);$$('button',f).forEach(function(b){b.disabled=true});
       KKS.post('platby&co=faktura',{rez:r.id,typ:typ,obnov:obnov?1:0,data:data}).then(function(x){var fa=x.faktura;
         D.faktury=[fa].concat(D.faktury.filter(function(y){return y.id!==fa.id}));
-        if(!x.existovala)zaznam((obnov?'aktualizována faktura ':'vystavena faktura ')+fa.cislo+' k '+(r.cislo||'')+' '+r.jmeno);
+        if(!x.existovala)zaznam((obnov?'vystaven opravný doklad '+fa.cislo+' (opravuje '+f0.cislo+')':'vystavena faktura '+fa.cislo)+' k '+(r.cislo||'')+' '+r.jmeno);
         return pdf(fa).then(function(){hot=fa;konec(true);A.toast('Faktura '+fa.cislo+' stažena.');rerender()})}).catch(function(x){$$('button',f).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})};
     f.addEventListener('submit',function(e){e.preventDefault();posli(!!f0)});
     d.addEventListener('click',function(e){var t=e.target.closest('[data-typ]');if(t){if(t.dataset.typ!==typ){jiny=t.dataset.typ;konec(false)}return}
@@ -411,7 +412,7 @@ function pdf(fa){return knihovny().then(function(){
     F=function(w,s,c){doc.setFont('C',w);doc.setFontSize(s);doc.setTextColor.apply(doc,c||[20,34,26])};
   var Lm=18,Rm=192,y=20,zel=[23,59,42],sed=[110,118,112];
   /* hlavička */
-  F('bold',24,zel);doc.text(zalF?'Zálohová faktura':'Faktura',Lm,y+4);F('normal',10,sed);doc.text(zalF?'výzva k zaplacení zálohy – není daňový doklad':dod.platceDph?'daňový doklad':'není daňový doklad – dodavatel není plátce DPH',Lm,y+10);
+  F('bold',24,zel);doc.text((fa.data&&fa.data.opravuje?'Opravný doklad':zalF?'Zálohová faktura':'Faktura'),Lm,y+4);F('normal',10,sed);doc.text(fa.data&&fa.data.opravuje?'opravuje '+(zalF?'zálohovou fakturu ':'fakturu ')+fa.data.opravuje+' – nahrazuje ji':zalF?'výzva k zaplacení zálohy – není daňový doklad':dod.platceDph?'daňový doklad':'není daňový doklad – dodavatel není plátce DPH',Lm,y+10);
   F('bold',13);doc.text('č. '+fa.cislo,Rm,y+3,{align:'right'});F('normal',9.5,sed);
   doc.text('Vystaveno: '+T(KRR(fa.vystaveno)),Rm,y+9,{align:'right'});if(!zalF)doc.text((dod.platceDph?'Datum zdaň. plnění: ':'Datum plnění: ')+T(KRR(x.duzp||fa.vystaveno)),Rm,y+14,{align:'right'});
   if(fa.demo){F('bold',9,[194,65,12]);doc.text('UKÁZKA – TESTOVACÍ VERZE',Rm,y+19,{align:'right'})}

@@ -514,7 +514,7 @@ try {
 
   /* ---------- platby z účtu, párování s rezervacemi, faktury (api/platby.php) ---------- */
   case 'platby':
-    require __DIR__ . '/platby.php'; kk_platby($db);
+    require_once __DIR__ . '/platby.php'; kk_platby($db);
 
   default:
     kk_chyba('Neznámá akce.', 404);

@@ -189,6 +189,28 @@ function kk_platby_auto($kdo) {
   return $k;
 }
 
+/* ---------------- pro cron a jiné moduly ---------------- */
+/* stažení pohybů z KB + automatické spárování podle VS. Volat z kk_cron PŘED kk_propadle.
+   V ukázkovém režimu nedělá nic (ukázková data se z cronu nevkládají). Vrací ['nove'=>n,'sparovano'=>n] nebo null. */
+function kk_platby_cron() {
+  kk_platby_instaluj(); $n = kk_platby_nast();
+  if ($n['rezim'] !== 'kb' || !kk_banka_kb_pripravena()) return null;
+  $od = date('Y-m-d', $n['posledniSync'] ? $n['posledniSync'] - 3 * 86400 : strtotime('-60 days'));
+  try { $nove = kk_platby_vloz(kk_banka_kb_pohyby($od), 'kb', 'Banka'); }
+  catch (Throwable $e) { error_log('KK platby cron: ' . $e->getMessage()); return null; }
+  $sp = kk_platby_auto('Automaticky');
+  $n['posledniSync'] = time(); kk_platby_nast_uloz($n);
+  return ['nove' => $nove, 'sparovano' => $sp];
+}
+/* kolik peněz k rezervaci skutečně přišlo (spárované příchozí platby). Ukázkové pohyby (zdroj demo) se nepočítají,
+   ruční (hotově/kartou na recepci) ano. */
+function kk_platby_prijato($rezId, $vcetneUkazky = false) {
+  kk_platby_instaluj();
+  $s = kk_db()->prepare("SELECT COALESCE(SUM(castka), 0) FROM kk_platby WHERE rez_id = ? AND stav = 'sparovana' AND castka > 0" . ($vcetneUkazky ? '' : " AND zdroj <> 'demo'"));
+  $s->execute([(string) $rezId]);
+  return round((float) $s->fetchColumn(), 2);
+}
+
 /* ---------------- ukázková data: pohyby vytvořené podle existujících rezervací ---------------- */
 function kk_platby_demo_rez() {
   $L = [];
@@ -381,10 +403,16 @@ function kk_platby($db) {
       if (isset($f['splatnostDni'])) $n['faktura']['splatnostDni'] = max(0, min(60, (int) $f['splatnostDni']));
       if (isset($f['poznamka'])) $n['faktura']['poznamka'] = mb_substr(trim((string) $f['poznamka']), 0, 300); }
     if ($n['rezim'] === 'demo') $n['propisovat'] = false;
+    if ($n['rezim'] === 'kb' && $nast['rezim'] !== 'kb') { /* ostrý start: ukázkové platby a faktury pryč, číslování začne od 1 */
+      $db->exec("DELETE FROM kk_platby WHERE zdroj IN ('demo','rucne')");
+      $db->exec("DELETE FROM kk_faktury WHERE demo = 1");
+      $n['posledniSync'] = 0;
+    }
     kk_platby_nast_uloz($n);
     $vrat();
 
-  /* faktura k rezervaci: první stažení přidělí číslo, další stažení vrací stejnou (údaje jde obnovit) */
+  /* faktura k rezervaci: první stažení přidělí číslo, další stažení vrací stejnou beze změny.
+     Vystavená faktura je zamčená – oprava (obnov) vystaví NOVÝ opravný doklad s novým číslem, původní zůstává. */
   case 'faktura':
     $rid = (string) ($V['rez'] ?? ''); $r = $rezOk($rid);
     $o = (array) ($V['data'] ?? []);
@@ -396,11 +424,9 @@ function kk_platby($db) {
       'polozky' => array_slice((array) ($o['polozky'] ?? []), 0, 40), 'uhrazeno' => array_slice((array) ($o['uhrazeno'] ?? []), 0, 40),
       'celkem' => (float) ($o['celkem'] ?? 0), 'dodavatel' => $nast['dodavatel'], 'ucet' => (string) ($o['ucet'] ?? ''), 'vs' => kk_vs($r['cislo'] ?? ''),
       'splatnost' => kk_datum($o['splatnost'] ?? '') ?: date('Y-m-d', strtotime('+' . (int) $nast['faktura']['splatnostDni'] . ' days')),
-      'duzp' => kk_datum($o['duzp'] ?? '') ?: date('Y-m-d'), 'poznamka' => $nast['faktura']['poznamka'], 'kdo' => $kdo], JSON_UNESCAPED_UNICODE);
-    if ($f && empty($V['nova'])) {
-      if (!empty($V['obnov'])) { $db->prepare("UPDATE kk_faktury SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$data, $f['id']]); $f['data'] = $data; }
-      kk_out(['ok' => true, 'faktura' => kk_faktura_ven($f), 'existovala' => empty($V['obnov'])]);
-    }
+      'duzp' => kk_datum($o['duzp'] ?? '') ?: date('Y-m-d'), 'poznamka' => $nast['faktura']['poznamka'], 'kdo' => $kdo]
+      + ($f ? ['opravuje' => $f['cislo']] : []), JSON_UNESCAPED_UNICODE);
+    if ($f && empty($V['nova']) && empty($V['obnov'])) kk_out(['ok' => true, 'faktura' => kk_faktura_ven($f), 'existovala' => true]);
     $db->beginTransaction();
     try {
       $db->query("SELECT id FROM kk_faktury ORDER BY id DESC LIMIT 1 FOR UPDATE");
