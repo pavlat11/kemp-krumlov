@@ -67,10 +67,18 @@ function snapZ(json){snapRez={};var a;try{a=JSON.parse(json||'[]')||[]}catch(e){
 function histZ(json){var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}histPrvni=a.length?JSON.stringify(a[0]):''}
 
 /* ---------- načtení dat při otevření stránky ---------- */
+/* návštěvník webu (nepřihlášený): veřejná data ze statického souboru – Apache ho pošle hned, bez PHP a databáze */
+function staticka(q){
+  if(ADMIN||window.KK_WEB==='pela'||/[&]r=/.test(q)||/(^|; )kkp(_test)?=1/.test(document.cookie))return null;
+  try{var t=/\/test\/$/.test(ROOT),x=new XMLHttpRequest();
+    x.open('GET',ROOT.replace(/test\/$/,'')+'data/cache/verejne'+(t?'-test':'')+'.json?t='+Math.floor(Date.now()/60000),false);x.send(null);
+    if(x.status!==200)return null;var d=JSON.parse(x.responseText);
+    if(!d||!d.data||Date.now()-d.gen*1000>600000)return null;
+    return{ok:true,rev:d.rev,prihlasen:false,test:t,autoMaily:'server',cron:!t&&Date.now()/1000-d.cronKdy>3000,data:d.data}}catch(e){return null}}
 S.nacti=function(){
   var q='&web='+(window.KK_WEB==='pela'?'pela':'kemp'),p=new URLSearchParams(location.search);
   if(/storno\.html$/.test(location.pathname)&&p.get('r'))q+='&r='+encodeURIComponent(p.get('r'))+'&k='+encodeURIComponent(p.get('k')||'');
-  var d=xhr('GET','data',null,q),D=d.data||{};
+  var d=staticka(q)||xhr('GET','data',null,q),D=d.data||{};
   S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.test=!!d.test;S.autoServer=d.autoMaily==='server';
   zalohujNahled();
   var pryc=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('kkt.')===0){var b=k.slice(4);if((SYNC.test(b)||SPEC[b])&&!(b in D))pryc.push(b)}}

@@ -33,24 +33,9 @@ try {
   case 'data':
     kk_prvni_spravce();
     $ja = kk_ja();
-    $o = [];
-    foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) {
-      if (!$ja && kk_klic_soukromy($r['klic'])) continue;
-      $o[$r['klic']] = !$ja && $r['klic'] === 'rez.nast' ? kk_nast_verejne($r['hodnota']) : $r['hodnota'];
-    }
-    $rez = [];
-    if ($ja) {
-      foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 ORDER BY od, id")->fetchAll() as $r) $rez[] = json_decode($r['data'], true);
-      $o['uzivatele'] = json_encode(kk_uzivatele_ven(), JSON_UNESCAPED_UNICODE);
-      $o['session'] = json_encode(['id' => $ja['id'], 'jmeno' => $ja['jmeno'], 'role' => $ja['role'], 'od' => ($_SESSION['od'] ?? time()) * 1000, 'do' => (($_SESSION['od'] ?? time()) + KK_SESSION_HODIN * 3600) * 1000], JSON_UNESCAPED_UNICODE);
-      $h = [];
-      /* celý záznam akcí jen pro toho, kdo ho smí vidět (Systém → Záznam) */
-      if (kk_smi($ja, 'zaznam')) foreach ($db->query("SELECT data FROM kk_historie ORDER BY kdy DESC, id DESC LIMIT 2000")->fetchAll() as $r) $h[] = json_decode($r['data'], true);
-      $o['historie'] = json_encode($h, JSON_UNESCAPED_UNICODE);
-    } else {
-      $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav <> 'zru' AND (`do` IS NULL OR `do` >= ?)");
-      $s->execute([date('Y-m-d', strtotime('-40 days'))]);
-      foreach ($s->fetchAll() as $r) $rez[] = kk_rez_verejna(json_decode($r['data'], true) ?: []);
+    kk_znacka_prihlaseni((bool) $ja);
+    if (!$ja) {
+      $o = kk_verejna_data();
       /* stránka storno.html: host otevřel odkaz z e-mailu → jeho rezervace celá */
       $rid = (string) ($_GET['r'] ?? ''); $rk = (string) ($_GET['k'] ?? '');
       if ($rid !== '' && $rk !== '') {
@@ -61,13 +46,25 @@ try {
         if ($x && $x['stok'] && hash_equals($x['stok'], $rk)) {
           $vl = json_decode($x['data'], true);
           unset($vl['hist'], $vl['telefon'], $vl['zprava'], $vl['maily'], $vl['_mt']);
-          $rez = array_values(array_filter($rez, function ($y) use ($rid) { return $y['id'] !== $rid; }));
+          $rez = array_values(array_filter(json_decode($o['rezervace'], true), function ($y) use ($rid) { return $y['id'] !== $rid; }));
           $rez[] = $vl;
-        }
-      }
+          $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } 
+      } else kk_verejna_cache_obnov(false); /* statická kopie pro rychlé načtení webu – obnoví se, když je stará */
+      kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => false, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'autoMaily' => 'server', 'data' => $o]);
     }
+    $o = [];
+    foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) $o[$r['klic']] = $r['hodnota'];
+    $rez = [];
+    foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 ORDER BY od, id")->fetchAll() as $r) $rez[] = json_decode($r['data'], true);
+    $o['uzivatele'] = json_encode(kk_uzivatele_ven(), JSON_UNESCAPED_UNICODE);
+    $o['session'] = json_encode(['id' => $ja['id'], 'jmeno' => $ja['jmeno'], 'role' => $ja['role'], 'od' => ($_SESSION['od'] ?? time()) * 1000, 'do' => (($_SESSION['od'] ?? time()) + KK_SESSION_HODIN * 3600) * 1000], JSON_UNESCAPED_UNICODE);
+    $h = [];
+    /* celý záznam akcí jen pro toho, kdo ho smí vidět (Systém → Záznam) */
+    if (kk_smi($ja, 'zaznam')) foreach ($db->query("SELECT data FROM kk_historie ORDER BY kdy DESC, id DESC LIMIT 2000")->fetchAll() as $r) $h[] = json_decode($r['data'], true);
+    $o['historie'] = json_encode($h, JSON_UNESCAPED_UNICODE);
     $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => (bool) $ja, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'autoMaily' => 'server', 'data' => $o]);
+    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => true, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'autoMaily' => 'server', 'data' => $o]);
 
   /* ---------- data pro web PE-LA (jiný hosting si je stáhne a uloží do mezipaměti) ---------- */
   case 'pela':
@@ -118,10 +115,11 @@ try {
     kk_session(true);
     session_regenerate_id(true);
     $_SESSION['uid'] = $u['id']; $_SESSION['od'] = time();
+    kk_znacka_prihlaseni(true);
     kk_out(['ok' => true]);
 
   case 'logout':
-    kk_odhlas();
+    kk_odhlas(); kk_znacka_prihlaseni(false);
     kk_out(['ok' => true]);
 
   case 'me_over':

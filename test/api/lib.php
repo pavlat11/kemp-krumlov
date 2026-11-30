@@ -175,11 +175,51 @@ function kk_migrace($klic, $verze, $sql) {
 }
 
 function kk_rev() {
+  static $obnov = false;
+  if (!$obnov) { $obnov = true; register_shutdown_function(function () { try { kk_verejna_cache_obnov(true); } catch (Throwable $e) { error_log('KK cache: ' . $e->getMessage()); } }); }
   $db = kk_db();
   $db->exec("UPDATE kk_rev SET r = LAST_INSERT_ID(r + 1) WHERE id = 1");
   return (int) $db->lastInsertId();
 }
 function kk_rev_ted() { return (int) kk_db()->query("SELECT r FROM kk_rev WHERE id = 1")->fetchColumn(); }
+
+/* ---------------- veřejná data webu (texty, ceník, obsazenost) ----------------
+   Návštěvník webu je dřív načítal z PHP a databáze při každém otevření stránky, ještě než se stránka ukázala.
+   Teď leží i jako statický soubor data/cache/verejne.json (obnoví se po každé změně a nejpozději po 10 minutách),
+   který Apache pošle hned. Přihlášení (značka kkp v cookie) dál načítají vše přes API. */
+function kk_verejna_data() {
+  $db = kk_db(); $o = [];
+  foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) {
+    if (kk_klic_soukromy($r['klic'])) continue;
+    $o[$r['klic']] = $r['klic'] === 'rez.nast' ? kk_nast_verejne($r['hodnota']) : $r['hodnota'];
+  }
+  $rez = [];
+  $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav <> 'zru' AND (`do` IS NULL OR `do` >= ?)");
+  $s->execute([date('Y-m-d', strtotime('-40 days'))]);
+  foreach ($s->fetchAll() as $r) $rez[] = kk_rez_verejna(json_decode($r['data'], true) ?: []);
+  $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  return $o;
+}
+function kk_verejna_cache_soubor() {
+  $d = kk_data_dir('cache');
+  if (!is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", "<IfModule mod_headers.c>\n  Header set Cache-Control \"no-cache\"\n  Header set X-Robots-Tag \"noindex\"\n</IfModule>\n<IfModule mod_expires.c>\n  ExpiresActive Off\n</IfModule>\n");
+  return $d . (KK_TEST ? '/verejne-test.json' : '/verejne.json'); /* test sdílí složku data s ostrým webem */
+}
+/* $vzdy = po změně dat; jinak jen když soubor chybí nebo je starší než 10 minut */
+function kk_verejna_cache_obnov($vzdy) {
+  $f = kk_verejna_cache_soubor();
+  if (!$vzdy && is_file($f) && filemtime($f) > time() - 540) return;
+  $c = kk_kv('cron', []);
+  $t = json_encode(['ok' => true, 'staticky' => true, 'gen' => time(), 'rev' => kk_rev_ted(), 'cronKdy' => (int) ($c['kdy'] ?? 0), 'data' => kk_verejna_data()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  $tmp = $f . '.' . getmypid() . '.tmp';
+  if (@file_put_contents($tmp, $t) !== false) @rename($tmp, $f); else @unlink($tmp);
+}
+/* značka pro prohlížeč, že je přihlášený (session cookie je httponly a JS ji nevidí) */
+function kk_znacka_prihlaseni($ano) {
+  $jm = KK_TEST ? 'kkp_test' : 'kkp'; $cesta = KK_TEST ? kk_sess_cesta() : '/';
+  if ($ano === !empty($_COOKIE[$jm])) return;
+  setcookie($jm, $ano ? '1' : '', ['expires' => $ano ? 0 : time() - 3600, 'path' => $cesta, 'samesite' => 'Lax']);
+}
 
 /* ---------------- ochrana proti zkoušení (počet pokusů za okno) ---------------- */
 function kk_limit($klic, $max, $okno) {
