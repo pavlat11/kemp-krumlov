@@ -422,6 +422,32 @@ try {
     if (kk_maily_zapis($r, $druh, $kdy) || !$ja) kk_rez_uloz($r); /* host: uložit i spotřebovaný token */
     kk_out(['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy, 'test' => KK_TEST]);
 
+  /* ---------- záloha databáze (jen správce) ---------- */
+  case 'zalohy':
+    kk_spravce();
+    kk_out(['zalohy' => kk_zalohy_seznam(), 'posledni' => json_decode((string) kk_meta('zaloha_posledni'), true), 'chyba' => (string) kk_meta('zaloha_chyba'),
+            'cron' => json_decode((string) json_encode(kk_kv('cron', [])), true), 'test' => KK_TEST]);
+  case 'zaloha_ted':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_spravce();
+    kk_limit('zaloha:' . $ja['id'], 10, 3600);
+    try { $z = kk_zaloha_db($ja['jmeno']); }
+    catch (Throwable $e) { kk_meta('zaloha_chyba', date('Y-m-d H:i') . ' ' . $e->getMessage()); kk_chyba('Zálohu se nepodařilo vytvořit: ' . $e->getMessage(), 500); }
+    kk_out(['ok' => true, 'zaloha' => $z, 'zalohy' => kk_zalohy_seznam()]);
+  case 'zaloha_stahni':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_spravce(); $V = kk_vstup();
+    kk_limit('over:' . $ja['id'], 10, 900);
+    if (!password_verify((string) ($V['heslo'] ?? ''), $ja['heslo'])) kk_chyba('Heslo nesouhlasí.', 403);
+    $f = (string) ($V['soubor'] ?? '');
+    if (!preg_match('/^kk-\d{4}-\d{2}-\d{2}-\d{4}\.sql\.gz$/', $f) || !is_file(kk_zalohy_dir() . "/$f")) kk_chyba('Záloha nenalezena.', 404);
+    header('Content-Type: application/gzip');
+    header('Content-Disposition: attachment; filename="kemp-krumlov-' . $f . '"');
+    header('Content-Length: ' . filesize(kk_zalohy_dir() . "/$f"));
+    header('Cache-Control: no-store');
+    readfile(kk_zalohy_dir() . "/$f");
+    exit;
+
   /* ---------- zkušební e-mail (Nastavení) ---------- */
   case 'mail_test':
     if (!$POST) kk_chyba('POST', 405);

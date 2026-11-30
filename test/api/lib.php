@@ -502,6 +502,75 @@ function kk_maily_zapis(&$r, $druh, $kdy) {
   return true;
 }
 
+/* ---------------- záloha databáze ----------------
+   Všechny tabulky kk_* jako SQL (gzip) do <kořen FTP>/private/zalohy/ – mimo web.
+   Cron ji dělá jednou denně (ostrý web), správce ji může spustit a stáhnout v Nastavení → Záloha dat. */
+const KK_ZALOHY_DRZET = 30;
+function kk_zalohy_dir() {
+  $www = KK_TEST ? dirname(__DIR__, 2) : dirname(__DIR__);
+  $d = dirname($www) . '/private/zalohy';
+  if (!is_dir($d)) @mkdir($d, 0700, true);
+  if (is_dir($d) && !is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", "Require all denied\nDeny from all\n");
+  return $d;
+}
+function kk_meta($k, $v = null) {
+  $db = kk_db();
+  if ($v === null) { $s = $db->prepare("SELECT v FROM kk_meta WHERE k = ?"); $s->execute([$k]); $x = $s->fetchColumn(); return $x === false ? null : $x; }
+  $db->prepare("REPLACE INTO kk_meta (k, v) VALUES (?, ?)")->execute([$k, (string) $v]);
+  return $v;
+}
+function kk_zaloha_db($kdo = 'Systém') {
+  @set_time_limit(300);
+  $dir = kk_zalohy_dir();
+  if (!is_dir($dir) || !is_writable($dir)) throw new Exception('Složka pro zálohy není zapisovatelná: ' . $dir);
+  $jm = 'kk-' . date('Y-m-d-Hi') . '.sql.gz'; $cesta = "$dir/$jm"; $tmp = "$cesta.part";
+  $db = kk_pdo(false);
+  $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+  $tab = []; foreach (kk_db()->query("SHOW TABLES LIKE 'kk\\_%'")->fetchAll(PDO::FETCH_NUM) as $x) $tab[] = $x[0];
+  $gz = gzopen($tmp, 'wb6'); if (!$gz) throw new Exception('Nelze zapsat zálohu.');
+  $radku = 0;
+  try {
+    gzwrite($gz, "-- Kemp Krumlov – záloha databáze " . date('Y-m-d H:i:s') . " ($kdo)\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
+    foreach ($tab as $t) {
+      $c = kk_db()->query("SHOW CREATE TABLE `$t`")->fetch(PDO::FETCH_NUM);
+      gzwrite($gz, "DROP TABLE IF EXISTS `$t`;\n" . $c[1] . ";\n");
+      $q = $db->query("SELECT * FROM `$t`"); $buf = []; 
+      while ($r = $q->fetch(PDO::FETCH_NUM)) {
+        $buf[] = '(' . implode(',', array_map(function ($v) { return $v === null ? 'NULL' : kk_db()->quote((string) $v); }, $r)) . ')';
+        $radku++;
+        if (count($buf) >= 100) { gzwrite($gz, "INSERT INTO `$t` VALUES\n" . implode(",\n", $buf) . ";\n"); $buf = []; }
+      }
+      $q->closeCursor();
+      if ($buf) gzwrite($gz, "INSERT INTO `$t` VALUES\n" . implode(",\n", $buf) . ";\n");
+      gzwrite($gz, "\n");
+    }
+    gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n-- konec zálohy\n");
+  } catch (Throwable $e) { gzclose($gz); @unlink($tmp); throw $e; }
+  gzclose($gz);
+  rename($tmp, $cesta);
+  /* staré automatické zálohy pryč – drží se posledních KK_ZALOHY_DRZET */
+  $vse = glob("$dir/kk-*.sql.gz") ?: []; rsort($vse);
+  foreach (array_slice($vse, KK_ZALOHY_DRZET) as $f) @unlink($f);
+  kk_meta('zaloha_posledni', json_encode(['kdy' => time(), 'soubor' => $jm, 'tabulek' => count($tab), 'radku' => $radku, 'kdo' => $kdo], JSON_UNESCAPED_UNICODE));
+  kk_meta('zaloha_chyba', '');
+  return ['soubor' => $jm, 'velikost' => filesize($cesta), 'tabulek' => count($tab), 'radku' => $radku];
+}
+function kk_zalohy_seznam() {
+  $o = [];
+  foreach (glob(kk_zalohy_dir() . '/kk-*.sql.gz') ?: [] as $f) $o[] = ['soubor' => basename($f), 'velikost' => filesize($f), 'kdy' => filemtime($f) * 1000];
+  usort($o, function ($a, $b) { return strcmp($b['soubor'], $a['soubor']); });
+  return $o;
+}
+/* cron: jednou denně po 2. hodině ráno (nebo když poslední záloha je starší než 26 h) */
+function kk_zaloha_cron() {
+  $p = json_decode((string) kk_meta('zaloha_posledni'), true) ?: [];
+  $kdy = (int) ($p['kdy'] ?? 0);
+  if ($kdy && date('Y-m-d', $kdy) === date('Y-m-d')) return 'dnes hotovo';
+  if ((int) date('G') < 2 && $kdy > time() - 26 * 3600) return 'počká na noc';
+  try { $z = kk_zaloha_db(); return 'ok ' . $z['soubor']; }
+  catch (Throwable $e) { kk_meta('zaloha_chyba', date('Y-m-d H:i') . ' ' . $e->getMessage()); error_log('KK zaloha: ' . $e->getMessage()); return 'chyba'; }
+}
+
 /* ---------------- pravidelné úlohy (stav vody, propadlé zálohy) ----------------
    Spouští je samy stránky webu (nejvýš jednou za hodinu, na pozadí),
    případně cron na hostingu: /api/?a=cron&klic=<CRON_KEY z .env> */
@@ -520,6 +589,7 @@ function kk_cron() {
   kk_kv_uloz('cron', json_encode(['kdy' => time()]), 'Systém');
   try { $o['voda'] = kk_voda(); } catch (Throwable $e) { $o['voda'] = 'chyba: ' . $e->getMessage(); error_log('KK voda: ' . $e->getMessage()); }
   try { $o['propadle'] = kk_propadle(); } catch (Throwable $e) { $o['propadle'] = 'chyba'; error_log('KK propadle: ' . $e->getMessage()); }
+  $o['zaloha'] = kk_zaloha_cron();
   return $o;
 }
 /* rezervace se zálohou, která nepřišla do splatnosti → zrušit (e-mail „Rezervace propadla“ pošle administrace) */
