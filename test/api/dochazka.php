@@ -496,7 +496,14 @@ function kk_doch($A, $POST) {
       if (kk_doch_pin_blok($u['id'])) $x['blok'] = date('G:i', kk_doch_pin_blok($u['id']));
       $o[] = $x;
     }
-    kk_out(['zarizeni' => true, 'nazev' => $z['nazev'], 'osobni' => (bool) $z['user_id'], 'pauzy' => (bool) $nast['pauzy'], 'lide' => $o, 'cas' => date('G:i')]);
+    /* rozpis směn na 7 dní od dneška – vidí ho všichni u píchačky (jen jména a časy) */
+    $ids = array_column($o, 'id');
+    /* ?od=RRRR-MM-DD – listování týdny (2 týdny zpět až 10 týdnů dopředu) */
+    $pod = date('Y-m-d');
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['od'] ?? '') && strtotime($_GET['od']) && abs(strtotime($_GET['od'] . ' 12:00') - strtotime($pod . ' 12:00')) <= 70 * 86400) $pod = date('Y-m-d', strtotime($_GET['od'] . ' 12:00'));
+    $plan = array_values(array_filter(kk_doch_plan($pod, date('Y-m-d', strtotime('+7 days', strtotime($pod . ' 12:00')))), function ($p) use ($ids) { return in_array($p['uid'], $ids, true); }));
+    $plan = array_map(function ($p) { return ['uid' => $p['uid'], 'den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'poznamka' => $p['poznamka']]; }, $plan);
+    kk_out(['zarizeni' => true, 'nazev' => $z['nazev'], 'osobni' => (bool) $z['user_id'], 'pauzy' => (bool) $nast['pauzy'], 'lide' => $o, 'plan' => $plan, 'planOd' => $pod, 'planDnes' => array_values(array_map(function ($p) { return ['uid' => $p['uid'], 'den' => $p['den'], 'od' => $p['od'], 'do' => $p['do']]; }, array_filter(kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))), function ($p) use ($ids) { return in_array($p['uid'], $ids, true); }))), 'dnes' => date('Y-m-d'), 'cas' => date('G:i')]);
 
   case 'doch_parovat':
     if (!$POST) kk_chyba('POST', 405);
@@ -529,6 +536,12 @@ function kk_doch($A, $POST) {
     kk_doch_pichni($ja['id'], $V, 'profil');
 
   /* ---------- APLIKACE OBSLUHY: moje směny ---------- */
+  /* ---------- APLIKACE OBSLUHY: běžící čas v horní liště ---------- */
+  case 'doch_ted':
+    $ja = kk_musi();
+    $o = kk_doch_otevrena($ja['id']);
+    kk_out(['ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'sek' => max(0, time() - strtotime($o['prichod']))] : null]);
+
   case 'doch_moje':
     $ja = kk_musi();
     list($m, $od, $do) = kk_doch_mesic_rozsah($_GET['mesic'] ?? '');

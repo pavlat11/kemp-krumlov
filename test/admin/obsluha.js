@@ -154,6 +154,7 @@ function navOdkazy(cls){var M=moduly(),s=sekce(),a=[];if(M.length>1)a.push(['','
 function spravce(c){var n=(R.nast()||{}).spravce||{},t=(n.tel||'').trim();if(!t)return '';var h='tel:'+t.replace(/[^\d+]/g,'');return c==='d'?'<a class="btn" href="'+esc(h)+'">Zavolat správci'+(n.jmeno?' ('+esc(n.jmeno)+')':'')+' · '+esc(t)+'</a>':'<a class="ob-sp" href="'+esc(h)+'">'+sv(IK.tel||'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',18)+'<span><small>Správce'+(n.jmeno?' · '+esc(n.jmeno):'')+'</small><b>'+esc(t)+'</b></span></a>'}
 function voda(){if(!window.KKV||!KKV.zap('app'))return '';var D=KKV.data(),x=D.st[0],S=KKV.stav(x.q);return '<details class="ob-vo kv-'+S.k+'"><summary><span class="kv-dot" style="background:'+S.c+'"></span><span><b>Vltava '+String(x.q).replace('.',',')+' m³/s</b><small>'+S.t+'</small></span>'+sv('<path d="M6 9l6 6 6-6"/>',16)+'</summary>'+KKV.karta()+'</details>'}
 function kostra(){var nah=ja.role==='admin',M=moduly();
+  if(window.KKD&&KKD.casovac&&(KK.auth.meSync()||{}).dochazka)KKD.casovac();
   document.documentElement.classList.add('ob-on');
   A.app.innerHTML=(nah?'<div class="ob-nah" role="status"><span><b>Náhled</b> – takhle vidí administraci obsluha s aplikací.</span><button type="button" id="obx">Zpět do administrace</button></div>':'')+
    '<div class="ob'+(M.length<2?' jedna':'')+'"><nav class="ob-side" aria-label="Aplikace obsluhy"><div class="ob-logo">'+sv(IK.pujcovna,22)+'<span>Kemp Krumlov<small>obsluha</small></span></div><div class="ob-sn" id="obsn"></div>'+
@@ -183,6 +184,7 @@ var hl=function(nad,sek,bezDne,filtr,akce){var M=moduly(),dz=den===DNES(),d=D(de
   return '<header class="ob-top">'+(sek&&M.length>1?'<a class="ob-ic ob-zpet" href="#o" aria-label="Zpět na přehled">'+sv(IK.zpet,22)+'</a>':'')+
    '<div class="ob-tt">'+(sek?'':'<span class="ob-kick">Kemp Krumlov · obsluha</span>')+'<h1>'+nad+'</h1></div>'+
    (akce?'<div class="ob-ha">'+akce+'</div>':'')+(sek?'<button type="button" class="ob-ic ob-pr" data-tisk aria-label="Vytisknout">'+sv(IK.tisk,22)+'</button>':'')+
+   ((KK.auth.meSync()||{}).dochazka&&window.KKD?'<a class="ob-cas" href="#o/dochazka" data-obcas hidden aria-label="V práci – otevřít docházku"><i></i><b></b></a>':'')+
    '<button type="button" class="ob-ic ob-av" data-ucet aria-label="Účet a odhlášení – '+esc(ja.jmeno)+'">'+esc(ja.jmeno.split(/\s+/).map(function(x){return x.charAt(0)}).join('').slice(0,2).toUpperCase())+'</button></header>'+
    (bezDne?'':denNav())};
 var fq={};
