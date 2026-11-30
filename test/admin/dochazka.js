@@ -481,7 +481,7 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
       (d.smeny.length?'<ul class="dh-al">'+d.smeny.map(function(z){var poz=!z.odchod&&z.stav==='ok'?['probíhá','ok']:z.stav==='ke_kontrole'?[z.odchod?'odchod doplněn, čeká na schválení':'neukončeno – při příštím příchodu doplňte odchod','w']:z.rucne?['zapsáno vedoucím, čeká na schválení','w']:z.stav==='schvaleno'?['schváleno vedoucím','']:[z.zdroj==='profil'?'píchnuto z profilu':'',''];
         return '<li><b>'+den(z.prichod)+'</b><span>'+cas(z.prichod)+' – '+(z.odchod?cas(z.odchod):z.stav==='ok'?'teď':'?')+(poz[0]?'<small class="'+poz[1]+'">'+esc(poz[0])+'</small>':'')+'</span><strong>'+(z.odchod||z.stav==='ok'?hm(z.min):'')+'</strong></li>'}).join('')+'</ul>':'<p class="ob-0"><span>V tomto měsíci žádné směny.</span></p>')+
       '<p class="ob-sum">'+(d.profil?'Píchat můžete tady nebo na recepci.':'Píchá se na recepci.')+' Chybu ve směně nahlaste vedoucímu.</p>';
-    el.innerHTML=h;
+    el.innerHTML=h;casObnov();
     var chyb=function(t){var p=$('.dh-pperr',el);if(p){p.textContent=t;p.hidden=false}};
     var pichni=function(t,body){$$('[data-pp]',el).forEach(function(x){x.disabled=true});
       post('doch_moje_pichni',body).then(function(r){
@@ -500,5 +500,14 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
       pichni(t,{akce:a})};
   }).catch(function(x){el.innerHTML='<p class="ob-0"><span>'+esc(x.message)+'</span></p>'})}
 
-window.KKD={admin:admin,uzivatel:uzivatel,app:app};
+/* malé běžící počítadlo „v práci“ v horní liště aplikace obsluhy: plní všechny [data-obcas] v dokumentu */
+var CAS={zac:null,od:'',int:0};
+function casNastav(t){CAS.zac=t?Date.now()-t.sek*1000:null;CAS.od=t?t.od:'';casKresli()}
+function casKresli(){var L=$$('[data-obcas]');if(!L.length)return;var t='';
+  if(CAS.zac){var s=Math.max(0,Math.floor((Date.now()-CAS.zac)/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;t=h+':'+pad(m)+':'+pad(s%60)}
+  L.forEach(function(e){e.hidden=!CAS.zac;var b=e.querySelector('b');if(b&&b.textContent!==t)b.textContent=t;e.title=CAS.zac?'V práci od '+CAS.od:''})}
+function casObnov(){if(CAS.int)get('doch_ted').then(function(d){casNastav(d.ted)}).catch(function(){})}
+function casovac(){if(CAS.int)return;CAS.int=setInterval(casKresli,1000);casObnov();setInterval(casObnov,60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)casObnov()})}
+window.KKD={admin:admin,uzivatel:uzivatel,app:app,casovac:casovac};
 })();

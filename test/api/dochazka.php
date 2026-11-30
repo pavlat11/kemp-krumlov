@@ -529,6 +529,12 @@ function kk_doch($A, $POST) {
     kk_doch_pichni($ja['id'], $V, 'profil');
 
   /* ---------- APLIKACE OBSLUHY: moje směny ---------- */
+  /* ---------- APLIKACE OBSLUHY: běžící čas v horní liště ---------- */
+  case 'doch_ted':
+    $ja = kk_musi();
+    $o = kk_doch_otevrena($ja['id']);
+    kk_out(['ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'sek' => max(0, time() - strtotime($o['prichod']))] : null]);
+
   case 'doch_moje':
     $ja = kk_musi();
     list($m, $od, $do) = kk_doch_mesic_rozsah($_GET['mesic'] ?? '');
