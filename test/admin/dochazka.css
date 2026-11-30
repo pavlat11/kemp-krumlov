@@ -150,3 +150,39 @@ button.dh-tile{cursor:pointer}
 @media(max-width:600px){.dh-tiles{grid-template-columns:1fr 1fr;gap:10px}.dh-tile{padding:12px;gap:10px}.dh-tile>b{font-size:26px}.dh-tile small{display:none}}
 .sw.dh-sw{width:auto;max-width:100%;flex-wrap:nowrap}.dh-sw .dh-swt{min-width:0}
 .dh-hint{margin:-4px 0 0;font-size:12.5px;color:var(--mut)}.dh-2c{align-items:end}
+/* rozpis: měsíc */
+.dh-ptm td{min-width:58px}.dh-ptm .dh-sc{padding:4px 3px;min-height:44px}
+.dh-ptm td button.dh-ch{font-size:11.5px;padding:3px 2px}.dh-ptm .dh-sk{font-size:10.5px}
+.dh-ptm thead th{min-width:58px}
+/* okno přidání směn: kalendář + řádky dnů */
+.dlg.dh-dlg.dh-pe{width:min(760px,calc(100vw - 24px))}
+.dh-pe2{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+.dh-kh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.dh-kh .btn.ic{width:36px;min-height:36px}
+.dh-kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dh-kal i{font-style:normal;font-size:11px;font-weight:800;color:var(--mut);text-align:center;text-transform:uppercase}
+.dh-kal button{height:36px;border-radius:9px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;font-size:14px;color:var(--deep2);cursor:pointer;padding:0}
+.dh-kal button.we{background:#faf8f3}.dh-kal button.dn{box-shadow:inset 0 -3px 0 var(--sun)}
+.dh-kal button[aria-pressed=true]{background:var(--deep2);border-color:var(--deep2);color:#fff}
+.dh-kq{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dh-pr-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+.dh-pr-l li{display:grid;grid-template-columns:72px minmax(0,1fr) auto minmax(0,1fr) 52px 36px;gap:6px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--bg)}
+.dh-pr-l b{font-size:13.5px}.dh-pr-l .inp{min-height:38px;padding:0 8px}.dh-pr-l small{font-size:12px;color:var(--mut);text-align:right}
+.dh-pr-l .btn.ic{width:36px;min-height:36px}
+@media(max-width:640px){.dh-pe2{grid-template-columns:1fr}}
+/* Dnes: tři sloupce */
+.dh-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.dh-col{padding:16px 18px}
+.dh-colh{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:3px solid var(--line);margin-bottom:2px}
+.dh-colh b{font-size:34px;line-height:1;letter-spacing:-.02em}.dh-colh h2{margin:0;font-size:18px;display:flex;flex-direction:column}
+.dh-col.ok .dh-colh{border-color:var(--ok)}.dh-col.ok .dh-colh b{color:var(--ok)}
+.dh-col.warn .dh-colh{border-color:var(--sun)}.dh-col.warn .dh-colh b{color:var(--warn)}
+.dh-col:not(.ok):not(.warn) .dh-colh b{color:var(--mut)}
+.dh-zp{font-size:12.5px;font-weight:700;color:var(--err)}
+.dh-col .dh-lid li{grid-template-columns:40px minmax(0,1fr) auto;cursor:pointer;border-radius:10px}
+.dh-col .dh-lid li:hover{background:#faf8f3}
+.dh-col .dh-lid li:first-child{border-top:0}
+.dh-ban{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:14px;padding:12px 16px;border-radius:14px;border:0;background:var(--errBg);color:var(--err);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.dh-ban b{font-size:20px}.dh-ban span{margin-left:auto}
+.dh-ost{margin-top:16px;padding:12px 18px}.dh-ost .dh-gh{margin:4px 0}
+.dh-dppc{margin-top:16px}
+@media(max-width:1100px){.dh-3{grid-template-columns:1fr}}

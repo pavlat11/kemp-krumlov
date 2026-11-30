@@ -63,3 +63,9 @@ button{cursor:pointer;touch-action:manipulation}
 
 @media(max-width:760px){.pk-pin{grid-template-columns:1fr}.pk-pl{align-items:center;text-align:center}.pk-g{grid-template-columns:1fr}.pk-t{min-height:96px}}
 @media(prefers-reduced-motion:reduce){.pk-dots.chyba{animation:none}.pk-t{transition:none}}
+/* dlaždice: avatar a text svisle na střed, jméno vyvážené na řádky */
+.pk-t{align-items:center}
+.pk-t .pk-av{display:grid;place-items:center;line-height:1}
+.pk-t .pk-tx{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;flex:1}
+.pk-t .pk-tx b{font-size:21px;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere}
+.pk-t .pk-tx em{align-self:flex-start;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#8f5208;background:#fdf0de;border-radius:99px;padding:2px 8px}

@@ -48,7 +48,7 @@ function jmena(){vyb=null;pin='';casovac(0);$('#pkpod').textContent='Ťukněte n
   var L=D.lide;
   box.innerHTML=L.length?'<div class="pk-leg"><span><i class="pr"></i>v práci</span>'+(D.pauzy?'<span><i class="pa"></i>na pauze</span>':'')+'<span><i></i>není v práci</span></div><div class="pk-g">'+L.map(function(u,i){
       var st=u.blok?'zablokováno do '+u.blok:u.stav==='prace'?'od '+u.od+' · '+hm(u.min):u.stav==='pauza'?'pauza od '+u.pauzaOd:'není v práci';
-      return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'">'+avatar(u,'pk-av')+'<span><b>'+esc(u.jmeno)+'</b><small><i></i>'+esc(st)+'</small></span></button>'}).join('')+'</div>':
+      return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(u.jmeno.replace(/\s*\(ukázka\)$/,''))+'</b>'+(/\(ukázka\)$/.test(u.jmeno)?'<em>ukázka</em>':'')+'<small><i></i>'+esc(st)+'</small></span></button>'}).join('')+'</div>':
     '<div class="pk-msg"><h1>Nikdo neeviduje docházku</h1><p>Správce ji zapne u lidí v administraci: Provoz → Docházka → Nastavení.</p></div>';
   box.onclick=function(e){var t=e.target.closest('[data-i]');if(t)pinObr(D.lide[+t.dataset.i])}}
 

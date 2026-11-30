@@ -19,7 +19,7 @@
    ===================================================================== */
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
-const KK_DOCH_SCHEMA = 4;
+const KK_DOCH_SCHEMA = 5;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
@@ -97,6 +97,7 @@ function kk_doch_instaluj() {
     "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS foto VARCHAR(190) NULL",
     "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS pichani_profil TINYINT(1) NOT NULL DEFAULT 0",
     "ALTER TABLE kk_dochazka ADD COLUMN IF NOT EXISTS ke_schvaleni TINYINT(1) NOT NULL DEFAULT 0",
+    "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS pin_sifra VARCHAR(255) NULL",
   ];
   foreach ($sql as $s) $a->exec($s);
   $a->prepare("REPLACE INTO kk_meta (k, v) VALUES ('schema_dochazka', ?)")->execute([(string) KK_DOCH_SCHEMA]);
@@ -192,15 +193,31 @@ function kk_doch_zapomenuta($uid) {
   $s->execute([$uid]); return $s->fetch() ?: null;
 }
 
+/* ---------------- PIN: otisk pro ověření + šifrovaná kopie, aby ho správce mohl zobrazit ----------------
+   Klíč je odvozený z údajů v .env (není v databázi), takže samotná záloha DB PINy neprozradí. */
+function kk_doch_pin_klic() { return hash('sha256', 'kk-dochazka-pin|' . kk_env('APP_KEY', '') . '|' . kk_env('DB_PASSWORD', '') . '|' . kk_env('DB_DATABASE', ''), true); }
+function kk_doch_pin_zasifruj($pin) {
+  if (!function_exists('openssl_encrypt')) return null;
+  $iv = random_bytes(12); $tag = '';
+  $c = openssl_encrypt($pin, 'aes-256-gcm', kk_doch_pin_klic(), OPENSSL_RAW_DATA, $iv, $tag);
+  return $c === false ? null : base64_encode($iv . $tag . $c);
+}
+function kk_doch_pin_desifruj($s) {
+  if (!$s || !function_exists('openssl_decrypt')) return null;
+  $b = base64_decode($s, true); if ($b === false || strlen($b) < 29) return null;
+  $p = openssl_decrypt(substr($b, 28), 'aes-256-gcm', kk_doch_pin_klic(), OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16));
+  return $p === false ? null : $p;
+}
+
 /* ---------------- uživatelé docházky ---------------- */
 function kk_doch_lide($jenEvid = true) {
   $o = [];
-  foreach (kk_doch_db()->query("SELECT id, jmeno, role, data, pin_hash, uvazek, sazba, eviduje_dochazku, pichani_profil, foto FROM kk_users ORDER BY jmeno")->fetchAll() as $u) {
+  foreach (kk_doch_db()->query("SELECT id, jmeno, role, data, pin_hash, pin_sifra, uvazek, sazba, eviduje_dochazku, pichani_profil, foto FROM kk_users ORDER BY jmeno")->fetchAll() as $u) {
     $d = json_decode($u['data'] ?: '{}', true) ?: [];
     $akt = !isset($d['aktivni']) || $d['aktivni'] !== false;
     if ($jenEvid && (!(int) $u['eviduje_dochazku'] || !$akt)) continue;
     $o[$u['id']] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'aktivni' => $akt, 'eviduje' => (bool) (int) $u['eviduje_dochazku'],
-      'uvazek' => $u['uvazek'] ?: '', 'sazba' => $u['sazba'] !== null ? (float) $u['sazba'] : null, 'foto' => $u['foto'] ?: '', 'maPin' => (bool) $u['pin_hash'], 'profil' => (bool) (int) $u['pichani_profil']];
+      'uvazek' => $u['uvazek'] ?: '', 'sazba' => $u['sazba'] !== null ? (float) $u['sazba'] : null, 'foto' => $u['foto'] ?: '', 'maPin' => (bool) $u['pin_hash'], 'pinVidet' => (bool) $u['pin_hash'] && (bool) $u['pin_sifra'], 'profil' => (bool) (int) $u['pichani_profil']];
   }
   return $o;
 }
@@ -379,11 +396,11 @@ function kk_doch_demo_vloz($ja) {
   if (kk_doch_demo_je()) kk_chyba('Ukázková data už jsou vložená. Nejdřív je smažte.');
   mt_srand(20261130);
   $rev = kk_rev(); $tedTs = time(); $dnes = date('Y-m-d');
-  $insU = $db->prepare("INSERT INTO kk_users (id, login, email, jmeno, role, heslo, data, rev, updated_at, pin_hash, uvazek, sazba, eviduje_dochazku, pichani_profil) VALUES (?, ?, '', ?, 'obsluha', ?, ?, ?, NOW(), ?, ?, ?, 1, ?)");
+  $insU = $db->prepare("INSERT INTO kk_users (id, login, email, jmeno, role, heslo, data, rev, updated_at, pin_hash, pin_sifra, uvazek, sazba, eviduje_dochazku, pichani_profil) VALUES (?, ?, '', ?, 'obsluha', ?, ?, ?, NOW(), ?, ?, ?, ?, 1, ?)");
   foreach (KK_DOCH_DEMO as $i => $u) {
     $data = ['aktivni' => true, 'vzhled' => 'aplikace', 'prava' => new stdClass(), 'demoDochazka' => true, 'vytvoren' => kk_ms()];
     $insU->execute([$u[0], 'demo.dochazka' . ($i + 1), $u[1], password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT), json_encode($data), $rev,
-                    password_hash($u[4], PASSWORD_DEFAULT), $u[2], $u[3], $u[5]]);
+                    password_hash($u[4], PASSWORD_DEFAULT), kk_doch_pin_zasifruj($u[4]), $u[2], $u[3], $u[5]]);
   }
   /* šablony směn: ranní a odpolední */
   $S = [['07:00', '15:00'], ['14:00', '22:00'], ['08:00', '16:00'], ['09:00', '17:00']];
@@ -701,32 +718,44 @@ function kk_doch($A, $POST) {
     $pouzite = array_flip(array_merge(array_column($P, 'uid'), array_column($R, 'uid')));
     $L = [];
     foreach (kk_doch_lide(false) as $u) if (($u['eviduje'] && $u['aktivni']) || isset($pouzite[$u['id']])) { unset($u['maPin']); $L[] = $u; }
-    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast]);
+    $rok = (int) substr($od, 0, 4); $dp = kk_doch_dpp($rok, $nast); $D = [];
+    foreach (kk_doch_lide(true) as $u) if ($u['uvazek'] === 'DPP') $D[] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'min' => $dp[$u['id']] ?? 0];
+    usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
+    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok]);
 
   case 'doch_plan_uloz':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_doch_admin();
     $id = (int) ($V['id'] ?? 0);
-    $od = kk_doch_hm_ok((string) ($V['od'] ?? '')); $do = kk_doch_hm_ok((string) ($V['do'] ?? ''));
-    if (!$od || !$do) kk_chyba('Zadejte začátek a konec směny.');
-    if ($od === $do) kk_chyba('Začátek a konec směny nesmí být stejné.');
     $pozn = mb_substr(trim((string) ($V['poznamka'] ?? '')), 0, 190) ?: null;
     $ted = kk_doch_ted();
+    /* jednotlivé směny: [{den, od, do}] – každý den může mít jiný čas (starší tvar: dny + společné od/do) */
+    $S = [];
+    if (!$id && isset($V['smeny']) && is_array($V['smeny'])) {
+      foreach ($V['smeny'] as $x) $S[] = [(string) ($x['den'] ?? ''), (string) ($x['od'] ?? ''), (string) ($x['do'] ?? '')];
+    } else {
+      foreach ($id ? [''] : (array) ($V['dny'] ?? []) as $d) $S[] = [(string) $d, (string) ($V['od'] ?? ''), (string) ($V['do'] ?? '')];
+    }
+    foreach ($S as &$x) {
+      $x[1] = kk_doch_hm_ok($x[1]); $x[2] = kk_doch_hm_ok($x[2]);
+      if (!$x[1] || !$x[2]) kk_chyba('Zadejte začátek a konec směny' . ($x[0] ? ' (' . date('j. n.', strtotime($x[0])) . ')' : '') . '.');
+      if ($x[1] === $x[2]) kk_chyba('Začátek a konec směny nesmí být stejné.');
+      if (!$id && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $x[0])) kk_chyba('Neplatný den.');
+    } unset($x);
     if ($id) {
-      $db->prepare("UPDATE kk_dochazka_plan SET od = ?, do_ = ?, poznamka = ?, updated_at = ? WHERE id = ?")->execute([$od, $do, $pozn, $ted, $id]);
+      $db->prepare("UPDATE kk_dochazka_plan SET od = ?, do_ = ?, poznamka = ?, updated_at = ? WHERE id = ?")->execute([$S[0][1], $S[0][2], $pozn, $ted, $id]);
       kk_out(['ok' => true]);
     }
     $uid = (string) ($V['uid'] ?? '');
     if (!kk_uzivatel($uid)) kk_chyba('Vyberte, o koho jde.');
-    $dny = array_values(array_unique(array_filter((array) ($V['dny'] ?? []), function ($d) { return is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d); })));
-    if (!$dny) kk_chyba('Vyberte aspoň jeden den.');
-    if (count($dny) > 31) kk_chyba('Najednou nejvýš 31 dní.');
+    if (!$S) kk_chyba('Vyberte aspoň jeden den.');
+    if (count($S) > 62) kk_chyba('Najednou nejvýš 62 dní.');
     $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     $je = $db->prepare("SELECT COUNT(*) FROM kk_dochazka_plan WHERE user_id = ? AND den = ? AND od = ?");
-    $n = 0;
-    foreach ($dny as $d) { $je->execute([$uid, $d, $od]); if ((int) $je->fetchColumn()) continue; $ins->execute([$uid, $d, $od, $do, $pozn, $ja['id'], $ted, $ted]); $n++; }
-    if (!$n) kk_chyba(count($dny) > 1 ? 'Tyto směny už v rozpisu jsou.' : 'Tuto směnu už v rozpisu má.');
-    kk_out(['ok' => true, 'pocet' => $n]);
+    $n = 0; $pres = 0;
+    foreach ($S as $x) { $je->execute([$uid, $x[0], $x[1]]); if ((int) $je->fetchColumn()) { $pres++; continue; } $ins->execute([$uid, $x[0], $x[1], $x[2], $pozn, $ja['id'], $ted, $ted]); $n++; }
+    if (!$n) kk_chyba(count($S) > 1 ? 'Tyto směny už v rozpisu jsou.' : 'Tuto směnu už v rozpisu má.');
+    kk_out(['ok' => true, 'pocet' => $n, 'preskoceno' => $pres]);
 
   case 'doch_plan_smaz':
     if (!$POST) kk_chyba('POST', 405);
@@ -785,8 +814,17 @@ function kk_doch($A, $POST) {
     $uid = (string) ($V['id'] ?? '');
     if (!kk_uzivatel($uid)) kk_chyba('Uživatel neexistuje.', 404);
     $pin = kk_doch_novy_pin();
-    $db->prepare("UPDATE kk_users SET pin_hash = ? WHERE id = ?")->execute([password_hash($pin, PASSWORD_DEFAULT), $uid]);
+    $db->prepare("UPDATE kk_users SET pin_hash = ?, pin_sifra = ? WHERE id = ?")->execute([password_hash($pin, PASSWORD_DEFAULT), kk_doch_pin_zasifruj($pin), $uid]);
     $db->prepare("DELETE FROM kk_limity WHERE klic = ?")->execute(['dochpin:' . $uid]);
+    kk_out(['pin' => $pin]);
+
+  case 'doch_pin_ukaz':
+    if (!$POST) kk_chyba('POST', 405);
+    kk_spravce();
+    $s = $db->prepare("SELECT pin_hash, pin_sifra FROM kk_users WHERE id = ?"); $s->execute([(string) ($V['id'] ?? '')]); $x = $s->fetch();
+    if (!$x || !$x['pin_hash']) kk_chyba('PIN zatím není nastavený.');
+    $pin = kk_doch_pin_desifruj($x['pin_sifra']);
+    if (!$pin || !password_verify($pin, $x['pin_hash'])) kk_chyba('Tento PIN vznikl dřív, než šel zobrazovat. Vygenerujte nový – ten už půjde zobrazit kdykoli.');
     kk_out(['pin' => $pin]);
 
   case 'doch_foto':
