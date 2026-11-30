@@ -270,16 +270,44 @@ function vyberPlatbu(r){var vyb=null;return okno(function(d,konec){var s=stav(r)
   .then(function(ok){if(!ok)return false;if(vyb==='ruc')return pridej(r);return paruj(vyb,r)})}
 
 /* ruční zadání platby (hotovost, karta, platba mimo účet) */
-function pridej(r){var ok=false;return okno(function(d,konec){var s=r?stav(r):null;
-  d.innerHTML='<form class="kp-dlg kp-frm" novalidate><header><small>'+(r?'K rezervaci '+esc(r.cislo||'')+' · '+esc(r.jmeno):'Platba mimo výpis z banky')+'</small><h2>Zadat platbu ručně</h2><button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
-    '<div class="kp-g2"><label class="f">Částka (Kč)<input class="inp" name="castka" inputmode="decimal" value="'+(s&&s.zb>0?s.zb:'')+'" required></label><label class="f">Datum<input class="inp" type="date" name="datum" value="'+DNES()+'"></label></div>'+
-    '<label class="f">Od koho<input class="inp" name="nazev" value="'+esc(r?r.jmeno:'')+'" maxlength="160"></label>'+
-    '<div class="kp-g2"><label class="f">Způsob<select class="inp" name="zp"><option>Hotově na recepci</option><option>Kartou na recepci</option><option>Převodem</option><option>Jinak</option></select></label><label class="f">Variabilní symbol<input class="inp" name="vs" inputmode="numeric" value="'+esc(r?VS(r):'')+'" maxlength="10"></label></div>'+
+function pridej(r0){var ok=false;return okno(function(d,konec){var vyb=null;
+  d.innerHTML='<form class="kp-dlg kp-frm" novalidate autocomplete="off"><header><small>Platba mimo výpis z banky (hotově, kartou…)</small><h2>Zadat platbu ručně</h2><button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
+    '<div class="kp-acw"><label class="f">Od koho<input class="inp" name="nazev" maxlength="160" placeholder="Začněte psát jméno nebo číslo rezervace…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="kpac"></label><ul class="kp-ac" id="kpac" role="listbox" hidden></ul></div>'+
+    '<div class="kp-vyr" hidden></div>'+
+    '<div class="kp-g2"><label class="f">Částka (Kč)<input class="inp" name="castka" inputmode="decimal" required></label><label class="f">Datum<input class="inp" type="date" name="datum" value="'+DNES()+'"></label></div>'+
+    '<div class="kp-g2"><label class="f">Způsob<select class="inp" name="zp"><option>Hotově na recepci</option><option>Kartou na recepci</option><option>Převodem</option><option>Jinak</option></select></label><label class="f">Variabilní symbol<input class="inp" name="vs" inputmode="numeric" maxlength="10" placeholder="doplní se samo"></label></div>'+
     '<label class="f">Poznámka<input class="inp" name="pozn" maxlength="300"></label><p class="err-msg" role="alert" hidden></p>'+
-    '<div class="kp-dlg-b"><span class="sp"></span><button type="button" class="btn gh" data-n>Zrušit</button><button type="submit" class="btn pri">'+(r?'Uložit a spárovat':'Uložit')+'</button></div></form>';
-  var f=$('form',d),er=$('.err-msg',d);setTimeout(function(){f.castka.focus();f.castka.select()},30);
-  f.addEventListener('submit',function(e){e.preventDefault();var c=+String(f.castka.value).replace(/\s/g,'').replace(',','.');if(!c){er.textContent='Zadejte částku.';er.hidden=false;f.castka.focus();return}
-    akce('pridej',{castka:c,datum:f.datum.value,nazev:f.nazev.value,vs:f.vs.value,zprava:f.zp.value,pozn:f.pozn.value,rez:r?r.id:''}).then(function(){ok=true;zaznam('ručně zadaná platba '+kc(c)+(r?' k '+(r.cislo||'')+' '+r.jmeno:''));A.toast('Platba uložena'+(r?' a spárována':'')+'.');konec(true);rerender()},function(x){er.textContent=x.message;er.hidden=false})})}).then(function(){return ok})}
+    '<div class="kp-dlg-b"><span class="sp"></span><button type="button" class="btn gh" data-n>Zrušit</button><button type="submit" class="btn pri">Uložit</button></div></form>';
+  var f=$('form',d),er=$('.err-msg',d),ac=$('.kp-ac',d),vr=$('.kp-vyr',d),ok0=$('[type=submit]',d),L=[],ak=-1;
+  /* kolik asi platí: se zálohou nejdřív záloha, jinak zbytek */
+  var navrhC=function(s){return s.zal&&s.zap<s.zal?Math.round((s.zal-s.zap)*100)/100:Math.max(0,s.zb)};
+  var vyber=function(r,odkud){vyb=r;ac.hidden=true;f.nazev.setAttribute('aria-expanded','false');
+    if(!r){vr.hidden=true;vr.innerHTML='';ok0.textContent='Uložit';return}
+    var s=stav(r),c=navrhC(s),co=s.zal&&s.zap<s.zal?'záloha':s.zal?'doplatek':'celá částka';
+    if(odkud!=='jmeno')f.nazev.value=r.jmeno;if(odkud!=='vs')f.vs.value=VS(r);if(c&&!+String(f.castka.value).replace(',','.'))f.castka.value=String(c).replace('.',',');
+    vr.hidden=false;vr.innerHTML='<div><small>Spáruje se s rezervací</small><b>'+esc(r.jmeno)+'</b><span>'+esc(r.cislo||'')+' · '+KR(r.od)+' – '+KRR(r.do)+' · VS '+esc(VS(r))+'</span></div><div class="kp-vyr-s">'+stavChip(s)+'<small>'+(c?'čeká se: '+co+' '+kc(c):esc(s.pozn))+'</small></div><button type="button" class="btn sm gh" data-x>Odebrat</button>';
+    ok0.textContent='Uložit a spárovat'};
+  var hledej=function(){var q=bezD(f.nazev.value).trim();if(vyb&&q!==bezD(vyb.jmeno))vyber(null);
+    if(q.length<2){ac.hidden=true;return}
+    L=R().vse().filter(aktivni).filter(function(r){return bezD([r.jmeno,r.cislo,VS(r),r.email,r.telefon].join(' ')).indexOf(q)>=0}).map(function(r){return {r:r,s:stav(r)}})
+      .sort(function(a,b){var z=function(x){return (' '+bezD(x.r.jmeno+' '+(x.r.cislo||''))).indexOf(' '+q)>=0?0:1},o=function(x){return x.s.g==='ceka'||x.s.g==='po'?0:x.s.g==='cast'?1:2};return z(a)-z(b)||o(a)-o(b)||((a.r.od||'')<(b.r.od||'')?1:-1)}).slice(0,7);ak=L.length?0:-1;
+    ac.innerHTML=L.length?L.map(function(x,i){var c=navrhC(x.s);return '<li role="option" data-i="'+i+'"'+(i===ak?' aria-selected="true"':'')+'><span><b>'+esc(x.r.jmeno)+'</b><small>'+esc(x.r.cislo||'')+' · '+KR(x.r.od)+' – '+KRR(x.r.do)+'</small></span><span class="kp-acr">'+stavChip(x.s)+'<small>'+(c?'čeká '+kc(c):'')+'</small></span></li>'}).join(''):'<li class="kp-0 mut">Žádná rezervace – uloží se jen jako platba.</li>';
+    ac.hidden=false;f.nazev.setAttribute('aria-expanded','true')};
+  f.nazev.addEventListener('input',hledej);
+  f.nazev.addEventListener('keydown',function(e){if(ac.hidden||!L.length)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();ak=(ak+(e.key==='ArrowDown'?1:-1)+L.length)%L.length;$$('li',ac).forEach(function(li,i){li.setAttribute('aria-selected',i===ak)})}
+    else if(e.key==='Enter'&&ak>=0){e.preventDefault();vyber(L[ak].r,'');f.castka.focus();f.castka.select()}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();ac.hidden=true}});
+  ac.addEventListener('mousedown',function(e){var li=e.target.closest('[data-i]');if(!li)return;e.preventDefault();vyber(L[+li.dataset.i].r,'');f.castka.focus();f.castka.select()});
+  f.nazev.addEventListener('blur',function(){setTimeout(function(){ac.hidden=true},150)});
+  /* VS: když sedí na rezervaci, doplní se zbytek */
+  f.vs.addEventListener('input',function(){var v=f.vs.value.replace(/\D/g,'').replace(/^0+/,'');if(vyb&&VS(vyb).replace(/^0+/,'')!==v)vyber(null);if(!v)return;
+    var M=R().vse().filter(function(r){return r.stav!=='blk'&&VS(r).replace(/^0+/,'')===v});if(M.length===1)vyber(M[0],'vs')});
+  vr.addEventListener('click',function(e){if(e.target.closest('[data-x]')){vyber(null);f.nazev.focus()}});
+  if(r0)vyber(r0,'');
+  setTimeout(function(){(r0?f.castka:f.nazev).focus();if(r0)f.castka.select()},30);
+  f.addEventListener('submit',function(e){e.preventDefault();if(!ac.hidden)return;var c=+String(f.castka.value).replace(/\s/g,'').replace(',','.');if(!c){er.textContent='Zadejte částku.';er.hidden=false;f.castka.focus();return}
+    var r=vyb;akce('pridej',{castka:c,datum:f.datum.value,nazev:f.nazev.value,vs:f.vs.value,zprava:f.zp.value,pozn:f.pozn.value,rez:r?r.id:''}).then(function(){ok=true;zaznam('ručně zadaná platba '+kc(c)+(r?' k '+(r.cislo||'')+' '+r.jmeno:''));A.toast('Platba uložena'+(r?' a spárována s '+(r.cislo||'')+' '+r.jmeno:'')+'.');konec(true);rerender()},function(x){er.textContent=x.message;er.hidden=false})})}).then(function(){return ok})}
 
 /* ---- Faktury ---- */
 /* stav faktury: zálohová je zaplacená, když přišla záloha; faktura na celou částku, když přišlo všechno */
@@ -396,7 +424,7 @@ function nastaveni(body,m){var n=D.nast||{},d0=n.dodavatel||{},f0=n.faktura||{},
       '<li class="'+(D.kb?'ok':'dal')+'"><b>Přístup ke KB API</b><small>Registrace aplikace na portálu KB API a souhlas majitele účtu v internetovém bankovnictví. Údaje se uloží do souboru <code>private/.env</code> na serveru (ne do databáze): '+KR_.map(function(k){return '<code>'+k+'</code>'}).join(', ')+'.</small></li>'+
       '<li class="'+(D.ukazka?'':'ok')+'"><b>Přepnout zdroj na Komerční banku</b><small>Pak „Načíst z banky“ stáhne skutečné pohyby z účtu, spárují se podle VS a spárované platby se propíší do rezervací. Při napojení se zapne i automatické stahování (cron).</small></li></ol>'+
     '<div class="kp-row"><label class="f">Zdroj plateb<select class="inp" data-n="rezim"'+(sp?'':' disabled')+'><option value="demo">Ukázková data</option><option value="kb"'+(n.rezim==='kb'?' selected':'')+(D.kb?'':' disabled')+'>Komerční banka (KB API)'+(D.kb?'':' – chybí údaje')+'</option></select></label>'+
-    (D.ukazka?'<div class="kp-demo"><button type="button" class="btn gh" data-d="vloz">Vložit ukázkové platby</button><button type="button" class="btn gh dan" data-d="smaz">Smazat ukázková data</button></div>':'')+'</div></section>'+
+    (D.ukazka?'<div class="kp-demo"><button type="button" class="btn gh" data-d="vloz">'+(D.platby.some(function(p){return p.zdroj==='demo'})?'Vložit ukázkové platby znovu':'Vložit ukázkové platby')+'</button><button type="button" class="btn gh dan" data-d="smaz">Smazat ukázková data</button></div>':'')+'</div></section>'+
    '<section class="card"><h2>Párování</h2>'+
     '<label class="sw"><input type="checkbox" data-n="autoVs"'+(n.autoVs!==false?' checked':'')+(sp?'':' disabled')+'><span aria-hidden="true"></span>Automaticky spárovat podle variabilního symbolu<small>VS = číslice z čísla rezervace (stejný jako v e-mailu s výzvou k platbě a v QR kódu).</small></label>'+
     '<label class="sw"><input type="checkbox" data-n="navrhy"'+(n.navrhy!==false?' checked':'')+(sp?'':' disabled')+'><span aria-hidden="true"></span>Navrhovat rezervaci podle částky a jména<small>Když host zapomene VS nebo se v něm splete. Návrh jen potvrdíte jedním kliknutím.</small></label>'+
