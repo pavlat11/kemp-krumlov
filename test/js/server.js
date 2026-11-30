@@ -66,12 +66,20 @@ var snapRez={},histPrvni='',zapsano=0;
 function snapZ(json){snapRez={};var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}a.forEach(function(r){if(r&&r.id)snapRez[r.id]=JSON.stringify(r)})}
 function histZ(json){var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}histPrvni=a.length?JSON.stringify(a[0]):''}
 
+/* ---------- testovací verze: trvalý pruh nahoře, ať je jasné, že jde o ostrá data ---------- */
+function testPruh(){var u=function(){if(!document.body)return setTimeout(u,50);if(document.getElementById('kk-test-pruh'))return;
+  var p=document.createElement('div');p.id='kk-test-pruh';p.setAttribute('role','note');
+  p.textContent='TEST · pracujete s ostrými daty · e-maily chodí jen na adresu kempu';
+  p.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483001;background:#b3261e;color:#fff;font:700 11px/1 system-ui,sans-serif;letter-spacing:.04em;padding:4px 12px;border-radius:0 0 8px 8px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)';
+  document.body.appendChild(p)};u()}
+
 /* ---------- načtení dat při otevření stránky ---------- */
 S.nacti=function(){
   var q='&web='+(window.KK_WEB==='pela'?'pela':'kemp'),p=new URLSearchParams(location.search);
   if(/storno\.html$/.test(location.pathname)&&p.get('r'))q+='&r='+encodeURIComponent(p.get('r'))+'&k='+encodeURIComponent(p.get('k')||'');
   var d=xhr('GET','data',null,q),D=d.data||{};
-  S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;
+  S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.test=!!d.test;
+  if(S.test&&ADMIN)testPruh();
   zalohujNahled();
   var pryc=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('kkt.')===0){var b=k.slice(4);if((SYNC.test(b)||SPEC[b])&&!(b in D))pryc.push(b)}}
   pryc.forEach(rdel);
@@ -198,7 +206,7 @@ S.mail=function(r,druh,mt){
     if(r.web==='pela'){/* podpis a předmět za PE-LA */sp=sp.replace(/\s*[–-]\s*Kemp Krumlov\s*$/,' – PE-LA');st=st.replace(/^Kemp Krumlov\s*$/m,'PE-LA – '+({en:'canoe & raft rental',de:'Boots- & Raftverleih'}[j]||'půjčovna lodí'))}
     t={id:r.id,druh:druh,mt:mt||'',predmet:R.dosad(sp,r,j),text:R.dosad(st,r,j),html:R.emailHtml(druh,j,sp,st,r,qr?qrBlok(qr,j):'')};if(qr)t.qr=qr.data}catch(e){return null}
   return S.post('mail',t)}).then(function(d){if(!d)return null;
-    if(d&&d.ok&&!d.uz&&S.prihlasen&&R.uprav){try{var x=R.vse().filter(function(q){return q.id===r.id})[0];if(x){var m=Object.assign({},x.maily||{});m[druh]=d.kdy||Date.now();
+    if(d&&d.ok&&!d.uz&&!d.test&&S.prihlasen&&R.uprav){/* test: rezervace hosta se nemění, záznam drží server zvlášť */try{var x=R.vse().filter(function(q){return q.id===r.id})[0];if(x){var m=Object.assign({},x.maily||{});m[druh]=d.kdy||Date.now();
       R.uprav(r.id,{maily:m,hist:(x.hist||[]).concat([{t:Date.now(),kdo:'Systém',co:'Odeslán e-mail: '+(NAZ[druh]||druh)+(d.komu&&d.komu!=='kemp'?' ('+d.komu+')':' (kemp)')}]).slice(-30)})}}catch(e){}}
     return d},function(e){if(ADMIN)S.upozorni('E-mail „'+(NAZ[druh]||druh)+'“ se nepodařilo odeslat: '+e.message);return null})};
 /* QR platba zálohy (SPAYD – české bankovní aplikace), stejná jako na webu po odeslání rezervace */

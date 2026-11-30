@@ -8,6 +8,8 @@
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
 const KK_SCHEMA = 1;
+/* testovací verze (www/test/api): sdílí ostrou databázi, ale e-maily, cron a záznamy o odeslání nesmí zasáhnout hosty */
+define('KK_TEST', basename(dirname(__DIR__)) === 'test');
 
 /* ---------------- nastavení (.env) ---------------- */
 function kk_env_cesty() {
@@ -158,6 +160,18 @@ function kk_instaluj() {
   ];
   foreach ($sql as $s) $a->exec($s);
   $a->prepare("REPLACE INTO kk_meta (k, v) VALUES ('schema', ?)")->execute([(string) KK_SCHEMA]);
+}
+
+/* doplňkové tabulky: jen přidávají, verze pod vlastním klíčem v kk_meta (hlavní 'schema' se nemění) */
+function kk_migrace($klic, $verze, $sql) {
+  static $hotovo = [];
+  if (isset($hotovo[$klic])) return; $hotovo[$klic] = 1;
+  $db = kk_db();
+  $s = $db->prepare("SELECT v FROM kk_meta WHERE k = ?"); $s->execute([$klic]);
+  if ((int) $s->fetchColumn() >= $verze) return;
+  try { $a = kk_pdo(true); } catch (PDOException $e) { $a = $db; }
+  foreach ($sql as $q) $a->exec($q);
+  $a->prepare("REPLACE INTO kk_meta (k, v) VALUES (?, ?)")->execute([$klic, (string) $verze]);
 }
 
 function kk_rev() {
@@ -381,6 +395,13 @@ function kk_adresa($email, $jmeno = '') {
 }
 function kk_mail($komu, $predmet, $html, $text, $odpovedet = '', $obrazky = [], $odJmeno = '') {
   $komu = trim((string) $komu);
+  if (KK_TEST) {
+    /* test: nic nejde hostům – vše na adresu kempu s označením, komu by e-mail šel */
+    $puv = $komu; $komu = kk_email_kemp();
+    $predmet = '[TEST pro ' . $puv . '] ' . $predmet;
+    $html = '<p style="background:#b3261e;color:#fff;padding:8px 12px;font:600 14px sans-serif;margin:0 0 12px">TESTOVACÍ VERZE – e-mail by šel na ' . htmlspecialchars($puv) . '</p>' . $html;
+    $text = "[TESTOVACÍ VERZE – e-mail by šel na $puv]\n\n" . $text;
+  }
   if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) throw new Exception('Neplatná adresa příjemce.');
   $od = kk_env('MAIL_FROM_ADDRESS', kk_env('MAIL_USERNAME', ''));
   if (!filter_var($od, FILTER_VALIDATE_EMAIL)) throw new Exception('Chybí MAIL_FROM_ADDRESS v .env.');
@@ -454,32 +475,66 @@ function kk_email_kemp() {
   return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : kk_env('KEMP_NOTIFY_EMAIL', kk_env('MAIL_FROM_ADDRESS', ''));
 }
 
+/* ---------------- záznam odeslaných e-mailů ----------------
+   Ostrý web si ho drží v rezervaci (r.maily). Test zapisuje do vlastní tabulky,
+   aby rezervace hostů zůstaly nedotčené a ostrý web e-mail opravdu poslal. */
+function kk_test_maily_tab() {
+  kk_migrace('schema_test_maily', 1, ["CREATE TABLE IF NOT EXISTS kk_test_maily (rez_id VARCHAR(40) NOT NULL, druh VARCHAR(20) NOT NULL, kdy BIGINT NOT NULL,
+    PRIMARY KEY (rez_id, druh)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci"]);
+}
+function kk_maily($r) {
+  $m = (array) ($r['maily'] ?? []);
+  if (KK_TEST && !empty($r['id'])) {
+    kk_test_maily_tab();
+    $s = kk_db()->prepare("SELECT druh, kdy FROM kk_test_maily WHERE rez_id = ?"); $s->execute([$r['id']]);
+    foreach ($s->fetchAll() as $x) $m[$x['druh']] = (int) $x['kdy'];
+  }
+  return $m;
+}
+/* zapíše odeslání; vrací true, když se má rezervace uložit (ostrý web) */
+function kk_maily_zapis(&$r, $druh, $kdy) {
+  if (KK_TEST) {
+    kk_test_maily_tab();
+    kk_db()->prepare("REPLACE INTO kk_test_maily (rez_id, druh, kdy) VALUES (?, ?, ?)")->execute([$r['id'], $druh, $kdy]);
+    return false;
+  }
+  $r['maily'] = (array) ($r['maily'] ?? []); $r['maily'][$druh] = $kdy;
+  return true;
+}
+
 /* ---------------- pravidelné úlohy (stav vody, propadlé zálohy) ----------------
    Spouští je samy stránky webu (nejvýš jednou za hodinu, na pozadí),
    případně cron na hostingu: /api/?a=cron&klic=<CRON_KEY z .env> */
-function kk_cron_due() { $c = kk_kv('cron', []); return (time() - (int) ($c['kdy'] ?? 0)) > 3000; }
+function kk_cron_due() { if (KK_TEST) return false; /* test: stránky cron nespouští, jen ručně */ $c = kk_kv('cron', []); return (time() - (int) ($c['kdy'] ?? 0)) > 3000; }
 function kk_cron() {
   $db = kk_db();
   if (!(int) $db->query("SELECT GET_LOCK('kk_cron', 0)")->fetchColumn()) return ['bezi' => true];
   if (!kk_cron_due() && empty($GLOBALS['KK_CRON_VZDY'])) return ['brzy' => true];
-  kk_kv_uloz('cron', json_encode(['kdy' => time()]), 'Systém');
   $o = [];
+  if (KK_TEST) {
+    /* test: jen ukáže, co by se stalo – nic neukládá (ostrý cron běží z ostrého webu) */
+    $o['test'] = true;
+    try { $o['propadle'] = kk_propadle(true); } catch (Throwable $e) { $o['propadle'] = 'chyba: ' . $e->getMessage(); }
+    return $o;
+  }
+  kk_kv_uloz('cron', json_encode(['kdy' => time()]), 'Systém');
   try { $o['voda'] = kk_voda(); } catch (Throwable $e) { $o['voda'] = 'chyba: ' . $e->getMessage(); error_log('KK voda: ' . $e->getMessage()); }
   try { $o['propadle'] = kk_propadle(); } catch (Throwable $e) { $o['propadle'] = 'chyba'; error_log('KK propadle: ' . $e->getMessage()); }
   return $o;
 }
 /* rezervace se zálohou, která nepřišla do splatnosti → zrušit (e-mail „Rezervace propadla“ pošle administrace) */
-function kk_propadle() {
-  $db = kk_db(); $dnes = date('Y-m-d'); $n = 0;
+function kk_propadle($nanecisto = false) {
+  $db = kk_db(); $dnes = date('Y-m-d'); $n = 0; $seznam = [];
   foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav = 'pop'")->fetchAll() as $x) {
     $r = json_decode($x['data'], true);
     $p = $r['platba'] ?? [];
     if (($p['stav'] ?? '') !== 'ceka' || empty($p['splatnost']) || $p['splatnost'] >= $dnes) continue;
+    if ($nanecisto) { $seznam[] = ($r['cislo'] ?? $r['id']) . ' (splatnost ' . $p['splatnost'] . ')'; continue; }
     $r['stav'] = 'zru';
     $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Propadla – záloha nepřišla do ' . $p['splatnost']]]), -30);
     kk_rez_uloz($r); $n++;
   }
-  return $n;
+  return $nanecisto ? ['zrusilo_by_se' => $seznam] : $n;
 }
 /* ČHMÚ – operativní data (opendata.chmi.cz/hydrology/now/data/), uloží se jako kkt.voda.data pro web */
 const KK_VODA_STANICE = [['0-203-1-109000', 'Vyšší Brod'], ['0-203-1-CB110100', 'Český Krumlov']];

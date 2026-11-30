@@ -66,7 +66,7 @@ try {
       }
     }
     $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => (bool) $ja, 'cron' => kk_cron_due(), 'data' => $o]);
+    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => (bool) $ja, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'data' => $o]);
 
   /* ---------- data pro web PE-LA (jiný hosting si je stáhne a uloží do mezipaměti) ---------- */
   case 'pela':
@@ -397,7 +397,7 @@ try {
       $r['_mt']['druhy'] = array_values(array_diff($m['druhy'], [$druh]));
     }
     /* každý druh se k jedné rezervaci pošle jen jednou (zrušení může přijít znovu po obnovení) */
-    if (in_array($druh, $AUTO, true) && !empty($r['maily'][$druh]) && empty($V['znovu'])) kk_out(['ok' => true, 'uz' => true]);
+    if (in_array($druh, $AUTO, true) && !empty(kk_maily($r)[$druh]) && empty($V['znovu'])) kk_out(['ok' => true, 'uz' => true]);
     $kemp = $druh === 'kemp' || $druh === 'stornoKemp';
     $komu = $kemp ? kk_email_kemp() : (string) ($r['email'] ?? '');
     if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) kk_out(['ok' => false, 'bez' => true]);
@@ -418,9 +418,9 @@ try {
       if ($kemp && $pela && filter_var($pelaMail, FILTER_VALIDATE_EMAIL) && strcasecmp($pelaMail, $komu) !== 0) kk_mail($pelaMail, $pr, $html, $text, (string) ($r['email'] ?? ''), $obr, $jm);
     }
     catch (Exception $e) { error_log('KK mail: ' . $e->getMessage()); kk_chyba('E-mail se nepodařilo odeslat: ' . $e->getMessage(), 502); }
-    $r['maily'] = (array) ($r['maily'] ?? []); $r['maily'][$druh] = kk_ms();
-    kk_rez_uloz($r);
-    kk_out(['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $r['maily'][$druh]]);
+    $kdy = kk_ms();
+    if (kk_maily_zapis($r, $druh, $kdy) || !$ja) kk_rez_uloz($r); /* host: uložit i spotřebovaný token */
+    kk_out(['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy, 'test' => KK_TEST]);
 
   /* ---------- zkušební e-mail (Nastavení) ---------- */
   case 'mail_test':
