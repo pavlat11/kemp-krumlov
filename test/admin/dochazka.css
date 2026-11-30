@@ -194,3 +194,16 @@ span.dh-av{display:inline-grid!important;place-items:center!important;flex-direc
 .dh-vyc{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.dh-vyc i{font-style:normal;font-weight:700;white-space:nowrap}
 .dh-ptm .dh-vyc{align-items:center}.dh-ptm .dh-vyc i{font-size:11px}
 .dh-pt tr.dh-vy td.vy1{background:#f3f7f1}.dh-pt tr.dh-vy td.vy2{background:#e4efe0}.dh-pt tr.dh-vy td.vy3{background:#fbeedb}.dh-pt tr.dh-vy td.vy4{background:#f8dcc7}
+/* aplikace obsluhy: potvrzení odchodu a rozpis týmu */
+.dlg.dh-dlg.dh-pot{width:min(400px,calc(100vw - 24px))}.dh-pot h2{margin:0 0 8px}.dh-pot p{margin:0 0 18px;font-size:15px;line-height:1.45}
+.dh-potb{display:flex;gap:10px;justify-content:flex-end}.dh-potb .btn{min-height:48px;padding:0 20px}.dh-potb .btn.pri{flex:1}
+.dh-ar{margin:0 0 16px}.dh-arh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}.dh-arh h2{margin:0;font-size:18px}
+.dh-ard{list-style:none;margin:0;padding:0;background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(20,32,26,.08);overflow:hidden}
+.dh-ard>li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:start;padding:10px 14px;border-bottom:1px solid #E8ECE8}.dh-ard>li:last-child{border-bottom:0}
+.dh-ard>li.dn{background:#FBF3E6}.dh-ard>li.pr{opacity:.6}.dh-ard>li.we .dh-ardd b{color:#8A4214}
+.dh-ardd{display:flex;flex-direction:column;padding-top:4px}.dh-ardd b{font-size:15px;text-transform:capitalize}.dh-ardd small{color:#56625A;font-weight:600;font-size:12.5px}
+.dh-ards{display:flex;flex-wrap:wrap;gap:6px}
+.dh-arc{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:99px;background:#F2F4F1;font-size:13px;line-height:1.2}
+.dh-arc>span:not(.dh-av){display:flex;flex-direction:column}.dh-arc small{color:#56625A;font-weight:600;font-size:12px}
+.dh-arc.ja{background:#E3F1E7;box-shadow:inset 0 0 0 1.5px #2f7d4c}
+.dh-ar0{color:#8a948d;font-size:13px;padding:6px 0}
