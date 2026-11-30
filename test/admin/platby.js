@@ -66,7 +66,7 @@ function stav(r){
     g==='po'?(r.stav==='odj'?'odjeli, dluží '+kc(zb):'záloha '+kc(zal)+' měla přijít do '+KR(spl)):
     p&&p.stav==='ceka'?'záloha '+kc(zal)+' do '+KR(spl):'platí se na místě';
   return {g:g,cena:ce,ozn:ozn,banka:banka,zap:zap,zb:zb,zal:zal,spl:spl,L:L,pozn:pozn,pre:zb<0}}
-var SKUP=[['ceka','Čeká na platbu','záloha ještě nepřišla nebo se platí na místě','c-ceka'],['po','Nezaplaceno','po splatnosti nebo odjeli a dluží','c-po'],['cast','Zaplacena záloha','zbývá doplatit','c-cast'],['zap','Zaplaceno','vše uhrazeno','c-zap']];
+var SKUP=[['ceka','Čeká na platbu','se zálohou čeká jen záloha, bez zálohy celá částka','c-ceka'],['po','Nezaplaceno','po splatnosti nebo odjeli a dluží','c-po'],['cast','Zaplacena záloha','v pořádku – zbytek se doplácí na místě','c-cast'],['zap','Zaplaceno','vše uhrazeno','c-zap']];
 var aktivni=function(r){return r.stav!=='zru'&&r.stav!=='blk'&&(+r.cena||0)>0};
 
 /* ---------------- návrhy: komu platba nejspíš patří ---------------- */
@@ -91,7 +91,7 @@ var stavChip=function(s){return chip('c-'+s.g,SKN[s.g]+(s.pre?' · přeplatek':'
 var bar=function(s){var pr=s.cena?Math.max(0,Math.min(100,Math.round(s.zap/s.cena*100))):0;return '<span class="kp-bar '+s.g+'" role="img" aria-label="Zaplaceno '+pr+' %"><i style="width:'+pr+'%"></i></span>'};
 var platbaStav=function(p){
   if(p.castka<0)return chip('c-out','Odchozí');
-  if(p.stav==='sparovana'){var r=najdiR(p.rez);return '<span class="kp-par">'+SV(IK.link,14)+'<b>'+esc(r?(r.cislo||'')+' '+r.jmeno:'rezervace smazána')+'</b><small>'+(p.parovani==='auto'?'automaticky podle VS':'ručně')+'</small></span>'}
+  if(p.stav==='sparovana'){var r=najdiR(p.rez);return '<span class="kp-par">'+SV(IK.link,14)+'<b>'+esc(r?(r.cislo||'')+' '+r.jmeno:'rezervace smazána')+'</b>'+naCoChip(naCo(p))+'<small>'+(p.parovani==='auto'?'automaticky podle VS':'ručně')+'</small></span>'}
   if(p.stav==='ignor')return chip('c-ign','Nepatří k rezervaci');
   var n=P.navrh(p);return n?'<span class="kp-nav">'+chip('c-nav','Návrh')+'<b>'+esc((n.r.cislo||'')+' '+n.r.jmeno)+'</b><small>'+esc(n.duv.join(' · '))+'</small></span>':chip('c-nesp','Nespárováno')};
 var zdrojTxt=function(p){return p.zdroj==='rucne'?'zadáno ručně':p.zdroj==='kb'?'Komerční banka':'ukázková data'};
@@ -171,8 +171,14 @@ function souhrn(r,s){return '<dl class="kp-sum"><div><dt>Cena celkem</dt><dd>'+k
 function seznamFaktur(r){var L=fakturyRez(r);if(!L.length)return '';
   return '<ul class="kp-pl kp-fl">'+L.map(function(f){var fs=fStav(f);return '<li><button type="button" data-kf="'+f.id+'"><span><b>'+SV(IK.pdf,14)+' '+TYPF[fs.typ]+' '+esc(f.cislo)+'</b><small>na '+kc(fs.cil)+' · vystaveno '+KRR(f.vystaveno)+'</small></span>'+fChip(fs)+'</button></li>'}).join('')+'</ul>'}
 function stahniF(id){var f=D.faktury.filter(function(x){return String(x.id)===String(id)})[0];if(f)pdf(f).catch(function(x){A.toast(x.message,1)})}
+/* na co platba šla: nejdřív se plní záloha, zbytek je doplatek (podle data přijetí) */
+function rozdel(r){var s=stav(r),zbZ=s.zal,zbC=s.cena-s.zal,o={};
+  s.L.forEach(function(p){var c=p.castka,naZ=Math.min(Math.max(zbZ,0),c),naD=Math.min(Math.max(zbC,0),c-naZ),pre=c-naZ-naD;zbZ-=naZ;zbC-=naD;
+    o[p.id]=naZ>0&&naD<=0&&pre<=0?['zal','Záloha']:naZ<=0&&naD>0&&pre<=0?['dop',s.zal?'Doplatek':'Celá platba']:naZ>0&&naD>0?['zd','Záloha + doplatek']:naZ<=0&&naD<=0?['pre','Přeplatek']:['zd','Záloha + přeplatek']});return o}
+var naCo=function(p){var r=p.rez&&p.stav==='sparovana'&&najdiR(p.rez);if(!r)return null;return rozdel(r)[p.id]||null};
+var naCoChip=function(x){return x?'<span class="kp-na '+x[0]+'">'+x[1]+'</span>':''};
 function seznamPlateb(L,klik){if(!L.length)return '<p class="mut kp-0">Zatím žádná platba z účtu.</p>';
-  return '<ul class="kp-pl">'+L.map(function(p){return '<li>'+(klik?'<button type="button" data-pl="'+p.id+'">':'<div>')+'<span><b>'+kc(p.castka)+'</b><small>'+KRR(p.datum)+' · '+esc(p.nazev||zdrojTxt(p))+(p.vs?' · VS '+esc(p.vs):'')+'</small></span><em>'+(p.parovani==='auto'?'automaticky':'ručně')+'</em>'+(klik?'</button>':'</div>')+'</li>'}).join('')+'</ul>'}
+  return '<ul class="kp-pl">'+L.map(function(p){return '<li>'+(klik?'<button type="button" data-pl="'+p.id+'">':'<div>')+'<span><b>'+naCoChip(naCo(p))+kc(p.castka)+'</b><small>'+KRR(p.datum)+' · '+esc(p.nazev||zdrojTxt(p))+(p.vs?' · VS '+esc(p.vs):'')+'</small></span><em>'+(p.parovani==='auto'?'automaticky':'ručně')+'</em>'+(klik?'</button>':'</div>')+'</li>'}).join('')+'</ul>'}
 
 /* ---- Pohyby na účtu ---- */
 function pohyby(body,m){
@@ -281,22 +287,24 @@ function fStav(f){var r=najdiR(f.rez),x=f.data||{},typ=x.typ==='zal'?'zal':'cela
   var s=stav(r),zb=Math.max(0,Math.round((cil-s.zap)*100)/100);return {typ:typ,cil:cil,zb:zb,zap:zb<1,r:r}}
 var TYPF={zal:'Zálohová faktura',cela:'Faktura'};
 var fChip=function(fs){return fs.zap?chip('c-zap','Zaplaceno'):chip('c-ceka','Čeká na platbu '+kc(fs.zb))};
-function faktury(body){
-  body.innerHTML=D.faktury.length?'<div class="card kp-tw"><table class="kp-t"><thead><tr><th>Číslo</th><th>Druh</th><th>Vystaveno</th><th>Odběratel</th><th>Rezervace</th><th class="r">Na částku</th><th>Stav</th><th></th></tr></thead><tbody>'+D.faktury.map(function(f){var x=f.data||{},fs=fStav(f),r=fs.r;
-      return '<tr><td><b>'+esc(f.cislo)+'</b>'+(f.demo?'<small>ukázka</small>':'')+'</td><td>'+(fs.typ==='zal'?'Zálohová':'Na celou částku')+'</td><td>'+KRR(f.vystaveno)+'</td><td>'+esc((x.odberatel||{}).jmeno||'')+'</td><td>'+(r?'<a href="#rezervace/'+encodeURIComponent(r.id)+'">'+esc(r.cislo||'')+'</a>':'<span class="mut">smazána</span>')+'</td><td class="r">'+kc(fs.cil)+'</td><td>'+(r?fChip(fs):'')+'</td>'+
+var FF='vse';
+function faktury(body){var FL=D.faktury.filter(function(f){return FF==='vse'||fStav(f).typ===FF}),cn=function(t){return D.faktury.filter(function(f){return t==='vse'||fStav(f).typ===t}).length};
+  body.innerHTML=(D.faktury.length?'<div class="card kp-fil"><div class="kp-pf" role="group" aria-label="Druh faktury">'+[['vse','Všechny'],['zal','Zálohové'],['cela','Na celou částku']].map(function(t){return '<button type="button" data-ff="'+t[0]+'" aria-pressed="'+(FF===t[0])+'">'+t[1]+' <span>'+cn(t[0])+'</span></button>'}).join('')+'</div></div>':'')+(FL.length?'<div class="card kp-tw"><table class="kp-t"><thead><tr><th>Číslo</th><th>Druh</th><th>Vystaveno</th><th>Odběratel</th><th>Rezervace</th><th class="r">Na částku</th><th>Stav</th><th></th></tr></thead><tbody>'+FL.map(function(f){var x=f.data||{},fs=fStav(f),r=fs.r;
+      return '<tr><td><b>'+esc(f.cislo)+'</b>'+(f.demo?'<small>ukázka</small>':'')+'</td><td><span class="kp-na '+(fs.typ==='zal'?'zal':'dop')+'">'+(fs.typ==='zal'?'Zálohová':'Na celou částku')+'</span></td><td>'+KRR(f.vystaveno)+'</td><td>'+esc((x.odberatel||{}).jmeno||'')+'</td><td>'+(r?'<a href="#rezervace/'+encodeURIComponent(r.id)+'">'+esc(r.cislo||'')+'</a>':'<span class="mut">smazána</span>')+'</td><td class="r">'+kc(fs.cil)+'</td><td>'+(r?fChip(fs):'')+'</td>'+
         '<td class="r"><button type="button" class="btn sm" data-f="'+f.id+'">'+SV(IK.pdf,15)+'PDF</button>'+(r?' <button type="button" class="btn sm gh" data-fr="'+r.id+'" data-ft="'+fs.typ+'">Upravit</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>':
-    '<div class="card empty"><p>Zatím žádná faktura. Fakturu vystavíte u rezervace (v Přehledu nebo v detailu rezervace tlačítkem <b>Faktura PDF</b>) – zálohovou jen na zálohu, nebo na celou částku.</p></div>';
-  body.onclick=function(e){var b=e.target.closest('[data-f],[data-fr]');if(!b)return;if(b.dataset.fr){var r=najdiR(b.dataset.fr);if(r)faktura(r,b.dataset.ft);return}var f=D.faktury.filter(function(x){return String(x.id)===b.dataset.f})[0];if(f)pdf(f).catch(function(x){A.toast(x.message,1)})}}
+    '<div class="card empty"><p>'+(D.faktury.length?'Žádná faktura tohoto druhu.':'Zatím žádná faktura.')+' Fakturu vystavíte u rezervace (v Přehledu nebo v detailu rezervace tlačítkem <b>Faktura PDF</b>) – u rezervace se zálohou zálohová, bez zálohy na celou částku.</p></div>');
+  body.onclick=function(e){var b=e.target.closest('[data-f],[data-fr],[data-ff]');if(!b)return;if(b.dataset.ff){FF=b.dataset.ff;faktury(body);return}if(b.dataset.fr){var r=najdiR(b.dataset.fr);if(r)faktura(r,b.dataset.ft);return}var f=D.faktury.filter(function(x){return String(x.id)===b.dataset.f})[0];if(f)pdf(f).catch(function(x){A.toast(x.message,1)})}}
 var fakturaRez=function(r,typ){return D.faktury.filter(function(f){return f.rez===r.id&&(!typ||((f.data||{}).typ==='zal'?'zal':'cela')===typ)})[0]||null};
 var fakturyRez=function(r){return D.faktury.filter(function(f){return f.rez===r.id})};
 var typVychozi=function(r){var s=stav(r);return s.zal&&s.zap<s.zal-0.5&&!fakturaRez(r,'zal')?'zal':'cela'};
 /* údaje odběratele → server přidělí číslo → PDF v prohlížeči */
 function faktura(r,typ){if(!D.nacteno)return P.nacti().then(function(){return faktura(r,typ)});
-  var s=stav(r);typ=typ||typVychozi(r);if(typ==='zal'&&!s.zal)typ='cela';
+  var s=stav(r);typ=s.zal?'zal':'cela';/* druh faktury určuje rezervace: se zálohou → zálohová, bez zálohy → celá částka */
   var f0=fakturaRez(r,typ),o0=(f0&&f0.data&&f0.data.odberatel)||((fakturyRez(r)[0]||{}).data||{}).odberatel||{},hot=null,jiny=null;
   return okno(function(d,konec){
     d.innerHTML='<form class="kp-dlg kp-frm" novalidate><header><small>Rezervace '+esc(r.cislo||'')+' · '+kc(r.cena)+'</small><h2>'+(f0?TYPF[typ]+' '+esc(f0.cislo):'Vystavit fakturu')+'</h2><button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
-      (s.zal?'<div class="kp-typ" role="radiogroup" aria-label="Na co je faktura">'+[['zal','Na zálohu',kc(s.zal),'zaplacená, až přijde záloha'],['cela','Na celou částku',kc(s.cena),'zaplacená, až přijde vše']].map(function(t){var ff=fakturaRez(r,t[0]);return '<button type="button" role="radio" aria-checked="'+(t[0]===typ)+'" data-typ="'+t[0]+'"><b>'+t[1]+' · '+t[2]+'</b><small>'+(ff?esc(ff.cislo)+' · '+(fStav(ff).zap?'zaplaceno':'čeká na platbu'):t[3])+'</small></button>'}).join('')+'</div>':'')+
+      '<div class="kp-druh t-'+typ+'"><span>'+(typ==='zal'?'Rezervace se zálohou':'Rezervace bez zálohy')+'</span><b>'+(typ==='zal'?'Zálohová faktura na '+kc(s.zal):'Faktura na celou částku '+kc(s.cena))+'</b><small>'+
+        (typ==='zal'?'Čeká se jen na zálohu – zbytek '+kc(Math.max(0,s.cena-s.zal))+' se doplácí na místě. Po přijetí zálohy je faktura zaplacená.':'Po přijetí celé částky je faktura zaplacená.')+(f0?' · '+(fStav(f0).zap?'✓ zaplaceno':'čeká na platbu '+kc(fStav(f0).zb)):'')+'</small></div>'+
       (f0?'<p class="kp-info">'+SV(IK.info,15)+'Faktura už je vystavená '+KRR(f0.vystaveno)+'. Stáhnete ji znovu se stejným číslem; když změníte údaje nebo přišla další platba, uložte ji jako aktualizovanou.</p>':'<p class="mut">Odběratel je předvyplněný z rezervace. Firma? Doplňte název, adresu a IČO.</p>')+
       '<label class="f">Odběratel (jméno nebo firma)<input class="inp" name="jmeno" value="'+esc(o0.jmeno||r.jmeno)+'" required maxlength="160"></label>'+
       '<label class="f">Adresa<textarea class="inp" name="adresa" rows="2" maxlength="300" placeholder="Ulice a číslo, PSČ Město">'+esc(o0.adresa||'')+'</textarea></label>'+
