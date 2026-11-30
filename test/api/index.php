@@ -510,6 +510,10 @@ try {
     move_uploaded_file($v['tmp'], "$dir/$id.{$v['ext']}");
     kk_out(['id' => $id, 'v' => kk_ms(), 'url' => "data/obrazky/$id.{$v['ext']}"]);
 
+  /* ---------- platby z účtu, párování s rezervacemi, faktury (api/platby.php) ---------- */
+  case 'platby':
+    require __DIR__ . '/platby.php'; kk_platby($db);
+
   default:
     kk_chyba('Neznámá akce.', 404);
   }
