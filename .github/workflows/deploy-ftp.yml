@@ -30,6 +30,11 @@ jobs:
       - name: Stáhnout repozitář
         uses: actions/checkout@v4
 
+      # Kontrola před nahráním: syntaxe PHP a JS, shoda ceny prohlížeč/server, šablony e-mailů.
+      # Když selže, nic se nenahraje (web zůstane ve stavu před tímto pushem).
+      - name: Kontrola kódu
+        run: bash nastroje/kontrola.sh
+
       - name: Nahrát na FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
