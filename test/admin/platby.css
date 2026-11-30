@@ -191,3 +191,4 @@
 .kp-vyr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;background:var(--okBg);border:1px solid #c7e4d1;border-radius:14px;padding:10px 14px}
 .kp-vyr>div{display:flex;flex-direction:column}.kp-vyr small{color:#3f6b51;font-size:12.5px}.kp-vyr span{font-size:13.5px;color:#3d4a42}
 .kp-vyr-s{align-items:flex-end;text-align:right}.kp-vyr .btn{grid-column:1/-1;justify-self:start}
+.kp-ok-n{display:flex;gap:8px;align-items:flex-start;background:var(--okBg);color:#1f5c35;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:600;margin:8px 0 0}.kp-ok-n svg{flex:none;margin-top:2px}

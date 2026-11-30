@@ -42,6 +42,12 @@ function prijmi(d){D.platby=d.platby||[];D.faktury=d.faktury||[];D.nast=d.nast||
 P.nacti=function(){if(!server())return Promise.reject(new Error('Platby fungují jen na serveru.'));return KKS.get('platby','&co=vse').then(prijmi)};
 function akce(co,body){return KKS.post('platby&co='+co,body||{}).then(prijmi)}
 P.data=D;
+/* TEST: rezervace „jako by“ se spárovanou platbou – jen pro zobrazení (kopie), do databáze se nic neukládá */
+P.ef=function(r){if(!r||!D.nacteno||!D.ukazka||!IX[r.id]||r._kkpUk)return r;var L=IX[r.id],b=Math.round(L.reduce(function(s,x){return s+x.castka},0)*100)/100,ce=+r.cena||0,p=r.platba,
+    ozn=!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,zap=Math.max(b,ozn),kdy=new Date(L[L.length-1].datum+'T12:00:00').getTime(),st=p?p.stav:'zal';
+  /* zaplaceno = skutečně přijaté platby (nebo ruční označení, je-li vyšší); stav podle toho */
+  if(ce&&zap>=ce-0.5)st='vse';else if(p&&+p.zaloha&&zap>=+p.zaloha-0.5)st='zal';
+  return Object.assign({},r,{platba:Object.assign({zaloha:0,splatnost:''},p||{},{stav:st,kdy:st!==(p&&p.stav)?kdy:(p&&p.kdy)||kdy,zaplaceno:zap}),_kkpUk:1})};
 
 /* ---------------- rezervace a jejich platby ---------------- */
 var VS=function(r){return String((r&&r.cislo)||'').replace(/\D/g,'').slice(-10)};
@@ -59,12 +65,14 @@ function stav(r){
     zal=p&&+p.zaloha||0,spl=p&&p.splatnost||'',g;
   if(zb<=0)g='zap';
   else if(r.stav==='odj')g='po';
+  else if(zal&&zap<zal-0.5)g=spl&&spl<dn?'po':'ceka';/* se zálohou: dokud nepřijde celá záloha, čeká se */
   else if(zap>0)g='cast';
   else if(p&&p.stav==='ceka'&&spl&&spl<dn)g='po';
   else g='ceka';
-  var pozn=g==='zap'?(zb<0?'přeplatek '+kc(-zb):'zaplaceno celé'):g==='cast'?(zap>=zal&&zal?'záloha přijata, ':'')+'zbývá '+kc(zb)+(r.stav==='odj'?'':' – na místě'):
-    g==='po'?(r.stav==='odj'?'odjeli, dluží '+kc(zb):'záloha '+kc(zal)+' měla přijít do '+KR(spl)):
-    p&&p.stav==='ceka'?'záloha '+kc(zal)+' do '+KR(spl):'platí se na místě';
+  var chZ=zal&&zap<zal-0.5?Math.round((zal-zap)*100)/100:0;
+  var pozn=g==='zap'?(zb<0?'přeplatek '+kc(-zb):'zaplaceno celé'):g==='cast'?(zal?'záloha přijata, ':'zaplaceno '+kc(zap)+', ')+'zbývá '+kc(zb)+(r.stav==='odj'?'':' – na místě'):
+    g==='po'?(r.stav==='odj'?'odjeli, dluží '+kc(zb):chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+'), splatnost '+KR(spl):'záloha '+kc(zal)+' měla přijít do '+KR(spl)):
+    chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+')'+(spl?' do '+KR(spl):''):p&&p.stav==='ceka'?'záloha '+kc(zal)+' do '+KR(spl):zal?'záloha '+kc(zal):'čeká se celá částka '+kc(ce);
   return {g:g,cena:ce,ozn:ozn,banka:banka,zap:zap,zb:zb,zal:zal,spl:spl,L:L,pozn:pozn,pre:zb<0}}
 var SKUP=[['ceka','Čeká na platbu','se zálohou čeká jen záloha, bez zálohy celá částka','c-ceka'],['po','Nezaplaceno','po splatnosti nebo odjeli a dluží','c-po'],['cast','Zaplacena záloha','v pořádku – zbytek se doplácí na místě','c-cast'],['zap','Zaplaceno','vše uhrazeno','c-zap']];
 var aktivni=function(r){return r.stav!=='zru'&&r.stav!=='blk'&&(+r.cena||0)>0};
@@ -238,7 +246,8 @@ function detailPlatby(p){return okno(function(d,konec){
     if(a==='smaz'){konec(false);A.ptej('Smazat ručně zadanou platbu?\n\n'+kc(p.castka)+' z '+KRR(p.datum)+'. Nejde to vrátit.',{ok:'Smazat',nebezp:1}).then(function(ok){if(!ok)return;return akce('smaz',{id:p.id}).then(function(){zaznam('smazána ručně zadaná platba '+kc(p.castka));A.toast('Platba smazána.');rerender()})}).catch(chyba)}
   })})}
 /* po akci z okna překreslit to, co je zrovna otevřené (sekce Platby nebo detail rezervace) */
-function rerender(){var m=$('#main');if(/^#platby/.test(location.hash)&&m&&$('.kp-body',m))kresli(m);$$('[data-kkp-box]').forEach(function(x){var r=najdiR(x.dataset.kkpBox);if(r)x.outerHTML=P.detailBox(r)})}
+function rerender(){var m=$('#main');if(/^#platby/.test(location.hash)&&m&&$('.kp-body',m))kresli(m);
+  $$('[data-kkp-box]').forEach(function(x){var r=najdiR(x.dataset.kkpBox);if(!r)return;if(m&&m.otevri&&!document.querySelector('dialog[open]')){var y=window.scrollY;m.otevri(r.id);scrollTo(0,y)}else x.outerHTML=P.detailBox(r)})}
 P.rerender=rerender;
 
 /* ---- spárovat platbu s rezervací (potvrzení vlastním oknem) ---- */
@@ -457,8 +466,8 @@ P.detailBox=function(r){
   return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Platby z účtu</h3>'+stavChip(s)+'</header>'+
     (s.L.length?seznamPlateb(s.L,true):'<p class="mut kp-0">Zatím žádná platba z účtu'+(VS(r)?' s VS '+esc(VS(r)):'')+'.</p>')+
     (nv?'<button type="button" class="kp-nvb" data-kkp="ok" data-p="'+nv.id+'">'+SV(IK.hvezda,14)+'<span>Na účtu je platba <b>'+kc(nv.castka)+'</b> od '+esc(nv.nazev||'—')+' z '+KR(nv.datum)+', nejspíš k této rezervaci.</span><i>Spárovat</i></button>':'')+
-    (s.banka&&s.ozn<s.banka&&s.L.length?'<p class="kp-war">'+SV(IK.info,14)+(D.ukazka?'Ukázka: v ostrém provozu by se rezervace teď sama označila jako „'+(s.zb<=0?'zaplaceno celé':'záloha zaplacena')+'“.':'Platba zatím není propsaná do rezervace.')+'</p>':'')+
-    seznamFaktur(r)+'<div class="rp-pl"><button type="button" class="btn sm" data-kkp="par">'+SV(IK.link,15)+'Spárovat platbu</button><button type="button" class="btn sm" data-kkp="fak">'+SV(IK.pdf,15)+'Faktura PDF</button><a class="btn sm gh" href="#platby">Všechny platby →</a></div></section>'};
+    (s.banka&&s.ozn<s.banka&&s.L.length?(D.ukazka?'<p class="kp-ok-n">'+SV(IK.ok,14)+'Propsáno do rezervace: '+(s.zb<=0?'„zaplaceno celé“':s.g==='cast'?'„záloha zaplacena“, doplatit '+kc(s.zb):'zaplaceno '+kc(s.zap)+', '+esc(s.pozn))+' (v testu jen zobrazení, ostrá rezervace se nemění).</p>':'<p class="kp-war">'+SV(IK.info,14)+'Platba zatím není propsaná do rezervace.</p>'):'')+
+    seznamFaktur(r)+'<div class="rp-pl"><button type="button" class="btn sm" data-kkp="par">'+SV(IK.link,15)+'Spárovat platbu</button><button type="button" class="btn sm" data-kkp="fak">'+SV(IK.pdf,15)+'Faktura PDF</button></div></section>'};
 document.addEventListener('click',function(e){var b=e.target.closest('[data-kkp],[data-kkp-box] [data-pl],[data-kkp-box] [data-kf]');if(!b)return;var box=b.closest('[data-kkp-box]');if(!box)return;var r=najdiR(box.dataset.kkpBox);if(!r)return;
   if(b.dataset.kf){stahniF(b.dataset.kf);return}
   if(b.dataset.pl){var p0=D.platby.filter(function(x){return x.id===b.dataset.pl})[0];if(p0)detailPlatby(p0);return}
@@ -466,6 +475,9 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-kkp]
   if(k==='par')vyberPlatbu(r);
   else if(k==='fak')faktura(r);
   else if(k==='ok'){var p=D.platby.filter(function(x){return x.id===b.dataset.p})[0];if(p)paruj(p,r)}});
+
+/* po přihlášení načíst platby hned (karty a detail rezervací ukážou spárovaný stav) */
+(function(){var t=0,zkus=function(){if(D.nacteno||t++>40)return;if(server()&&window.KKS.prihlasen&&window.KK&&KK.auth.muze&&KK.auth.meSync()&&KK.auth.muze('platby'))P.nacti().then(function(){var m=$('#main');if(m&&!/^#platby/.test(location.hash)&&!document.querySelector('dialog[open]')&&!$('[data-kkp-box]')&&window.onhashchange)onhashchange();else rerender()},function(){});else setTimeout(zkus,1500)};setTimeout(zkus,800)})();
 
 /* ---------------- vlastní modální okno (žádné confirm/alert) ---------------- */
 function okno(stavba){return new Promise(function(res){
