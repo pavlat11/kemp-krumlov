@@ -103,3 +103,10 @@ button{cursor:pointer;touch-action:manipulation}
 .pk-sk.ost .pk-t{min-height:64px;padding:8px 12px;gap:10px;border-width:1.5px}.pk-sk.ost .pk-av{width:40px;height:40px;font-size:14px}
 .pk-sk.ost .pk-t .pk-tx b{font-size:16px}.pk-sk.ost .pk-t small{display:none}.pk-sk.ost .pk-t .pk-tx em{font-size:10.5px}
 @media(max-width:760px){.pk-sk .pk-g,.pk-sk.ost .pk-g{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+
+/* listování týdny v rozpisu */
+.pk-rh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}.pk-rh h2{margin:0}
+.pk-rn{display:flex;align-items:center;gap:8px}.pk-rn b{min-width:150px;text-align:center;font-size:16px}
+.pk-rb{min-width:52px;height:52px;border-radius:14px;border:1px solid var(--line);background:#fff;font-size:24px;font-weight:700;color:var(--deep2);padding:0 12px}
+.pk-rb.t{font-size:15px}.pk-rb:disabled{opacity:.35}.pk-rb:active{background:#efe9dc}
+td.pk-r0{padding:18px 6px;color:var(--mut)}
