@@ -372,8 +372,11 @@ function kk_platby($db) {
   case 'faktura':
     $rid = (string) ($V['rez'] ?? ''); $r = $rezOk($rid);
     $o = (array) ($V['data'] ?? []);
-    $s = $db->prepare("SELECT * FROM kk_faktury WHERE rez_id = ? ORDER BY id DESC LIMIT 1"); $s->execute([$rid]); $f = $s->fetch();
-    $data = json_encode(['odberatel' => array_map(function ($v) { return mb_substr(trim((string) $v), 0, 300); }, (array) ($o['odberatel'] ?? [])),
+    /* typ: 'zal' = zálohová faktura (jen záloha), 'cela' = faktura na celou částku; ke každé rezervaci jedna od každého typu */
+    $typ = ($V['typ'] ?? '') === 'zal' ? 'zal' : 'cela';
+    $s = $db->prepare("SELECT * FROM kk_faktury WHERE rez_id = ? ORDER BY id DESC"); $s->execute([$rid]); $f = null;
+    foreach ($s->fetchAll() as $x) { $xd = json_decode($x['data'], true) ?: []; if (($xd['typ'] ?? 'cela') === $typ) { $f = $x; break; } }
+    $data = json_encode(['typ' => $typ, 'odberatel' => array_map(function ($v) { return mb_substr(trim((string) $v), 0, 300); }, (array) ($o['odberatel'] ?? [])),
       'polozky' => array_slice((array) ($o['polozky'] ?? []), 0, 40), 'uhrazeno' => array_slice((array) ($o['uhrazeno'] ?? []), 0, 40),
       'celkem' => (float) ($o['celkem'] ?? 0), 'dodavatel' => $nast['dodavatel'], 'ucet' => (string) ($o['ucet'] ?? ''), 'vs' => kk_vs($r['cislo'] ?? ''),
       'splatnost' => kk_datum($o['splatnost'] ?? '') ?: date('Y-m-d', strtotime('+' . (int) $nast['faktura']['splatnostDni'] . ' days')),
@@ -385,7 +388,7 @@ function kk_platby($db) {
     $db->beginTransaction();
     try {
       $db->query("SELECT id FROM kk_faktury ORDER BY id DESC LIMIT 1 FOR UPDATE");
-      $c = kk_faktura_cislo($nast['faktura']['rada']);
+      $c = kk_faktura_cislo(($typ === 'zal' ? 'Z' : '') . $nast['faktura']['rada']);
       $db->prepare("INSERT INTO kk_faktury (cislo, rez_id, vystaveno, demo, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())")
          ->execute([$c, $rid, date('Y-m-d'), $nast['rezim'] === 'demo' ? 1 : 0, $data]);
       $id = (int) $db->lastInsertId(); $db->commit();
