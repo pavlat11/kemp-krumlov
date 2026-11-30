@@ -44,7 +44,8 @@ try {
       $o['uzivatele'] = json_encode(kk_uzivatele_ven(), JSON_UNESCAPED_UNICODE);
       $o['session'] = json_encode(['id' => $ja['id'], 'jmeno' => $ja['jmeno'], 'role' => $ja['role'], 'od' => ($_SESSION['od'] ?? time()) * 1000, 'do' => (($_SESSION['od'] ?? time()) + KK_SESSION_HODIN * 3600) * 1000], JSON_UNESCAPED_UNICODE);
       $h = [];
-      foreach ($db->query("SELECT data FROM kk_historie ORDER BY kdy DESC, id DESC LIMIT 2000")->fetchAll() as $r) $h[] = json_decode($r['data'], true);
+      /* celý záznam akcí jen pro toho, kdo ho smí vidět (Systém → Záznam) */
+      if (kk_smi($ja, 'zaznam')) foreach ($db->query("SELECT data FROM kk_historie ORDER BY kdy DESC, id DESC LIMIT 2000")->fetchAll() as $r) $h[] = json_decode($r['data'], true);
       $o['historie'] = json_encode($h, JSON_UNESCAPED_UNICODE);
     } else {
       $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav <> 'zru' AND (`do` IS NULL OR `do` >= ?)");
@@ -156,7 +157,7 @@ try {
   case 'uziv_smaz':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_spravce(); $V = kk_vstup();
-    $sekce = ['prehled','upravit','galerie','seo','pela_upravit','pela_galerie','pela_seo','ubytovani','pujcovna','doprava','rez_nastaveni','rezervace','cenik','nastaveni','zaznam','kalkulace','dochazka'];
+    $sekce = ['prehled','upravit','galerie','seo','pela_upravit','pela_galerie','pela_seo','ubytovani','pujcovna','doprava','rez_nastaveni','rezervace','cenik','nastaveni','zaznam','kalkulace','dochazka','platby'];
     $prava = function ($p) use ($sekce) { $o = []; foreach ($sekce as $k) if ($k !== 'prehled') $o[$k] = !empty($p[$k]) ? 1 : 0; return $o; };
     if ($A === 'uziv_pridej') {
       $login = trim((string) ($V['login'] ?? ''));
@@ -216,13 +217,25 @@ try {
     if ($k === 'prava' && $ja['role'] !== 'admin') kk_chyba('Práva mění jen správce.', 403);
     $h = $V['hodnota'] ?? null;
     if ($h !== null) { if (!is_string($h) || json_decode($h) === null && $h !== 'null') kk_chyba('Neplatná data.'); }
+    if (!kk_smi_nekde($ja, kk_klic_sekce($k))) {
+      /* nastavení rezervací: obsluha smí jen běžné provozní položky (poškozené vybavení, pořadí) */
+      $povoleno = false;
+      if ($k === 'rez.nast' && $h !== null && kk_smi_nekde($ja, KK_PROVOZ)) {
+        $stare = kk_kv('rez.nast', []); $nove = json_decode($h, true);
+        if (is_array($nove)) { $povoleno = true;
+          foreach (array_unique(array_merge(array_keys((array) $stare), array_keys($nove))) as $x)
+            if (!in_array($x, KK_NAST_OBSLUHA, true) && json_encode($stare[$x] ?? null) !== json_encode($nove[$x] ?? null)) { $povoleno = false; break; } }
+      }
+      if (!$povoleno) kk_chyba('Tuto část smí měnit jen ten, kdo na ni má oprávnění (Uživatelé → Upravit).', 403);
+    }
     kk_kv_uloz($k, $h, $ja['jmeno']);
     kk_out(['rev' => kk_rev_ted()]);
 
   /* ---------- rezervace z administrace: změněné a smazané ---------- */
   case 'rez':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi(); $V = kk_vstup();
+    $ja = kk_musi(); $V = kk_vstup();
+    kk_musi_pravo($ja, KK_PROVOZ, 'Rezervace smí měnit jen účty s oprávněním k Rezervacím, Ubytování, Půjčovně nebo Dopravě.');
     $db->beginTransaction();
     $rev = kk_rev();
     $st = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ?");
@@ -468,7 +481,7 @@ try {
 
   case 'fotka':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi();
+    kk_musi_pravo(kk_musi(), ['galerie', 'pela_galerie']);
     $web = ($_POST['web'] ?? '') === 'pela' ? 'pela' : 'kemp';
     $v = kk_obrazek('velka'); $m = kk_obrazek('mala');
     if (!$v) kk_chyba('Chybí fotka.');
@@ -484,7 +497,7 @@ try {
 
   case 'fotky_web':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi(); $V = kk_vstup();
+    kk_musi_pravo(kk_musi(), ['galerie', 'pela_galerie']); $V = kk_vstup();
     $web = ($V['web'] ?? '') === 'pela' ? 'pela' : 'kemp';
     $s = $db->prepare("INSERT IGNORE INTO kk_fotky (id, web, poradi, data, updated_at) VALUES (?, ?, ?, ?, NOW())");
     foreach (array_values((array) ($V['polozky'] ?? [])) as $i => $p) {
@@ -498,7 +511,7 @@ try {
 
   case 'fotka_uprav':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi(); $V = kk_vstup();
+    kk_musi_pravo(kk_musi(), ['galerie', 'pela_galerie']); $V = kk_vstup();
     $s = $db->prepare("SELECT data FROM kk_fotky WHERE id = ?"); $s->execute([(string) ($V['id'] ?? '')]);
     $f = $s->fetchColumn(); if (!$f) kk_chyba('Fotka nenalezena.', 404);
     $f = json_decode($f, true);
@@ -508,7 +521,7 @@ try {
 
   case 'fotka_smaz':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi(); $V = kk_vstup();
+    kk_musi_pravo(kk_musi(), ['galerie', 'pela_galerie']); $V = kk_vstup();
     $s = $db->prepare("SELECT data FROM kk_fotky WHERE id = ?"); $d = $db->prepare("DELETE FROM kk_fotky WHERE id = ?");
     foreach ((array) ($V['ids'] ?? []) as $id) {
       $s->execute([(string) $id]); $f = $s->fetchColumn(); if (!$f) continue;
@@ -520,7 +533,7 @@ try {
 
   case 'fotka_poradi':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi(); $V = kk_vstup();
+    kk_musi_pravo(kk_musi(), ['galerie', 'pela_galerie']); $V = kk_vstup();
     $s = $db->prepare("SELECT data FROM kk_fotky WHERE id = ?"); $u = $db->prepare("UPDATE kk_fotky SET poradi = ?, data = ? WHERE id = ?");
     foreach (array_values((array) ($V['ids'] ?? [])) as $i => $id) {
       $s->execute([(string) $id]); $f = $s->fetchColumn(); if (!$f) continue;
@@ -532,7 +545,7 @@ try {
   /* ---------- nahrazená fotka v sekci webu ---------- */
   case 'obrazek':
     if (!$POST) kk_chyba('POST', 405);
-    kk_musi();
+    kk_musi_pravo(kk_musi(), ['upravit', 'pela_upravit']);
     $v = kk_obrazek('soubor'); if (!$v) kk_chyba('Chybí fotka.');
     $id = kk_id('o'); $dir = kk_data_dir('obrazky');
     move_uploaded_file($v['tmp'], "$dir/$id.{$v['ext']}");

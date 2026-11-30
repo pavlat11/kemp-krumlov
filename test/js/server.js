@@ -66,20 +66,12 @@ var snapRez={},histPrvni='',zapsano=0;
 function snapZ(json){snapRez={};var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}a.forEach(function(r){if(r&&r.id)snapRez[r.id]=JSON.stringify(r)})}
 function histZ(json){var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}histPrvni=a.length?JSON.stringify(a[0]):''}
 
-/* ---------- testovací verze: trvalý pruh nahoře, ať je jasné, že jde o ostrá data ---------- */
-function testPruh(){var u=function(){if(!document.body)return setTimeout(u,50);if(document.getElementById('kk-test-pruh'))return;
-  var p=document.createElement('div');p.id='kk-test-pruh';p.setAttribute('role','note');
-  p.textContent='TEST · pracujete s ostrými daty · e-maily chodí jen na adresu kempu';
-  p.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483001;background:#b3261e;color:#fff;font:700 11px/1 system-ui,sans-serif;letter-spacing:.04em;padding:4px 12px;border-radius:0 0 8px 8px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-  document.body.appendChild(p)};u()}
-
 /* ---------- načtení dat při otevření stránky ---------- */
 S.nacti=function(){
   var q='&web='+(window.KK_WEB==='pela'?'pela':'kemp'),p=new URLSearchParams(location.search);
   if(/storno\.html$/.test(location.pathname)&&p.get('r'))q+='&r='+encodeURIComponent(p.get('r'))+'&k='+encodeURIComponent(p.get('k')||'');
   var d=xhr('GET','data',null,q),D=d.data||{};
   S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.test=!!d.test;
-  if(S.test&&ADMIN)testPruh();
   zalohujNahled();
   var pryc=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('kkt.')===0){var b=k.slice(4);if((SYNC.test(b)||SPEC[b])&&!(b in D))pryc.push(b)}}
   pryc.forEach(rdel);

@@ -295,6 +295,7 @@ function kk_faktura_ven($r) { $d = json_decode($r['data'], true) ?: []; return [
 /* ---------------- obsluha požadavků ---------------- */
 function kk_platby($db) {
   $ja = kk_musi();
+  kk_musi_pravo($ja, 'platby', 'Platby vidí jen účty s oprávněním Platby (Uživatelé → Upravit).');
   kk_platby_instaluj();
   $co = preg_replace('/[^a-z_]/', '', (string) ($_GET['co'] ?? 'vse'));
   $V = kk_vstup(); $kdo = $ja['jmeno'];

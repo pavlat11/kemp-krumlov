@@ -234,6 +234,48 @@ function kk_odhlas() {
 function kk_musi() { $j = kk_ja(); if (!$j) kk_chyba('Nejste přihlášen.', 401); return $j; }
 function kk_spravce() { $j = kk_musi(); if ($j['role'] !== 'admin') kk_chyba('Jen pro správce.', 403); return $j; }
 
+/* ---------------- práva (stejná pravidla jako KK.auth.muze v js/kk-data.js) ----------------
+   Prohlížeč podle nich jen schovává menu – tady je skutečná kontrola u každého zápisu. */
+const KK_PRAVA0 = ['obsluha' => ['prehled' => 1, 'upravit' => 1, 'galerie' => 1, 'rezervace' => 1, 'seo' => 0, 'pela_upravit' => 1, 'pela_galerie' => 1, 'pela_seo' => 0,
+  'ubytovani' => 1, 'pujcovna' => 1, 'doprava' => 1, 'rez_nastaveni' => 0, 'cenik' => 0, 'nastaveni' => 0, 'dochazka' => 0]];
+const KK_APP_SEKCE = ['ubytovani', 'pujcovna', 'doprava'];
+const KK_PROVOZ = ['rezervace', 'ubytovani', 'pujcovna', 'doprava'];
+function kk_prava_uz($u) {
+  $g = kk_kv('prava', []); $role = $u['role'] ?? 'obsluha';
+  $o = array_merge(KK_PRAVA0[$role] ?? [], is_array($g[$role] ?? null) ? $g[$role] : []);
+  $vl = $u['data']['prava'] ?? null;
+  if (is_array($vl)) {
+    $o = array_merge($o, $vl);
+    /* starší účty: jedno právo Rezervace pro Ubytování, Půjčovnu i Dopravu */
+    if (isset($vl['rezervace'])) foreach (KK_APP_SEKCE as $k) if (!isset($vl[$k])) $o[$k] = $vl['rezervace'];
+  }
+  $o['prehled'] = 1;
+  return $o;
+}
+function kk_smi($ja, $sekce) {
+  if (!$ja) return false;
+  if ($ja['role'] === 'admin') return true;
+  if ($sekce === 'uzivatele') return false;
+  if ($sekce === 'ucet') return true;
+  if (($ja['data']['vzhled'] ?? 'plna') === 'aplikace' && !in_array($sekce, KK_APP_SEKCE, true)) return false;
+  return !empty(kk_prava_uz($ja)[$sekce]);
+}
+function kk_smi_nekde($ja, $sekce) { foreach ((array) $sekce as $s) if (kk_smi($ja, $s)) return true; return false; }
+function kk_musi_pravo($ja, $sekce, $text = 'Na tuto změnu nemáte oprávnění.') { if (!kk_smi_nekde($ja, $sekce)) kk_chyba($text, 403); }
+/* klíč obsahu → sekce, která ho smí měnit */
+function kk_klic_sekce($k) {
+  $pela = strpos($k, 'pela.') === 0; $b = $pela ? substr($k, 5) : $k; $p = $pela ? 'pela_' : '';
+  if (preg_match('/^((texty|dtexty)(\.(en|de))?|ikony|obrazky)$/', $b)) return [$p . 'upravit'];
+  if ($b === 'seo') return [$p . 'seo'];
+  if ($b === 'galerie' || $b === 'galerie.kat') return [$p . 'galerie'];
+  if ($k === 'cenik') return ['cenik'];
+  if ($k === 'rez.nast') return ['rez_nastaveni'];
+  if ($k === 'rez.cislo') return KK_PROVOZ;
+  return ['uzivatele']; /* prava, rez.archiv (uzavření sezóny) – jen správce */
+}
+/* nastavení rezervací, která mění i obsluha při běžné práci (poškozené vybavení, pořadí v plánku) */
+const KK_NAST_OBSLUHA = ['poskozeno', 'poradi', 'poradi2'];
+
 /* ---------------- uživatelé ---------------- */
 function kk_uzivatel($id) {
   $s = kk_db()->prepare("SELECT * FROM kk_users WHERE id = ?");
