@@ -273,6 +273,19 @@ try {
     $od = kk_datum($r['od'] ?? null); $do = kk_datum($r['do'] ?? null);
     if (!$od || !$do || $do < $od) kk_chyba('Neplatný termín.');
     if (!$ja && $od < date('Y-m-d')) kk_chyba('Termín už začal.');
+    if (!$ja) {
+      /* web: jen rozumné hodnoty – záporné nebo nulové počty by stlačily cenu, prázdná rezervace nic neblokuje */
+      $nn = function ($v) { return max(0, min(999, (int) kk_n($v))); };
+      $r['osoby'] = array_map($nn, array_intersect_key((array) ($r['osoby'] ?? []), array_flip(['dosp', 'dite', 'zak'])));
+      foreach (['dalsi', 'doplnky'] as $p) if (isset($r[$p])) $r[$p] = array_map($nn, array_filter((array) $r[$p], 'is_scalar'));
+      if (isset($r['lode']['kusy'])) $r['lode']['kusy'] = array_map($nn, array_filter((array) $r['lode']['kusy'], 'is_scalar'));
+      if (array_sum($r['osoby']) < 1) kk_chyba('Zadejte počet osob.');
+      $nic = !$r['mista'] && !array_sum((array) ($r['dalsi'] ?? [])) && !(isset($r['lode']) && kk_lode_pocet($r['lode'])) && empty($r['doprava']) && empty($r['vyzved']);
+      if ($nic) kk_chyba('Vyberte ubytování nebo lodě.');
+      if ((strtotime($do) - strtotime($od)) / 86400 > 60) kk_chyba('Na víc než 60 nocí nás prosím kontaktujte telefonem nebo e-mailem.');
+      if ($od > date('Y-m-d', strtotime('+2 years'))) kk_chyba('Tak daleko dopředu zatím nerezervujeme.');
+      if (($r['email'] ?? '') !== '' && !filter_var($r['email'], FILTER_VALIDATE_EMAIL)) kk_chyba('Zkontrolujte prosím e-mail.');
+    }
     $nast = kk_kv('rez.nast', []);
     if (!$ja && $r['mista'] && array_intersect($r['mista'], (array) ($nast['vyp'] ?? []))) kk_chyba('obsazeno', 409);
     if (!$ja) {

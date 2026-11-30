@@ -543,9 +543,9 @@ function done(viaMail,rz){const f=form.elements;ULOZENO=!!rz;$('rzAgain').textCo
  if(rz){const hned=rz.stav==='pot';$('rzDoneH').textContent=KL.t(hned?'Rezervace je potvrzená':'Děkujeme, poptávka je odeslaná');
   $('rzDoneP').textContent=KL.t(hned?'Číslo rezervace':'Číslo poptávky')+' '+rz.cislo+'. '+KL.t(hned?'Místo je zarezervované na vaše jméno.':'Místo vám držíme, ozveme se s potvrzením.')}
  if(rz&&rz.platba){const z=rz.platba,sd=z.splatnost.split('-');$('rzDoneH').textContent=KL.t('Rezervace přijata – zbývá zaplatit zálohu');
-  $('rzDoneP').textContent=`${KL.t('Číslo rezervace')} ${rz.cislo}. ${KL.t('Na e-mail vám posíláme pokyny k platbě.')} ${KL.t('Záloha')} ${fmt(z.zaloha)}, ${KL.t('splatnost')} ${+sd[2]}. ${+sd[1]}. ${sd[0]}. ${KL.t('Do té doby vám vše držíme.')}`}
+  {/* záloha se platí převodem v korunách – i v EN/DE ukázat Kč (eura jen orientačně), ať host nepošle jinou částku */const P=$('rzDoneP'),eu=window.KKP&&KKP.mena&&KKP.mena()==='EUR'&&KKP.naEura?' (≈ '+KKP.naEura(+z.zaloha||0)+' €)':'',zs=document.createElement('span');zs.setAttribute('data-bez-meny','');zs.textContent=fmt(z.zaloha)+eu;P.textContent=`${KL.t('Číslo rezervace')} ${rz.cislo}. ${KL.t('Na e-mail vám posíláme pokyny k platbě.')} ${KL.t('Záloha')} `;P.append(zs,`, ${KL.t('splatnost')} ${+sd[2]}. ${+sd[1]}. ${sd[0]}. ${KL.t('Do té doby vám vše držíme.')}`)}}
  qrPlatba(rz);
- $('rzDoneSum').innerHTML=summaryText().split('\n').map(l=>{const i=l.indexOf(':');return `<b>${l.slice(0,i+1)}</b>${l.slice(i+1)}`}).join('<br>');
+ {const esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);$('rzDoneSum').innerHTML=summaryText().split('\n').filter(l=>l.indexOf('Jazyk webu:')!==0).map(l=>{const i=l.indexOf(':');return `<b>${esc(KL.t(l.slice(0,i)))}:</b>${esc(l.slice(i+1).replace('vč. slevy',KL.t('vč. slevy')).replace(/ a (?=\d)/g,KL.jazyk==='cs'?' a ':KL.jazyk==='de'?' und ':' and '))}`}).join('<br>')}
  form.hidden=true;const d=$('rzDone');d.hidden=false;
  d.scrollIntoView({behavior:'smooth',block:'center'});d.focus({preventScroll:true})}
 $('rzAgain').addEventListener('click',()=>{if(ULOZENO){location.hash='#rezervace';location.reload();return}$('rzDone').hidden=true;form.hidden=false;const b=$('rzSubmit');b.disabled=false;b.innerHTML='Odeslat poptávku <span>→</span>';go('kontakt')});

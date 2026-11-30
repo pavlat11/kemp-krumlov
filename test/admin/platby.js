@@ -433,7 +433,7 @@ function pdf(fa){return knihovny().then(function(){
   (x.polozky||[]).forEach(function(p){F('bold',11);doc.text(T(p.t),Lm,y);doc.text(Kc(p.c),Rm,y,{align:'right'});y+=5;if(p.pod){F('normal',9.5,sed);doc.splitTextToSize(T(p.pod),140).forEach(function(t){doc.text(t,Lm,y);y+=4.5})}y+=3});
   doc.line(Lm,y,Rm,y);y+=7;
   F('bold',12);doc.text(zalF?'Záloha':'Celkem',120,y);doc.text(Kc(x.celkem),Rm,y,{align:'right'});y+=7;
-  (x.uhrazeno||[]).forEach(function(u){F('normal',10,sed);doc.text(T(u.t),120,y,{maxWidth:50});doc.text('- '+Kc(u.castka),Rm,y,{align:'right'});y+=5.5});
+  (x.uhrazeno||[]).forEach(function(u){F('normal',10,sed);var rr=doc.splitTextToSize(T(u.t),50);doc.text('- '+Kc(u.castka),Rm,y,{align:'right'});rr.forEach(function(t){doc.text(t,120,y);y+=4.5});y+=1});
   y+=2;doc.setFillColor.apply(doc,zb>0?[253,240,222]:[227,243,232]);doc.roundedRect(116,y-5.5,Rm-116,11,2,2,'F');
   F('bold',13,zb>0?[143,82,8]:[47,125,76]);doc.text(zb>0?'K úhradě':'Uhrazeno',120,y+1.8);doc.text(zb>0?Kc(zb):Kc(uh),Rm-4,y+1.8,{align:'right'});y+=14;
   if(!dod.platceDph){F('normal',9.5,sed);doc.text('Nejsem plátce DPH.',Lm,y-12)}
