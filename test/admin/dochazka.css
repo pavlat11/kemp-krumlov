@@ -186,3 +186,5 @@ button.dh-tile{cursor:pointer}
 .dh-ost{margin-top:16px;padding:12px 18px}.dh-ost .dh-gh{margin:4px 0}
 .dh-dppc{margin-top:16px}
 @media(max-width:1100px){.dh-3{grid-template-columns:1fr}}
+/* avatar s iniciálami vždy vycentrovaný (obecná pravidla „X span{display:flex;flex-direction:column}“ ho jinak rozbijí) */
+span.dh-av{display:inline-grid!important;place-items:center!important;flex-direction:row;line-height:1;text-align:center;letter-spacing:0;min-width:0}
