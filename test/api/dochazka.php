@@ -24,7 +24,7 @@ const KK_DOCH_SCHEMA = 7;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
-const KK_DOCH_NAST0 = ['pauzy' => false, 'penize' => true, 'uzavreni' => '23:00', 'zaokrouhleni' => 0, 'dppLimit' => 300, 'dppVarovani' => 270, 'dppMesic' => 0];   /* dppMesic: měsíční limit hodin DPP, 0 = bez měsíčního limitu */
+const KK_DOCH_NAST0 = ['pauzy' => false, 'penize' => true, 'uzavreni' => '23:00', 'zaokrouhleni' => 0, 'dppLimit' => 300, 'dppVarovani' => 270, 'dppMesic' => 0, 'tolerance' => 5];   /* dppMesic: měsíční limit hodin DPP, 0 = bez měsíčního limitu; tolerance: kolik minut po začátku směny je příchod ještě včas */
 const KK_DOCH_UVAZKY = ['DPP', 'DPČ', 'HPP', 'OSVČ'];
 /* profese u směn v rozpisu (výchozí seznam; správce ho mění v Nastavení docházky, uloženo v kk_meta 'dochazka_profese') */
 const KK_DOCH_PROFESE0 = [
@@ -934,7 +934,7 @@ function kk_doch($A, $POST) {
     usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
     $kk = kk_doch_pocet_kontrol();
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+1 day')));
-    kk_out(['lide' => $o, 'plan' => $plan, 'tedMin' => (int) date('G') * 60 + (int) date('i'), 'demo' => kk_doch_demo_je(), 'dnesMin' => $dnesMin, 'dpp' => $D, 'kontrola' => $kk, 'zadosti' => kk_doch_zadosti_cekaji(), 'nast' => $nast, 'rok' => (int) date('Y'), 'mes' => (int) date('n')]);
+    kk_out(['lide' => $o, 'plan' => $plan, 'profese' => kk_doch_profese(), 'tedMin' => (int) date('G') * 60 + (int) date('i'), 'demo' => kk_doch_demo_je(), 'dnesMin' => $dnesMin, 'dpp' => $D, 'kontrola' => $kk, 'zadosti' => kk_doch_zadosti_cekaji(), 'nast' => $nast, 'rok' => (int) date('Y'), 'mes' => (int) date('n')]);
 
   case 'doch_mesic':
     kk_doch_admin();
@@ -1066,6 +1066,7 @@ function kk_doch($A, $POST) {
       $n = $nast;
       foreach (['penize'] as $k) if (isset($V[$k])) $n[$k] = (bool) $V[$k];
       if (isset($V['uzavreni'])) { if (!preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', (string) $V['uzavreni'])) kk_chyba('Neplatný čas uzavření.'); $n['uzavreni'] = (string) $V['uzavreni']; }
+      if (isset($V['tolerance'])) { $x = $V['tolerance']; if (!is_numeric($x) || (int) $x != $x || $x < 0 || $x > 120) kk_chyba('Tolerance pozdního příchodu: celé číslo minut od 0 do 120.'); $n['tolerance'] = (int) $x; }
       if (isset($V['zaokrouhleni'])) $n['zaokrouhleni'] = in_array((int) $V['zaokrouhleni'], [0, 5, 15], true) ? (int) $V['zaokrouhleni'] : 0;
       /* limit DPP: roční hodiny, varování od (h), měsíční limit (h, 0 = bez) */
       if (isset($V['dppLimit']) || isset($V['dppVarovani']) || isset($V['dppMesic'])) {
