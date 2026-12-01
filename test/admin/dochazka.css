@@ -317,3 +317,79 @@ main:has(#dhb[data-tab="mesic"]),main:has(#dhb[data-tab="smeny"]){max-width:none
 .dh-dppf{flex-direction:column;align-items:stretch;gap:10px}
 .dh-nr>.dh-dppi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}.dh-dppi .f{margin:0}.dh-dppi .inp{width:100%}
 .dh-dppi .btn{grid-column:1/-1;justify-self:end}
+/* ===== Dnes s čísly, barvy podle stavu směny, filtry, připnutá hlavička, prázdné stavy ===== */
+#dhb{--stOk:#2f7d4c;--stOkBg:#e3f3e8;--stPoz:#9a5b00;--stPozBg:#fdeccc;--stNe:#b3261e;--stNeBg:#fbe0dd;--stPl:#5f6670;--stPlBg:#eef0f2}
+.dh-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.dh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 16px 14px;border-radius:16px;border:1px solid var(--line);border-top:5px solid #c9ccc6;background:#fff;box-shadow:var(--sh);font:inherit;text-align:left;cursor:pointer;color:var(--deep2)}
+.dh-tile b{font-size:34px;line-height:1.05;letter-spacing:-.02em;color:var(--mut)}
+.dh-tile span{font-weight:800;font-size:14px}
+.dh-tile small{color:var(--mut);font-size:12px;font-weight:600}
+.dh-tile.ok{border-top-color:var(--stOk)}.dh-tile.ok b{color:var(--stOk)}
+.dh-tile.plan{border-top-color:#9aa0a8}.dh-tile.plan b{color:var(--stPl)}
+.dh-tile.ne{border-top-color:var(--stNe)}.dh-tile.ne b{color:var(--stNe)}
+.dh-tile:hover{background:#fbf8f1}.dh-tile[aria-pressed=true]{outline:3px solid var(--sun);outline-offset:1px}
+@media(max-width:760px){.dh-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dh-dnf{margin:-4px 0 12px;font-size:14px}
+.dh-res{border-left:6px solid var(--stNe);margin-bottom:14px;padding:12px 18px}
+.dh-res h2{margin:0 0 2px;font-size:17px;display:flex;gap:8px;align-items:center}
+.dh-res h2 span{background:var(--stNeBg);color:var(--stNe);border-radius:999px;padding:0 9px;font-size:13px}
+.dh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-items:start}
+.dh-pg{padding:12px 16px}
+.dh-pgh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.dh-pgh>span{color:var(--mut);font-size:12.5px;font-weight:600}
+.dh-pgs{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.dh-gs,.dh-st{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;background:var(--stPlBg);color:var(--stPl)}
+.dh-gs{font-size:11.5px;padding:1px 8px}
+.dh-st.st-ok,.dh-gs.st-ok{background:var(--stOkBg);color:var(--stOk)}
+.dh-st.st-pozde,.dh-gs.st-pozde{background:var(--stPozBg);color:var(--stPoz)}
+.dh-st.st-ne,.dh-gs.st-ne{background:var(--stNeBg);color:var(--stNe)}
+.dh-pg .dh-lid li,.dh-res .dh-lid li,.dh-col .dh-lid li{grid-template-columns:40px minmax(0,1fr) auto;cursor:pointer;border-radius:0 10px 10px 0;border-left:4px solid transparent;padding-left:8px}
+.dh-pg .dh-lid li:first-child,.dh-res .dh-lid li:first-child{border-top:0}
+.dh-pg .dh-lid li:hover,.dh-res .dh-lid li:hover{background:#faf8f3}
+.dh-lid li.st-ok{border-left-color:var(--stOk)}.dh-lid li.st-pozde{border-left-color:#e39a2a}.dh-lid li.st-ne{border-left-color:var(--stNe)}.dh-lid li.st-plan{border-left-color:#b8bdc4}
+.dh-lid li.st-ne b{color:var(--stNe)}
+.dh-uvs{display:inline!important;font-weight:600;color:var(--mut);font-size:11.5px;margin-left:4px}
+.dh-3.dh-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1300px){.dh-3.dh-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.dh-3.dh-4{grid-template-columns:1fr}}
+.dh-col.plan .dh-colh{border-color:#9aa0a8}.dh-col.ne .dh-colh{border-color:var(--stNe)}.dh-col.ne .dh-colh b{color:var(--stNe)!important}
+/* barvy směn v rozpisu (profese zůstává jako proužek vlevo) */
+.dh-t td button.dh-ch.st-ok{background:#E3EFE7;color:#1f5c35}.dh-t td button.dh-ch.st-ok:hover{background:#cfe4d6}
+.dh-t td button.dh-ch.st-pozde{background:#FDECCF;color:#7a4500}.dh-t td button.dh-ch.st-pozde:hover{background:#fbdcaa}
+.dh-t td button.dh-ch.st-ne{background:#FBE0DD;color:#9b1c14}.dh-t td button.dh-ch.st-ne:hover{background:#f6c9c4}
+.dh-t td button.dh-ch.st-plan{background:#EEF0F2;color:#3f4650}.dh-t td button.dh-ch.st-plan:hover{background:#e0e3e7}
+.dh-den tr[class*=st-]>td:first-child{box-shadow:inset 4px 0 0 #b8bdc4}
+.dh-den tr.st-ok>td:first-child{box-shadow:inset 4px 0 0 var(--stOk)}.dh-den tr.st-pozde>td:first-child{box-shadow:inset 4px 0 0 #e39a2a}.dh-den tr.st-ne>td:first-child{box-shadow:inset 4px 0 0 var(--stNe)}
+.dh-stleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);font-weight:600}
+.dh-stleg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-2px}
+.dh-stleg i.st-ok{background:#E3EFE7;border:1px solid #6aa880}.dh-stleg i.st-pozde{background:#FDECCF;border:1px solid #e39a2a}.dh-stleg i.st-ne{background:#FBE0DD;border:1px solid #d0675e}.dh-stleg i.st-plan{background:#EEF0F2;border:1px solid #b8bdc4}
+/* filtry */
+.dh-nr .dh-tol{flex:none;white-space:nowrap}.dh-nr .dh-tol .inp{width:84px;flex:none;display:inline-block}
+.dh-bar2{margin-top:-4px}
+.dh-flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dh-flt .inp{width:auto;min-height:38px;padding:6px 10px;font-size:14px}
+.dh-fq{position:relative;display:inline-flex;align-items:center}.dh-fq svg{position:absolute;left:10px;color:var(--mut);pointer-events:none}.dh-flt .dh-fq .inp{padding-left:32px;width:190px}
+.dh-fjp{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:14px;cursor:pointer;padding:0 4px}
+.dh-fjp input{width:18px;height:18px;accent-color:var(--stNe)}
+/* připnutá hlavička a první sloupec, zvýrazněný dnešek a víkendy */
+.dh-tw .tw-wrap{max-height:calc(100vh - 140px);overflow:auto}
+.dh-t thead th{position:sticky;top:0;z-index:2;background:#fff;box-shadow:inset 0 -1px 0 var(--line)}
+.dh-t thead th.dh-jm{z-index:4;left:0}
+.dh-pto thead th.dh-vyo{top:0;z-index:4}
+.dh-t thead th.we{background:#f3efe6;color:#8A4214}
+.dh-t td.we{background:#faf7f0}
+.dh-t thead th.dn,.dh-pto th.dh-dno.dn{background:#FFE3B0!important;color:#5e3500;box-shadow:inset 0 -3px 0 var(--sun)}
+.dh-t thead th.dn::after{content:'dnes';display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.dh-pto th.dh-dno.dn{box-shadow:inset 4px 0 0 var(--sun)}
+.dh-t td.dn,.dh-pt td.dn,.dh-pto tr.dn>td{background:#FFF4E0}
+@media print{.dh-tw .tw-wrap{max-height:none;overflow:visible}.dh-t thead th{position:static}}
+/* prázdné stavy */
+.dh-plt{display:none;font-size:12px;font-weight:700}
+.dh-pt td.e .dh-plt{display:inline}
+.dh-pt td.e .dh-sc{min-height:40px}
+.dh-pt td.e button.dh-pl{height:100%;min-height:36px;color:#b5bbb7;border:1px dashed transparent}
+.dh-pt td.e:hover button.dh-pl,.dh-pt td.e button.dh-pl:focus-visible{color:var(--deep2);border-color:#cfd6d0;background:#fff}
+.dh-pt td.e .dh-plt{opacity:0;transition:opacity .12s}.dh-pt td.e:hover .dh-plt,.dh-pt td.e button.dh-pl:focus-visible .dh-plt{opacity:1}
+.dh-empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:14px}
+.dh-empty b{font-size:16px;color:var(--deep2)}.dh-empty>span{color:var(--mut)}.dh-empty .row{gap:8px;margin-top:6px;flex-wrap:wrap}
+.dh-tol{display:inline-flex;align-items:center;gap:6px;font-weight:700}.dh-tol .inp{width:90px}
