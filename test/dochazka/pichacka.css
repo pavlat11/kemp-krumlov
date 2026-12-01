@@ -146,3 +146,33 @@ td.pk-r0{padding:18px 6px;color:var(--mut)}
 @media(max-width:640px){.pk-u2{grid-template-columns:1fr}.pk-sl li{flex-wrap:wrap}.pk-sd{width:auto}}
 /* iniciály v kolečku vždy přesně na středu – ve všech oknech píchačky (dlaždice, PIN, úprava docházky, rozpis); přebije obecná pravidla typu „X>span{display:flex;flex-direction:column}“ */
 span.pk-av,.pk-uh span.pk-av,.pk-t span.pk-av{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important;line-height:1!important;text-align:center!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;box-sizing:border-box;flex:none!important;min-width:0}
+
+/* ===== rozpis jako „kříž“: hlavička s dny i sloupec se jmény zůstávají při posouvání ===== */
+.pk-rw{overflow:auto;max-height:min(72vh,760px);overscroll-behavior:contain;border-radius:12px}
+.pk-roz tbody th{display:table-cell;min-width:0;padding-left:0}
+.pk-rj{display:flex;align-items:center;gap:10px;min-width:170px}
+.pk-roz thead th{position:sticky;top:0;z-index:2;background:#fff;box-shadow:inset 0 -1px 0 #e4dccb}
+.pk-roz thead th.dn{background:#fdf6ea;box-shadow:inset 0 -3px 0 var(--sun)}
+.pk-roz tbody th,.pk-roz tfoot th{position:sticky;left:0;z-index:1;background:#fff;box-shadow:inset -1px 0 0 #e4dccb;padding-right:12px}
+.pk-roz thead th.pk-rk{left:0;z-index:3;text-align:left;font-size:13px;font-weight:700;color:var(--mut);padding-left:0;box-shadow:inset -1px -1px 0 #e4dccb}
+.pk-roz tfoot th,.pk-roz tfoot td{position:sticky;bottom:0;background:#fff;box-shadow:inset 0 1px 0 #e4dccb}
+.pk-roz tfoot th{z-index:3}.pk-roz tfoot td{z-index:1}.pk-roz tfoot td.dn{background:#fdf6ea}
+.pk-roz tr.pk-rg th,.pk-roz tr.pk-rg td{background:#f6f2ea;padding:6px 6px 6px 0;border-bottom:0}
+.pk-rgn{--pc:#5b6b62;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--pc)}
+.pk-rgn::before{content:"";width:10px;height:10px;border-radius:99px;background:var(--pc)}
+.pk-ch.p{background:color-mix(in srgb,var(--pc) 12%,#fff);color:var(--deep2);box-shadow:inset 3px 0 0 var(--pc)}
+.pk-ch.p small{color:color-mix(in srgb,var(--pc) 75%,#000)}
+/* přepínače */
+.pk-rpw{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 10px}
+.pk-rp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pk-rp span{font-size:14px;font-weight:700;color:var(--mut);margin-right:2px}
+.pk-rp button{--pc:#33475B;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:700;color:var(--deep2);cursor:pointer}
+.pk-rp button[data-rprf]:not([data-rprf=""]){border-color:color-mix(in srgb,var(--pc) 40%,#fff);color:var(--pc)}
+.pk-rp button[aria-pressed=true]{background:var(--deep2);border-color:var(--deep2);color:#fff}
+.pk-rp button[data-rprf][aria-pressed=true]:not([data-rprf=""]){background:var(--pc);border-color:var(--pc);color:#fff}
+@media(max-width:640px){
+  .pk-rj{min-width:0;gap:6px;max-width:118px}.pk-rj>span:last-child{white-space:normal;font-size:13px;line-height:1.15}
+  .pk-rj .pk-av.sm{width:26px;height:26px;font-size:10px}
+  .pk-rp button{min-height:38px;padding:0 11px;font-size:13.5px}
+  .pk-rpw{gap:6px 12px}
+}
