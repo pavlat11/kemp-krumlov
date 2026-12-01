@@ -413,3 +413,20 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 .dh-ghost{position:fixed;z-index:1001;pointer-events:none;width:auto!important;min-width:90px;padding:4px 8px;border:0;border-radius:8px;box-shadow:0 10px 24px -6px rgba(0,0,0,.35);background:#E3EFE7;font:inherit;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;align-items:center}
 .dh-ghost.kop::after{content:'+ kopie';font-size:11px;color:#1d5a85}
 .dh-t td.dh-drop{background:#e6f0fb!important;box-shadow:inset 0 0 0 2px #1d5a85}
+/* ===== hlídání rozpisu: překryv, odpočinek, DPP, málo lidí ===== */
+.dh-kfc{margin-bottom:14px;padding:12px 18px;border-left:6px solid #e39a2a}
+.dh-kfc summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-size:16px;list-style:none}
+.dh-kfc summary::-webkit-details-marker{display:none}
+.dh-kfc summary::before{content:'▸';color:var(--mut);transition:transform .15s}.dh-kfc details[open] summary::before{transform:rotate(90deg)}
+.dh-kfc summary>span{background:#fdeccc;color:#9a5b00;border-radius:999px;padding:0 9px;font-size:13px;font-weight:800}
+.dh-kfc ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dh-kfc li{display:flex;gap:10px;align-items:baseline;font-size:14px}
+.dh-kft{flex:none;font-size:11.5px;font-weight:800;border-radius:999px;padding:1px 9px;background:#fdeccc;color:#9a5b00;min-width:110px;text-align:center}
+.dh-kft.t-prekryv{background:#fbe0dd;color:#b3261e}.dh-kft.t-obsazeni{background:#e6f0fb;color:#1d5a85}
+.dh-t td button.dh-ch.kf{outline:2px solid #e39a2a;outline-offset:-2px;position:relative}
+.dh-kfi{position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:50%;background:#e39a2a;color:#fff;font-style:normal;font-size:11px;font-weight:900;line-height:16px;text-align:center}
+.dh-kfb{display:inline;font-style:normal;font-weight:800;color:#b3261e;background:#fbe0dd;border-radius:999px;padding:0 6px;font-size:10.5px}
+.dh-t th.kfd{box-shadow:inset 0 -3px 0 #1d5a85!important;color:#1d5a85}
+.dh-t thead th.kfd::before{content:'⚠ ';font-size:11px}
+.dh-pto th.dh-dno.kfd{box-shadow:inset 4px 0 0 #1d5a85!important}
+.dh-obs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.dh-obs .f{margin:0;gap:6px}.dh-obs .inp{width:100%}

@@ -24,7 +24,8 @@ const KK_DOCH_SCHEMA = 7;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
-const KK_DOCH_NAST0 = ['pauzy' => false, 'penize' => true, 'uzavreni' => '23:00', 'zaokrouhleni' => 0, 'dppLimit' => 300, 'dppVarovani' => 270, 'dppMesic' => 0, 'tolerance' => 5];   /* dppMesic: měsíční limit hodin DPP, 0 = bez měsíčního limitu; tolerance: kolik minut po začátku směny je příchod ještě včas */
+const KK_DOCH_NAST0 = ['pauzy' => false, 'penize' => true, 'uzavreni' => '23:00', 'zaokrouhleni' => 0, 'dppLimit' => 300, 'dppVarovani' => 270, 'dppMesic' => 0, 'tolerance' => 5,
+  'odpocinek' => 11, 'rusnyPrijezdy' => 10, 'rusnyLode' => 20, 'obsazeni' => []];   /* hlídání rozpisu: odpočinek mezi směnami (h, 0 = nehlídat), velký provoz (příjezdy+odjezdy / lodě), minimum lidí na profesi ve dny s velkým provozem */   /* dppMesic: měsíční limit hodin DPP, 0 = bez měsíčního limitu; tolerance: kolik minut po začátku směny je příchod ještě včas */
 const KK_DOCH_UVAZKY = ['DPP', 'DPČ', 'HPP', 'OSVČ'];
 /* profese u směn v rozpisu (výchozí seznam; správce ho mění v Nastavení docházky, uloženo v kk_meta 'dochazka_profese') */
 const KK_DOCH_PROFESE0 = [
@@ -626,6 +627,56 @@ function kk_doch_demo_vloz_data($ja) {
   $dpp('dhdemo8', 312, '09:00', '18:00', 2);
   return $n;
 }
+/* ---------------- hlídání rozpisu: překryv směn, krátký odpočinek, limit DPP s naplánovanými směnami ----------------
+   (málo lidí na profesi v den s velkým provozem počítá prohlížeč – zná rezervace) */
+function kk_doch_konflikty($od, $do, $nast) {
+  $K = []; $jm = kk_doch_jmena();
+  $fd = function ($s) { $d = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so']; $t = strtotime($s); return $d[(int) date('w', $t)] . ' ' . date('j. n.', $t); };
+  $P = kk_doch_plan(date('Y-m-d', strtotime('-1 day', strtotime($od))), date('Y-m-d', strtotime('+1 day', strtotime($do))));
+  $U = []; foreach ($P as $p) { $p['_a'] = strtotime($p['den'] . ' ' . $p['od']); $p['_b'] = $p['_a'] + $p['min'] * 60; $U[$p['uid']][] = $p; }
+  $odp = (int) ($nast['odpocinek'] ?? 11);
+  foreach ($U as $uid => $L) {
+    usort($L, function ($x, $y) { return $x['_a'] - $y['_a']; });
+    $jmeno = $jm[$uid] ?? $uid; $pred = null;
+    foreach ($L as $y) {
+      if ($pred) {
+        $vr = ($y['den'] >= $od && $y['den'] < $do) || ($pred['den'] >= $od && $pred['den'] < $do);
+        $mez = ($y['_a'] - $pred['_b']) / 60;
+        $txt = $fd($pred['den']) . ' ' . $pred['od'] . '–' . $pred['do'] . ' a ' . ($pred['den'] === $y['den'] ? '' : $fd($y['den']) . ' ') . $y['od'] . '–' . $y['do'];
+        if ($vr && $mez < 0) $K[] = ['typ' => 'prekryv', 'uid' => $uid, 'den' => $y['den'], 'ids' => [$pred['id'], $y['id']], 'text' => $jmeno . ': směny se překrývají (' . $txt . ')'];
+        elseif ($vr && $odp > 0 && $mez < $odp * 60) $K[] = ['typ' => 'odpocinek', 'uid' => $uid, 'den' => $y['den'], 'ids' => [$pred['id'], $y['id']],
+          'text' => $jmeno . ': mezi směnami jen ' . str_replace('.', ',', (string) round($mez / 60, 1)) . ' h odpočinku, méně než ' . $odp . ' h (' . $txt . ')'];
+      }
+      if (!$pred || $y['_b'] > $pred['_b']) $pred = $y;
+    }
+  }
+  /* DPP: odpracováno + naplánované směny, které ještě nezačaly, proti ročnímu (a měsíčnímu) limitu */
+  $lide = kk_doch_lide(false); $ted = time();
+  $roky = array_unique([(int) substr($od, 0, 4), (int) date('Y', strtotime('-1 day', strtotime($do)))]);
+  foreach ($roky as $rok) {
+    $dpp = kk_doch_dpp($rok, $nast); $bud = []; $budM = [];
+    foreach (kk_doch_plan("$rok-01-01", ($rok + 1) . '-01-01') as $p) {
+      if (($lide[$p['uid']]['uvazek'] ?? '') !== 'DPP' || strtotime($p['den'] . ' ' . $p['od']) <= $ted) continue;
+      $bud[$p['uid']] = ($bud[$p['uid']] ?? 0) + $p['min']; $m = (int) substr($p['den'], 5, 2); $budM[$p['uid']][$m] = ($budM[$p['uid']][$m] ?? 0) + $p['min'];
+    }
+    foreach ($bud as $uid => $m) {
+      $cel = ($dpp[$uid] ?? 0) + $m;
+      if ($cel > $nast['dppLimit'] * 60) $K[] = ['typ' => 'dpp', 'uid' => $uid, 'den' => null, 'ids' => [],
+        'text' => ($jm[$uid] ?? $uid) . ': s naplánovanými směnami ' . str_replace('.', ',', (string) round($cel / 60, 1)) . ' h na DPP za rok ' . $rok . ', limit je ' . $nast['dppLimit'] . ' h'];
+    }
+    if ((int) $nast['dppMesic'] > 0) {
+      $MS = []; for ($x = strtotime(substr($od, 0, 7) . '-01'); $x < strtotime($do); $x = strtotime('+1 month', $x)) if ((int) date('Y', $x) === $rok) $MS[(int) date('n', $x)] = 1;
+      foreach ($budM as $uid => $MM) foreach ($MM as $mes => $m) {
+        if (!isset($MS[$mes])) continue;
+        $cel = (kk_doch_dpp($rok, $nast, $mes)[$uid] ?? 0) + $m;
+        if ($cel > $nast['dppMesic'] * 60) $K[] = ['typ' => 'dpp', 'uid' => $uid, 'den' => null, 'ids' => [],
+          'text' => ($jm[$uid] ?? $uid) . ': v ' . $mes . '. měsíci ' . str_replace('.', ',', (string) round($cel / 60, 1)) . ' h na DPP, měsíční limit je ' . $nast['dppMesic'] . ' h'];
+      }
+    }
+  }
+  return $K;
+}
+
 /* ---------------- rozpis směn ---------------- */
 function kk_doch_plan($od, $do, $uid = null) {
   $s = kk_doch_db()->prepare("SELECT * FROM kk_dochazka_plan WHERE den >= ? AND den < ?" . ($uid ? " AND user_id = ?" : "") . " ORDER BY den, od");
@@ -1083,6 +1134,14 @@ function kk_doch($A, $POST) {
       foreach (['penize'] as $k) if (isset($V[$k])) $n[$k] = (bool) $V[$k];
       if (isset($V['uzavreni'])) { if (!preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', (string) $V['uzavreni'])) kk_chyba('Neplatný čas uzavření.'); $n['uzavreni'] = (string) $V['uzavreni']; }
       if (isset($V['tolerance'])) { $x = $V['tolerance']; if (!is_numeric($x) || (int) $x != $x || $x < 0 || $x > 120) kk_chyba('Tolerance pozdního příchodu: celé číslo minut od 0 do 120.'); $n['tolerance'] = (int) $x; }
+      /* hlídání rozpisu */
+      $cel = function ($k, $max, $txt) use ($V) { $x = $V[$k]; if (!is_numeric($x) || (int) $x != $x || $x < 0 || $x > $max) kk_chyba($txt . ': celé číslo od 0 do ' . $max . '.'); return (int) $x; };
+      if (isset($V['odpocinek'])) $n['odpocinek'] = $cel('odpocinek', 24, 'Odpočinek mezi směnami');
+      if (isset($V['rusnyPrijezdy'])) $n['rusnyPrijezdy'] = $cel('rusnyPrijezdy', 999, 'Velký provoz – příjezdy a odjezdy');
+      if (isset($V['rusnyLode'])) $n['rusnyLode'] = $cel('rusnyLode', 999, 'Velký provoz – lodě');
+      if (isset($V['obsazeni'])) { $M = kk_doch_profese_mapa(); $o = [];
+        foreach ((array) $V['obsazeni'] as $k => $x) { if (!isset($M[$k])) continue; if (!is_numeric($x) || (int) $x != $x || $x < 0 || $x > 99) kk_chyba('Minimum lidí: celé číslo od 0 do 99.'); if ((int) $x) $o[$k] = (int) $x; }
+        $n['obsazeni'] = $o; }
       if (isset($V['zaokrouhleni'])) $n['zaokrouhleni'] = in_array((int) $V['zaokrouhleni'], [0, 5, 15], true) ? (int) $V['zaokrouhleni'] : 0;
       /* limit DPP: roční hodiny, varování od (h), měsíční limit (h, 0 = bez) */
       if (isset($V['dppLimit']) || isset($V['dppVarovani']) || isset($V['dppMesic'])) {
@@ -1181,7 +1240,7 @@ function kk_doch($A, $POST) {
     $rok = (int) date('Y', $stred); $mes = (int) date('n', $stred); $dp = kk_doch_dpp($rok, $nast); $dm = kk_doch_dpp($rok, $nast, $mes); $D = [];
     foreach (kk_doch_lide(true) as $u) if ($u['uvazek'] === 'DPP') $D[] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'min' => $dp[$u['id']] ?? 0, 'mes' => $dm[$u['id']] ?? 0];
     usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
-    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok, 'mes' => $mes, 'profese' => kk_doch_profese(), 'sablony' => kk_doch_sablony()]);
+    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok, 'mes' => $mes, 'profese' => kk_doch_profese(), 'sablony' => kk_doch_sablony(), 'konflikty' => kk_doch_konflikty($od, $do, $nast)]);
 
   case 'doch_plan_uloz':
     if (!$POST) kk_chyba('POST', 405);
