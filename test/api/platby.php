@@ -264,12 +264,12 @@ function kk_platby_ef_vse() {
      - bez platby                    → platí na místě, nic se negeneruje
    Žádné cizí ani nespárované příchozí platby, žádné přeplatky, duplicity ani překlepy. Na účtu jsou navíc jen
    běžné odchozí platby (poplatek bance, energie, servis), které se k rezervacím nepárují. */
-const KK_PLATBY_DEMO_V = 3; /* 3: doplatek na místě je spárovaná platba; obnoví i data rozbitá ručním rušením spárování */
+const KK_PLATBY_DEMO_V = 4; /* 4: číslo rezervace = VS (260231); 3: doplatek na místě je spárovaná platba; obnoví i data rozbitá ručním rušením spárování */
 function kk_platby_demo_rez() {
   $L = [];
   foreach (kk_db()->query("SELECT id, cislo, stav, od, data FROM kk_rezervace WHERE smazano = 0 AND stav NOT IN ('zru','blk') AND cislo IS NOT NULL ORDER BY od DESC")->fetchAll() as $r) {
     $d = json_decode($r['data'], true); if (!$d || !(+($d['cena'] ?? 0) > 0) || kk_vs($r['cislo']) === '') continue;
-    $d['id'] = $r['id']; $d['cislo'] = $r['cislo']; $d['stav'] = $r['stav']; $d['od'] = $d['od'] ?? $r['od'];
+    $d['id'] = $r['id']; $d['cislo'] = kk_cislo_vs($r['cislo']); $d['stav'] = $r['stav']; $d['od'] = $d['od'] ?? $r['od'];
     $L[] = $d;
   }
   return $L;
@@ -419,7 +419,7 @@ function kk_platby($db) {
     kk_out(array_merge(['ok' => true, 'platby' => $P, 'faktury' => $F, 'nast' => $n, 'kb' => kk_banka_kb_pripravena(), 'ukazka' => $n['rezim'] === 'demo', 'ef' => (object) $E], $extra));
   };
   $najdi = function () use ($V) { $p = kk_platba((string) ($V['id'] ?? '')); if (!$p) kk_chyba('Platba nenalezena.', 404); return $p; };
-  $rezOk = function ($id) use ($db) { $s = $db->prepare("SELECT cislo, data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$id]); $r = $s->fetch(); if (!$r) kk_chyba('Rezervace nenalezena.', 404); return json_decode($r['data'], true); };
+  $rezOk = function ($id) use ($db) { $s = $db->prepare("SELECT cislo, data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$id]); $r = $s->fetch(); if (!$r) kk_chyba('Rezervace nenalezena.', 404); return kk_rez_cis(json_decode($r['data'], true)); };
   $uloz = function ($p, $set, $d) use ($db) {
     $cols = []; $vals = [];
     foreach ($set as $k => $v) { $cols[] = "$k = ?"; $vals[] = $v; }

@@ -429,7 +429,12 @@ function kk_nast_verejne($json) {
 
 /* ---------------- rezervace ---------------- */
 function kk_datum($s) { return is_string($s) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) ? $s : null; }
+/* číslo rezervace = variabilní symbol (jen číslice, např. 260231). Starý tvar R26-0231 se při čtení i zápisu převede. */
+function kk_cislo_vs($c) { $c = (string) $c; return preg_match('/^R(\d+)-(\d+)$/', $c, $m) ? $m[1] . $m[2] : $c; }
+function kk_rez_cis($r) { if (is_array($r) && isset($r['cislo'])) $r['cislo'] = kk_cislo_vs($r['cislo']); return $r; }
+function kk_cislo_nove($rada, $c) { $rada = preg_replace('/\D/', '', (string) $rada); if ($rada === '') $rada = date('y'); return $rada . str_pad((string) $c, 4, '0', STR_PAD_LEFT); }
 function kk_rez_uloz($r, $rev = null) {
+  $r = kk_rez_cis($r);
   if (!is_array($r) || empty($r['id']) || !preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string) $r['id'])) return false;
   $rev = $rev ?: kk_rev();
   kk_db()->prepare("INSERT INTO kk_rezervace (id, cislo, stav, od, `do`, jmeno, email, stok, data, smazano, rev, created_at, updated_at)
@@ -715,7 +720,7 @@ function kk_propadle($nanecisto = false) {
   $db = kk_db(); $dnes = date('Y-m-d'); $n = 0; $seznam = []; $castecne = [];
   if (!function_exists('kk_platby_prijato')) { try { require_once __DIR__ . '/platby.php'; } catch (Throwable $e) {} }
   foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav = 'pop'")->fetchAll() as $x) {
-    $r = json_decode($x['data'], true);
+    $r = kk_rez_cis(json_decode($x['data'], true));
     $p = $r['platba'] ?? [];
     if (($p['stav'] ?? '') !== 'ceka' || empty($p['splatnost']) || $p['splatnost'] >= $dnes) continue;
     $prijato = 0.0;

@@ -44,7 +44,7 @@ try {
         $s->execute([$rid]);
         $x = $s->fetch();
         if ($x && $x['stok'] && hash_equals($x['stok'], $rk)) {
-          $vl = json_decode($x['data'], true);
+          $vl = kk_rez_cis(json_decode($x['data'], true));
           unset($vl['hist'], $vl['telefon'], $vl['zprava'], $vl['maily'], $vl['_mt']);
           $rez = array_values(array_filter(json_decode($o['rezervace'], true), function ($y) use ($rid) { return $y['id'] !== $rid; }));
           $rez[] = $vl;
@@ -56,7 +56,7 @@ try {
     $o = [];
     foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) $o[$r['klic']] = $r['hodnota'];
     $rez = [];
-    foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 ORDER BY od, id")->fetchAll() as $r) $rez[] = json_decode($r['data'], true);
+    foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 ORDER BY od, id")->fetchAll() as $r) $rez[] = kk_rez_cis(json_decode($r['data'], true));
     $o['uzivatele'] = json_encode(kk_uzivatele_ven(), JSON_UNESCAPED_UNICODE);
     $o['session'] = json_encode(['id' => $ja['id'], 'jmeno' => $ja['jmeno'], 'role' => $ja['role'], 'od' => ($_SESSION['od'] ?? time()) * 1000, 'do' => (($_SESSION['od'] ?? time()) + KK_SESSION_HODIN * 3600) * 1000], JSON_UNESCAPED_UNICODE);
     $h = [];
@@ -90,7 +90,7 @@ try {
     $s = $db->prepare("SELECT klic, hodnota FROM kk_kv WHERE rev > ?"); $s->execute([$rev]);
     foreach ($s->fetchAll() as $r) $kv[$r['klic']] = $r['hodnota'];
     $s = $db->prepare("SELECT id, smazano, data FROM kk_rezervace WHERE rev > ?"); $s->execute([$rev]);
-    foreach ($s->fetchAll() as $r) { if ($r['smazano']) $smaz[] = $r['id']; else $rez[] = json_decode($r['data'], true); }
+    foreach ($s->fetchAll() as $r) { if ($r['smazano']) $smaz[] = $r['id']; else $rez[] = kk_rez_cis(json_decode($r['data'], true)); }
     $s = $db->prepare("SELECT COUNT(*) FROM kk_users WHERE rev > ?"); $s->execute([$rev]);
     if ((int) $s->fetchColumn()) $kv['uzivatele'] = json_encode(kk_uzivatele_ven(), JSON_UNESCAPED_UNICODE);
     kk_out(['rev' => kk_rev_ted(), 'kv' => (object) $kv, 'rez' => $rez, 'smaz' => $smaz]);
@@ -247,7 +247,7 @@ try {
       if (!is_array($r) || empty($r['id'])) continue;
       $id = (string) $r['id'];
       $st->execute([$id]); $byl = $st->fetchColumn();
-      $byl = $byl ? (json_decode($byl, true) ?: []) : null;
+      $byl = $byl ? kk_rez_cis(json_decode($byl, true) ?: []) : null;
       /* mezitím ji změnil někdo jiný (jiný počítač, telefon obsluhy) – neuložit, ať se jeho změna nepřepíše */
       if ($byl && array_key_exists($id, $zaklad) && kk_rez_otisk($zaklad[$id]) !== kk_rez_otisk($byl))
         $stop('Rezervaci ' . ($byl['cislo'] ?? '') . ' ' . ($byl['jmeno'] ?? '') . ' mezitím změnil někdo jiný. Vaše změna se neuložila – obnovte stránku a zkuste to znovu.', 409, ['konflikt' => $id]);
@@ -364,7 +364,7 @@ try {
       if (!empty($r['spoj'])) {
         /* druhá část noclehu kolem plavby: cena je u první části, ta musí být právě vytvořená a tuto část obsahovat */
         $s1 = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s1->execute([(string) $r['spoj']]);
-        $p1 = json_decode((string) $s1->fetchColumn(), true);
+        $p1 = kk_rez_cis(json_decode((string) $s1->fetchColumn(), true));
         $druha = is_array($p1) && (kk_ms() - (int) ($p1['vytvoreno'] ?? 0)) < 900000 && in_array([$od, $do], (array) ($p1['casti'] ?? []), true);
         if (!$druha) unset($r['spoj']);
       }
@@ -389,8 +389,9 @@ try {
       if (!$ja && !empty($r['lode']) && kk_lode_chybi($r['lode'])) kk_chyba('vybavení', 409);
       $rada = (string) ($nast['rada'] ?? '') !== '' ? (string) $nast['rada'] : date('y');
       $c = (int) kk_kv('rez.cislo', 0);
-      $s = $db->prepare("SELECT COUNT(*) FROM kk_rezervace WHERE cislo = ?");
-      do { $c++; $cislo = 'R' . $rada . '-' . str_pad((string) $c, 4, '0', STR_PAD_LEFT); $s->execute([$cislo]); } while ((int) $s->fetchColumn() > 0);
+      /* číslo rezervace je zároveň variabilní symbol – jen číslice; kontrola i proti starému tvaru R26-0231 */
+      $s = $db->prepare("SELECT COUNT(*) FROM kk_rezervace WHERE cislo = ? OR cislo = ?");
+      do { $c++; $cislo = kk_cislo_nove($rada, $c); $s->execute([$cislo, 'R' . substr($cislo, 0, -4) . '-' . substr($cislo, -4)]); } while ((int) $s->fetchColumn() > 0);
       kk_kv_uloz('rez.cislo', (string) $c, $ja ? $ja['jmeno'] : 'Web');
       $r['id'] = 'r' . base_convert((string) kk_ms(), 10, 36) . $c;
       $r['cislo'] = $cislo;
@@ -430,7 +431,7 @@ try {
     $s->execute([(string) ($V['r'] ?? '')]);
     $x = $s->fetch();
     if (!$x || !$x['stok'] || !hash_equals($x['stok'], (string) ($V['k'] ?? ''))) kk_chyba('nenalezeno', 404);
-    $r = json_decode($x['data'], true);
+    $r = kk_rez_cis(json_decode($x['data'], true));
     $N = kk_kv('rez.nast', [])['storno'] ?? [];
     $zap = !isset($N['zap']) || $N['zap'] !== 0;
     $dni = isset($N['dni']) && $N['dni'] !== '' ? max(0, (int) $N['dni']) : 2;
@@ -477,7 +478,7 @@ try {
     $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0");
     $s->execute([(string) ($V['id'] ?? '')]);
     $r = $s->fetchColumn(); if (!$r) kk_chyba('Rezervace nenalezena.', 404);
-    $r = json_decode($r, true);
+    $r = kk_rez_cis(json_decode($r, true));
     if (!$ja) {
       $m = $r['_mt'] ?? [];
       if (empty($m['t']) || !hash_equals($m['t'], (string) ($V['mt'] ?? '')) || ($m['do'] ?? 0) < time() || !in_array($druh, (array) ($m['druhy'] ?? []), true)) kk_chyba('E-mail už nejde poslat.', 403);
@@ -531,7 +532,7 @@ try {
     kk_musi_pravo(kk_musi(), KK_PROVOZ); $V = kk_vstup();
     require_once __DIR__ . '/maily.php';
     $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([(string) ($V['id'] ?? '')]);
-    $r = json_decode((string) $s->fetchColumn(), true); if (!$r) kk_chyba('Rezervace nenalezena.', 404);
+    $r = kk_rez_cis(json_decode((string) $s->fetchColumn(), true)); if (!$r) kk_chyba('Rezervace nenalezena.', 404);
     $druh = (string) ($V['druh'] ?? ''); if (!in_array($druh, KK_MAIL_DRUHY, true)) kk_chyba('Neznámý druh e-mailu.');
     if (isset($V['faktura']) && is_array($V['faktura'])) $r['_faktura'] = $V['faktura'];
     $j = isset($V['jazyk']) && in_array($V['jazyk'], ['cs', 'en', 'de'], true) ? $V['jazyk'] : kk_mail_jazyk($r, $druh); $sb = kk_sablona($druh, $j);

@@ -242,7 +242,7 @@ function kk_posli_mail_rez(&$r, $druh, $znovu = false, $znacka = null) {
 /* několik e-mailů po sobě, chyby se zapíšou do historie rezervace (cron je zkusí znovu) */
 function kk_posli_maily_rez($id, $druhy, $kdo = 'Systém', $extra = []) {
   $s = kk_db()->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$id]);
-  $r = json_decode((string) $s->fetchColumn(), true); if (!$r) return [];
+  $r = kk_rez_cis(json_decode((string) $s->fetchColumn(), true)); if (!$r) return [];
   $o = []; $ulozit = false; $NAZ = kk_mail_nazvy();
   foreach ($druhy as $d) {
     $zn = null; if (strpos($d, ':') !== false) list($d, $zn) = explode(':', $d, 2); /* druh:značka (např. připomínka konkrétní faktury) */
@@ -286,7 +286,7 @@ function kk_auto_maily($limit = 20) {
   $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND (`do` IS NULL OR `do` >= ?) "); $s->execute([date('Y-m-d', strtotime('-5 days'))]);
   $prijato = function_exists('kk_platby_prijato') ? 'kk_platby_prijato' : null;
   foreach ($s->fetchAll() as $x) {
-    $r = json_decode($x['data'], true); if (!$r || empty($r['id'])) continue;
+    $r = kk_rez_cis(json_decode($x['data'], true)); if (!$r || empty($r['id'])) continue;
     $m = kk_maily($r); $st = $r['stav'] ?? ''; $dl = (array) ($r['dalsi'] ?? []);
     $ub = !empty($r['mista']) || kk_n($dl['stan'] ?? 0) || kk_n($dl['karavan'] ?? 0); $pl = (array) ($r['platba'] ?? []); $chci = [];
     if (!empty($r['email']) && empty($r['spoj'])) {
