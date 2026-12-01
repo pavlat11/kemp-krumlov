@@ -48,7 +48,7 @@ var ODZ=null;
 function odznakNastav(n){if(!ODZ||!document.body.contains(ODZ))ODZ=$('a.nv[href="#dochazka"]');if(!ODZ)return;var b=$('.dh-nvc',ODZ);
   if(!b){b=document.createElement('span');b.className='dh-nvc';ODZ.appendChild(b)}b.hidden=!n;b.textContent=n||'';b.title=n?n+' čeká na schválení':''}
 function odznak(el){ODZ=el||null;if(!ODZ)return;get('doch_pocet').then(function(d){odznakNastav(d.pocet)}).catch(function(){})}
-function kresli(){var b=$('#dhb',M);if(!b)return;nahraj(b);
+function kresli(){var b=$('#dhb',M);if(!b)return;b.dataset.tab=stav.tab;nahraj(b);   /* data-tab: Měsíc a Směny jdou přes celou šířku okna (dochazka.css) */
   return ({dnes:dnes,mesic:mesic,smeny:smeny,kontrola:kontrola,nastaveni:nastaveni}[stav.tab]||dnes)(b)}
 
 function dnes(b){return get('doch_dnes').then(function(d){pocetKontrol(d.kontrola);
