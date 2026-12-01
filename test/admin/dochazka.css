@@ -420,6 +420,7 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 .dh-kfc summary::before{content:'▸';color:var(--mut);transition:transform .15s}.dh-kfc details[open] summary::before{transform:rotate(90deg)}
 .dh-kfc summary>span{background:#fdeccc;color:#9a5b00;border-radius:999px;padding:0 9px;font-size:13px;font-weight:800}
 .dh-kfc ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dh-kfc ul{max-height:220px;overflow:auto}
 .dh-kfc li{display:flex;gap:10px;align-items:baseline;font-size:14px}
 .dh-kft{flex:none;font-size:11.5px;font-weight:800;border-radius:999px;padding:1px 9px;background:#fdeccc;color:#9a5b00;min-width:110px;text-align:center}
 .dh-kft.t-prekryv{background:#fbe0dd;color:#b3261e}.dh-kft.t-obsazeni{background:#e6f0fb;color:#1d5a85}

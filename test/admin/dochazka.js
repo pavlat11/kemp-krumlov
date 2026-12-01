@@ -399,7 +399,7 @@ function denKresli(b,d){
       (PDEN===dnesS()?'':'<button type="button" class="btn sm gh" data-dpos="0">Dnes</button>')+'<span style="flex:1"></span>'+
       (P.length?'<button type="button" class="btn sm" data-dtisk>Tisk</button>':'')+'<button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></div>'+
       '<div class="dh-bar dh-bar2">'+filtrHtml({prf:PRF,lide:d.lide})+'<span style="flex:1"></span>'+stLeg+'</div>';
-    h+=kfHtml(kfSeznam(d,[{s:PDEN,d:dt}],vytizeni([{s:PDEN}]),PM).filter(function(k){return !k.den||k.den===PDEN}));
+    h+=kfHtml(kfSeznam(d,[{s:PDEN,d:dt}],vytizeni([{s:PDEN}]),PM).filter(function(k){return k.den===PDEN||(k.typ==='dpp'&&P0.some(function(p){return p.uid===k.uid}))}));
     h+=P0.length&&!P.length?bezVysl:P.length?'<p class="mut dh-dsum"><b>'+nL+'</b> '+skl(nL,'člověk','lidé','lidí')+' · <b>'+P.length+'</b> '+skl(P.length,'směna','směny','směn')+' · celkem <b>'+hd(cel)+' h</b></p>'+
       '<section class="card dh-tw"><div class="tw-wrap"><table class="ct dh-den"><thead><tr><th>Kdo</th><th>Profese</th><th class="n">Od – do</th><th class="n">Hodin</th><th class="n">Skutečně</th><th>Stav</th></tr></thead><tbody>'+
       G.map(function(g){return (raz==='profese'?gHd(g):'')+g.L.map(radek).join('')}).join('')+
@@ -459,7 +459,7 @@ function kfSeznam(d,dny,VY,PM){var K=(d.konflikty||[]).slice(),n=d.nast||{},ob=n
       if(c<ob[k])K.push({typ:'obsazeni',den:x.s,uid:null,ids:[],text:DNK[dt.getDay()]+' '+dt.getDate()+'. '+(dt.getMonth()+1)+'.: velký provoz ('+vyTxt(v)+') a '+PM[k].nazev+' má jen '+c+' z '+ob[k]+' '+skl(ob[k],'člověka','lidí','lidí')})})});
   var po={prekryv:0,obsazeni:1,odpocinek:2,dpp:3};K.sort(function(a,b){return po[a.typ]-po[b.typ]||String(a.den||'').localeCompare(String(b.den||''))});return K}
 function kfHtml(K){if(!K.length)return '';var li=function(k){return '<li><span class="dh-kft t-'+k.typ+'">'+KFT[k.typ]+'</span>'+esc(k.text)+'</li>'};
-  return '<section class="card dh-kfc"><details'+(K.length<=6?' open':'')+'><summary><b>Na co si dát pozor</b> <span>'+K.length+'</span>'+(ja().role==='admin'?'<a href="#dochazka/nastaveni" class="dh-sabn" data-tab-go="nastaveni">Nastavit hlídání</a>':'')+'</summary><ul>'+K.map(li).join('')+'</ul></details></section>'}
+  return '<section class="card dh-kfc"><details open><summary><b>Na co si dát pozor</b> <span>'+K.length+'</span>'+(ja().role==='admin'?'<a href="#dochazka/nastaveni" class="dh-sabn" data-tab-go="nastaveni">Nastavit hlídání</a>':'')+'</summary><ul>'+K.map(li).join('')+'</ul></details></section>'}
 
 /* rychlé přidání: klik na + v buňce → nabídka šablon (jedním klikem), nebo Vlastní čas… */
 function rychle(btn,uid,dn,fk){var d=PLAN,SAB=(d&&d.sablony)||[];if(!SAB.length)return planEditor(null,{uid:uid,den:dn,profese:fk});
