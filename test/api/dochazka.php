@@ -490,6 +490,7 @@ function kk_doch_demo_smaz() {
   $db->exec("DELETE FROM kk_dochazka_historie WHERE user_id LIKE 'dhdemo%' AND dochazka_id NOT IN (SELECT id FROM kk_dochazka)");   /* zbytky po starší ukázce */
   $db->exec("DELETE FROM kk_dochazka_plan WHERE user_id LIKE 'dhdemo%'");
   $db->exec("DELETE FROM kk_dochazka_zadosti WHERE user_id LIKE 'dhdemo%'");
+  $db->exec("DELETE FROM kk_dochazka_sdileni WHERE user_id LIKE 'dhdemo%'");
   $db->exec("DELETE FROM kk_limity WHERE klic LIKE 'dochpin:dhdemo%' OR klic LIKE 'dochprofil:dhdemo%' OR klic LIKE 'test:dochprofil:dhdemo%'");
   $db->prepare("DELETE FROM kk_users WHERE id LIKE 'dhdemo%'")->execute();
   kk_rev();

@@ -230,8 +230,68 @@ function klient() {
     y = await spr('doch_zadost_vyrid', { id: z4, schvalit: true });
     over(y.kod === 200 && y.d.zadost.zaznam, 'schválená žádost vytvoří novou směnu', y.d);
     if (y.d.zadost && y.d.zadost.zaznam) { y = await spr('doch_zaznam&id=' + y.d.zadost.zaznam); over(y.kod === 200 && y.d.zaznam.zdroj === 'zadost' && y.d.zaznam.pocita, 'nová směna se počítá do hodin', y.d.zaznam); }
+    await rozpisNastroje(obs);
     y = await spr('doch_demo', { akce: 'smaz' });
     over(y.kod === 200, 'ukázková data docházky smazána', y.d);
+  }
+
+  /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */
+  async function rozpisNastroje(obs) {
+    console.log('== Docházka – šablony, přetahování, hlídání, sdílení rozpisu');
+    let y = await spr('doch_sablony');
+    const S0 = y.d.sablony || [];
+    over(y.kod === 200 && Array.isArray(S0), 'seznam šablon směn', y.d);
+    y = await obs('doch_sablony', { sablony: [] });
+    over(y.kod === 403, 'obsluha nesmí měnit šablony', y.d);
+    y = await spr('doch_sablony', { sablony: [{ nazev: 'CI ranní', od: '6:00', do: '6:00' }] });
+    over(y.kod >= 400, 'šablonu se stejným začátkem a koncem server odmítne', y.d);
+    y = await spr('doch_sablony', { sablony: S0.concat([{ id: '', nazev: 'CI noční', od: '22:00', do: '06:00', profese: 'recepce', barva: '#123456' }]) });
+    const sn = (y.d.sablony || []).filter(s => s.nazev === 'CI noční')[0];
+    over(y.kod === 200 && sn && sn.od === '22:00' && sn.do === '6:00' && sn.profese === 'recepce', 'správce přidá šablonu (čas, profese)', y.d);
+    y = await spr('doch_sablony', { sablony: S0 });
+    over(y.kod === 200 && y.d.sablony.length === S0.length, 'šablony vráceny zpět', y.d);
+    /* přetahování a kopie týdne – daleko v budoucnu, ať nic neruší */
+    const po = '2031-03-03', U1 = 'dhdemo1', U2 = 'dhdemo2';
+    y = await spr('doch_plan_uloz', { id: 0, uid: U1, smeny: [{ den: po, od: '14:00', do: '22:00' }, { den: '2031-03-04', od: '6:00', do: '14:00' }], profese: 'recepce' });
+    over(y.kod === 200 && y.d.pocet === 2, 'směny pro test přetahování', y.d);
+    y = await spr('doch_plan&od=' + po + '&dny=7');
+    const P = (y.d.plan || []).filter(p => p.uid === U1);
+    over((y.d.konflikty || []).some(k => k.typ === 'odpocinek' && k.uid === U1), 'hlídání: odpočinek pod 11 h mezi směnami', y.d.konflikty);
+    y = await obs('doch_plan_presun', { id: P[0].id, uid: U2, den: '2031-03-05' });
+    over(y.kod === 403, 'obsluha nesmí přesouvat směny', y.d);
+    y = await spr('doch_plan_presun', { id: P[0].id, uid: U2, den: '2031-03-05' });
+    over(y.kod === 200, 'správce přesune směnu na jiného člověka a den', y.d);
+    y = await spr('doch_plan_presun', { id: P[1].id, uid: U2, den: '2031-03-05', kopie: true });
+    over(y.kod === 200 && y.d.id !== P[1].id, 'kopie směny přetažením (s Ctrl)', y.d);
+    y = await spr('doch_plan_presun', { id: P[1].id, uid: U2, den: '2031-03-05', kopie: true });
+    over(y.kod >= 400, 'stejnou směnu podruhé na stejný den nezdvojí', y.d);
+    y = await spr('doch_plan_presun', { id: P[0].id, uid: U2, den: '2031-03-05', kopie: true });
+    y = await spr('doch_plan&od=' + po + '&dny=7');
+    over((y.d.konflikty || []).some(k => k.typ === 'prekryv' && k.uid === U2), 'hlídání: překryv směn', y.d.konflikty);
+    y = await spr('doch_plan_kopie', { z: po, na: '2031-03-10', tydnu: 2 });
+    over(y.kod === 200 && y.d.pocet === 8, 'kopie týdne na 2 týdny dopředu', y.d);
+    y = await spr('doch_plan_kopie', { z: po, na: '2031-03-10', tydnu: 2 });
+    over(y.kod === 200 && y.d.pocet === 0, 'opakovaná kopie týdne nic nezdvojí', y.d);
+    /* sdílení */
+    y = await obs('doch_sdileni', { akce: 'novy', uid: '' });
+    over(y.kod === 403, 'obsluha nesmí vytvářet odkazy na rozpis', y.d);
+    y = await spr('doch_sdileni', { akce: 'novy', uid: '' });
+    const T = (y.d.odkazy || []).filter(o => !o.uid)[0];
+    y = await spr('doch_sdileni', { akce: 'novy', uid: U2 });
+    const O = (y.d.odkazy || []).filter(o => o.uid === U2)[0];
+    over(T && O && /^[a-f0-9]{64}$/.test(O.token), 'odkaz pro tým i osobní odkaz', y.d);
+    const ver = klient();
+    y = await ver('doch_rozpis_sdil&t=' + T.token + '&tyden=0');
+    const txt = JSON.stringify(y.d);
+    over(y.kod === 200 && y.d.typ === 'tym' && !/sazba|pin|uvazek|pozn|uid|prichod/i.test(txt), 'týmový rozpis bez přihlášení a bez citlivých údajů', y.d);
+    y = await ver('doch_rozpis_sdil&t=' + O.token);
+    over(y.kod === 200 && y.d.typ === 'osoba' && (y.d.smeny || []).every(s => !s.kdo) && !/sazba|pin|uvazek/i.test(JSON.stringify(y.d)), 'osobní rozpis: jen vlastní směny', y.d);
+    y = await ver('doch_rozpis_sdil&t=' + 'a'.repeat(64));
+    over(y.kod === 404, 'neznámý odkaz neplatí', y.d);
+    await spr('doch_sdileni', { akce: 'zrus', id: T.id });
+    await spr('doch_sdileni', { akce: 'zrus', id: O.id });
+    y = await ver('doch_rozpis_sdil&t=' + O.token);
+    over(y.kod === 404, 'zrušený odkaz přestane fungovat', y.d);
   }
 
   async function uklid(u) {

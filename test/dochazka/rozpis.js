@@ -19,7 +19,7 @@ function kresli(d){var o=d.typ==='osoba';$('#rzkdo').textContent=o?d.jmeno:'Cel�
   h+='<div class="rz-nav"><button type="button" class="rz-btn" data-t="-1"'+(d.tyden<=-4?' disabled':'')+' aria-label="Předchozí týden">‹</button><b>'+tt(a)+' – '+tt(new Date(b.getTime()-864e5))+'</b><button type="button" class="rz-btn" data-t="1"'+(d.tyden>=8?' disabled':'')+' aria-label="Další týden">›</button>'+(d.tyden?'<button type="button" class="rz-btn rz-gh" data-t="0">Tento týden</button>':'')+'</div>';
   for(var x=new Date(a);x<b;x.setDate(x.getDate()+1)){var s=ds(x),S=D[s]||[],we=x.getDay()===0||x.getDay()===6;
     if(o&&!S.length)continue;
-    S.sort(function(p,q){return (p.profese||'~').localeCompare(q.profese||'~','cs')||p.od.localeCompare(q.od)});
+    var mi=function(t){var a=t.split(':');return +a[0]*60+(+a[1])};S.sort(function(p,q){return (p.profese||'~').localeCompare(q.profese||'~','cs')||mi(p.od)-mi(q.od)});
     h+='<section class="rz-den'+(s===d.dnes?' dn':'')+(we?' we':'')+'"><h2>'+(s===d.dnes?'<i>dnes</i> ':'')+DNY[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</h2>'+
       (S.length?'<ul>'+S.map(function(p){cel+=p.min;n++;return '<li style="--pc:'+esc(p.barva||'#8a9590')+'"><b class="rz-cas">'+esc(p.od)+' – '+esc(p.do)+'</b><span>'+(o?'':'<b>'+esc(p.kdo)+'</b>')+(p.profese?'<i class="rz-prf">'+esc(p.profese)+'</i>':'')+(p.pozn?'<small>'+esc(p.pozn)+'</small>':'')+'</span>'+(o?'<em>'+hod(p.min)+'</em>':'')+'</li>'}).join('')+'</ul>':'<p class="rz-mut">Nikdo nemá směnu.</p>')+'</section>'}
   if(o)h+=n?'<p class="rz-sum">Celkem '+n+' '+(n===1?'směna':n<5?'směny':'směn')+' · '+hod(cel)+'</p>':'<div class="rz-card"><b>V těchto dvou týdnech nemáte naplánovanou směnu.</b></div>';
