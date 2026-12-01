@@ -176,3 +176,18 @@ span.pk-av,.pk-uh span.pk-av,.pk-t span.pk-av{display:inline-flex!important;flex
   .pk-rp button{min-height:38px;padding:0 11px;font-size:13.5px}
   .pk-rpw{gap:6px 12px}
 }
+
+/* ===== kalendář na píchačce: kdo kdy přijde ===== */
+.pk-kw{overflow:auto;max-height:min(78vh,900px);border-radius:12px;border:1px solid #efe9dc}
+.pk-kh,.pk-kg{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr))}
+.pk-kh span{position:sticky;top:0;z-index:1;background:#faf8f3;padding:8px;text-align:center;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);border-bottom:1px solid #efe9dc}
+.pk-kd{min-height:96px;padding:6px;border-right:1px solid #efe9dc;border-bottom:1px solid #efe9dc;display:flex;flex-direction:column;gap:3px;min-width:0}
+.pk-kd:nth-child(7n){border-right:0}
+.pk-kd.we{background:#fbf9f4}.pk-kd.mimo{background:#f6f4ef}.pk-kd.mimo>*{opacity:.5}
+.pk-kd.dn{background:#fdf6ea;box-shadow:inset 0 3px 0 var(--sun)}
+.pk-kdh{display:flex;align-items:baseline;gap:6px;padding:0 2px 2px}.pk-kdh b{font-size:16px}
+.pk-kdh em{font-style:normal;font-size:12px;font-weight:800;color:#8A4214;text-transform:uppercase}
+.pk-kdh span{margin-left:auto;font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
+.pk-kp{--pc:#9aa39d;display:flex;align-items:baseline;gap:5px;min-width:0;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--pc) 11%,#fff);box-shadow:inset 3px 0 0 var(--pc);font-size:13px;line-height:1.3}
+.pk-kp i{font-style:normal;font-weight:700;font-size:12px;color:color-mix(in srgb,var(--pc) 70%,#000);white-space:nowrap;flex:none}
+.pk-kp b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
