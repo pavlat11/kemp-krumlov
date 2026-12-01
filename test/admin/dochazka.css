@@ -479,3 +479,22 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
   .dh-kc .dh-st{grid-column:2;justify-self:start;margin-top:3px;white-space:normal}
 }
 .dh-col .dh-colh{margin-bottom:4px}
+
+/* ===== Směny: limit DPP jako odznak, problém u směny, větší + ===== */
+.dh-dppo{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:700;color:var(--mut);cursor:pointer;white-space:nowrap}
+.dh-dppo:hover{border-color:#cfd6d0;color:var(--deep2)}
+.dh-dppo.w{background:var(--stNeBg,#FBE0DD);border-color:#e9b3ad;color:var(--stNe,#b42318)}
+.dh-dppo b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--stNe,#b42318);color:#fff;font-size:12px}
+.dh-dppo i{font-style:normal;font-size:11px}
+.dh-dppw .dh-dppc{margin:0 0 14px}
+.dh-pbx{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--stNeBg,#FBE0DD);box-shadow:inset 4px 0 0 var(--stNe,#b42318);font-size:13.5px}
+.dh-pbx b{color:var(--stNe,#b42318)}.dh-pbx ul{margin:4px 0 0;padding-left:18px}.dh-pbx li{margin:2px 0}
+.dh-t td button.dh-pl{height:34px;min-height:34px;width:100%;display:flex;align-items:center;justify-content:center;gap:4px;font-size:22px;line-height:1;color:#8f9993}
+.dh-pt td.e .dh-sc{justify-content:center}
+.dh-pt td.e button.dh-pl{flex:1;min-height:44px;font-size:26px}
+.dh-ptm .dh-t td button.dh-pl,.dh-ptm td button.dh-pl{font-size:20px;height:30px;min-height:30px}
+.dh-plx{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:99px;border:1.5px dashed #c3cbc5;font-style:normal;font-size:21px;font-weight:600;line-height:1;color:#7d8882;background:#fff;flex:none}
+.dh-t td button.dh-pl:hover .dh-plx,.dh-t td button.dh-pl:focus-visible .dh-plx{border-style:solid;border-color:var(--deep2);color:#fff;background:var(--deep2)}
+.dh-ptm .dh-plx{width:24px;height:24px;font-size:17px}
+.dh-pt td.e button.dh-pl{position:relative;flex-direction:column}
+.dh-pt td.e{vertical-align:middle}
