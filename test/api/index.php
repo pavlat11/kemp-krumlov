@@ -165,7 +165,7 @@ try {
       if ((int) $s->fetchColumn()) kk_chyba('Toto přihlašovací jméno už existuje.');
       if (mb_strlen((string) ($V['heslo'] ?? '')) < 8) kk_chyba('Heslo musí mít aspoň 8 znaků.');
       $d = ['aktivni' => true, 'vzhled' => ($V['vzhled'] ?? '') === 'aplikace' ? 'aplikace' : 'plna', 'platby' => ($V['platby'] ?? true) !== false,
-            'souhrny' => ($V['souhrny'] ?? true) !== false, 'vytvoren' => kk_ms()];
+            'souhrny' => ($V['souhrny'] ?? true) !== false, 'cena' => !empty($V['cena']), 'vytvoren' => kk_ms()];
       if (isset($V['prava']) && is_array($V['prava'])) $d['prava'] = $prava($V['prava']);
       $id = kk_id('u');
       $db->prepare("INSERT INTO kk_users (id, login, email, jmeno, role, heslo, data, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())")
@@ -198,6 +198,7 @@ try {
     if (isset($z['vzhled'])) $u['data']['vzhled'] = $z['vzhled'] === 'aplikace' ? 'aplikace' : 'plna';
     if (isset($z['platby'])) $u['data']['platby'] = (bool) $z['platby'];
     if (isset($z['souhrny'])) $u['data']['souhrny'] = (bool) $z['souhrny'];
+    if (isset($z['cena'])) $u['data']['cena'] = (bool) $z['cena'];
     if (isset($z['prava']) && is_array($z['prava'])) $u['data']['prava'] = $prava($z['prava']);
     if ($u['id'] === $ja['id'] && ($u['role'] !== 'admin' || ($u['data']['aktivni'] ?? true) === false)) kk_chyba('Sami sobě nemůžete vzít roli správce ani vypnout účet.');
     $db->beginTransaction();
@@ -234,17 +235,46 @@ try {
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_musi(); $V = kk_vstup();
     kk_musi_pravo($ja, KK_PROVOZ, 'Rezervace smí měnit jen účty s oprávněním k Rezervacím, Ubytování, Půjčovně nebo Dopravě.');
+    if (!empty($V['smaz']) && $ja['role'] !== 'admin') kk_chyba('Rezervace smí mazat jen správce.', 403);
+    $stop = function ($zprava, $kod, $navic = []) use ($db) { if ($db->inTransaction()) $db->rollBack(); kk_out(['chyba' => $zprava] + $navic, $kod); };
+    $zaklad = is_array($V['zaklad'] ?? null) ? $V['zaklad'] : [];   /* verze, ze které prohlížeč vycházel (id → rezervace) */
+    $smiCenu = kk_smi_cenu($ja);
     $db->beginTransaction();
     $rev = kk_rev();
-    $st = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ?");
+    $st = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0");
+    $hlidat = [];
     foreach ((array) ($V['upsert'] ?? []) as $r) {
       if (!is_array($r) || empty($r['id'])) continue;
-      /* záznam odeslaných e-mailů drží server – ze starší kopie v prohlížeči se nesmaže */
-      $st->execute([(string) $r['id']]); $byl = $st->fetchColumn();
-      if ($byl) { $byl = json_decode($byl, true) ?: [];
+      $id = (string) $r['id'];
+      $st->execute([$id]); $byl = $st->fetchColumn();
+      $byl = $byl ? (json_decode($byl, true) ?: []) : null;
+      /* mezitím ji změnil někdo jiný (jiný počítač, telefon obsluhy) – neuložit, ať se jeho změna nepřepíše */
+      if ($byl && array_key_exists($id, $zaklad) && kk_rez_otisk($zaklad[$id]) !== kk_rez_otisk($byl))
+        $stop('Rezervaci ' . ($byl['cislo'] ?? '') . ' ' . ($byl['jmeno'] ?? '') . ' mezitím změnil někdo jiný. Vaše změna se neuložila – obnovte stránku a zkuste to znovu.', 409, ['konflikt' => $id]);
+      /* ruční cena jen s oprávněním; přepočet podle ceníku a zrušení části rezervace smí každý */
+      if (!$smiCenu && ($r['stav'] ?? '') !== 'blk') {
+        $cn = kk_n($r['cena'] ?? 0);
+        $zmena = $byl ? abs($cn - kk_n($byl['cena'] ?? 0)) >= 1 : true;
+        $cast = $byl && count((array) ($r['zrusCast'] ?? [])) !== count((array) ($byl['zrusCast'] ?? []));
+        if ($zmena && !$cast && abs($cn - kk_cena_rez($r)) >= 1) $stop('Cenu rezervace smí ručně měnit jen správce nebo účet s právem „Smí měnit cenu rezervace“.', 403);
+      }
+      if ($byl) {
+        /* záznam odeslaných e-mailů a historii drží server – ze starší kopie v prohlížeči se nesmažou */
         if (!empty($byl['maily'])) $r['maily'] = array_merge((array) $byl['maily'], (array) ($r['maily'] ?? []));
-        if (!empty($byl['_mt'])) $r['_mt'] = $byl['_mt']; }
+        if (!empty($byl['_mt'])) $r['_mt'] = $byl['_mt'];
+        if (!empty($byl['hist'])) { $zn = []; foreach ((array) ($r['hist'] ?? []) as $h) $zn[($h['t'] ?? '') . '|' . ($h['co'] ?? '')] = 1;
+          foreach ($byl['hist'] as $h) if (!isset($zn[($h['t'] ?? '') . '|' . ($h['co'] ?? '')])) $r['hist'][] = $h;
+          if (!empty($r['hist'])) usort($r['hist'], function ($a, $b) { return ($a['t'] ?? 0) <=> ($b['t'] ?? 0); }); }
+      }
+      /* obsazenost hlídá server: jen když se mění místa nebo termín (staré souběhy nebrání v jiných úpravách) */
+      $mi = array_values(array_filter(array_map('strval', (array) ($r['mista'] ?? []))));
+      if ($mi && ($r['stav'] ?? '') !== 'zru' && (!$byl || ($byl['stav'] ?? '') === 'zru' || ($byl['od'] ?? '') !== ($r['od'] ?? '') || ($byl['do'] ?? '') !== ($r['do'] ?? '')
+          || array_diff($mi, (array) ($byl['mista'] ?? [])))) $hlidat[] = $r;
       kk_rez_uloz($r, $rev);
+    }
+    foreach ($hlidat as $r) {
+      $k = kk_kolize((array) $r['mista'], kk_datum($r['od'] ?? null), kk_datum($r['do'] ?? null), (string) $r['id']);
+      if ($k) $stop('V termínu ' . kk_m_datum($r['od'] ?? '') . ' – ' . kk_m_datum($r['do'] ?? '') . ' je už obsazeno: ' . implode(', ', array_map('kk_misto_nazev', $k)) . '. Změna se neuložila.', 409, ['obsazeno' => $k]);
     }
     $s = $db->prepare("UPDATE kk_rezervace SET smazano = 1, rev = ?, updated_at = NOW() WHERE id = ?");
     foreach ((array) ($V['smaz'] ?? []) as $id) $s->execute([$rev, (string) $id]);
@@ -257,7 +287,9 @@ try {
     $ja = kk_ja(); $V = kk_vstup(); $r = $V['r'] ?? null;
     if (!is_array($r)) kk_chyba('Chybí rezervace.');
     if (!$ja) {
-      kk_limit('rez:' . kk_ip(), 20, 3600);
+      /* 20 rezervací za hodinu z jedné adresy – počítají se jen úspěšné; pokusy (i chybné) mají volnější strop proti zneužití */
+      kk_limit('rezpokus:' . kk_ip(), 120, 3600);
+      kk_limit_plno('rez:' . kk_ip(), 20);
       $povol = ['od','do','mista','dalsi','osoby','doplnky','lode','doprava','vyzved','platba','jmeno','telefon','email','zprava','prijezd','cena','jazyk','stav','spoj','casti','web'];
       $r = array_intersect_key($r, array_flip($povol));
       $r['stav'] = in_array($r['stav'] ?? '', ['pop', 'pot'], true) ? $r['stav'] : 'pop';
@@ -276,7 +308,7 @@ try {
     if (!$ja) {
       /* web: jen rozumné hodnoty – záporné nebo nulové počty by stlačily cenu, prázdná rezervace nic neblokuje */
       $nn = function ($v) { return max(0, min(999, (int) kk_n($v))); };
-      $r['osoby'] = array_map($nn, array_intersect_key((array) ($r['osoby'] ?? []), array_flip(['dosp', 'dite', 'zak'])));
+      $r['osoby'] = array_map($nn, array_filter((array) ($r['osoby'] ?? []), function ($v, $k) { return is_scalar($v) && preg_match('/^[A-Za-z0-9_-]{1,30}$/', (string) $k); }, ARRAY_FILTER_USE_BOTH));
       foreach (['dalsi', 'doplnky'] as $p) if (isset($r[$p])) $r[$p] = array_map($nn, array_filter((array) $r[$p], 'is_scalar'));
       if (isset($r['lode']['kusy'])) $r['lode']['kusy'] = array_map($nn, array_filter((array) $r['lode']['kusy'], 'is_scalar'));
       if (array_sum($r['osoby']) < 1) kk_chyba('Zadejte počet osob.');
@@ -295,18 +327,29 @@ try {
       foreach ((array) ($r['dalsi'] ?? []) as $t => $n) if ((int) $n > 0) $poc[(string) $t] = ($poc[(string) $t] ?? 0) + (int) $n;
       $cpol = []; foreach ((array) (kk_cenik()['polozky'] ?? []) as $p) if (isset($p['k'])) $cpol[$p['k']] = $p;
       $noci = []; for ($d = $od; $d < $do; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $noci[] = substr($d, 5); if (!$noci) $noci = [substr($od, 5)];
+      $luzka = 0; $vlastni = false; $ubyt = false;
       foreach ($poc as $t => $n) {
         $p = $cpol[$t] ?? [];
+        if (($p['kat'] ?? '') === 'ubytovani') $ubyt = true;
         if (($p['kat'] ?? '') !== 'ubytovani') continue;
         if (isset($p['rez']) && (int) $p['rez'] === 0) kk_chyba(($p['n'] ?? $t) . ': bez rezervace – stačí přijet.');
         $min = (int) ($p['minKs'] ?? 0);
         if ($min > 1 && $n < $min) kk_chyba(($p['n'] ?? $t) . ': rezervace až od ' . $min . ' ks, při menším počtu stačí přijet.');
         $o = $nast['rezObd'][$t] ?? null;
+        if (!empty($p['luzka'])) $luzka += (int) $p['luzka'] * $n; else $vlastni = true;
         if (is_array($o) && preg_match('/^\d\d-\d\d$/', $o['od'] ?? '') && preg_match('/^\d\d-\d\d$/', $o['do'] ?? '')) {
           $v = false; foreach ($noci as $md) if ($o['od'] <= $o['do'] ? ($md >= $o['od'] && $md <= $o['do']) : ($md >= $o['od'] || $md <= $o['do'])) { $v = true; break; }
           if (!$v) kk_chyba(($p['n'] ?? $t) . ': v tomto termínu není potřeba rezervace – stačí přijet.');
         }
       }
+      /* otevírací doba kempu (Ceník → sezóna) – mimo ni ubytování nejde rezervovat */
+      $dm = function ($x) { return ((int) substr($x, 3)) . '. ' . ((int) substr($x, 0, 2)) . '.'; };
+      $sz = (array) (kk_cenik()['sezona'] ?? []);
+      if ($ubyt && empty($sz['celorocne']) && preg_match('/^\d\d-\d\d$/', $sz['otevrenoOd'] ?? '') && preg_match('/^\d\d-\d\d$/', $sz['otevrenoDo'] ?? ''))
+        foreach ($noci as $md) if ($md < $sz['otevrenoOd'] || $md >= $sz['otevrenoDo']) kk_chyba('Kemp je otevřený od ' . $dm($sz['otevrenoOd']) . ' do ' . $dm($sz['otevrenoDo']) . ' – vybraný termín je mimo sezónu.');
+      /* kapacita lůžek: bez vlastního stanu / karavanu se všichni musí vejít do chatek, teepee a podsadových stanů */
+      $osob = array_sum($r['osoby']);
+      if ($ubyt && !$vlastni && $luzka > 0 && $osob > $luzka) kk_chyba('Pro ' . $osob . ' osob je ve vybraném ubytování jen ' . $luzka . ' lůžek – přidejte další chatku nebo stan.');
     }
     if (!$ja) {
       /* cenu, zálohu a stav počítá server podle ceníku a nastavení – z webu se jen převezme, co host vybral */
@@ -331,6 +374,8 @@ try {
       $pb = $druha ? null : kk_nova_platba($cena, $lo && $lo < $od ? $lo : $od);
       if ($pb) { $r['platba'] = $pb; $r['stav'] = 'pop'; } else { unset($r['platba']); $r['stav'] = kk_stav_web($r); }
     }
+    if ($ja && !kk_smi_cenu($ja) && ($r['stav'] ?? '') !== 'blk' && abs(kk_n($r['cena'] ?? 0) - kk_cena_rez($r)) >= 1)
+      kk_chyba('Cenu rezervace smí ručně měnit jen správce nebo účet s právem „Smí měnit cenu rezervace“.', 403);
     $zamek = (int) $db->query("SELECT GET_LOCK('kk_rez', 15)")->fetchColumn();
     if (!$zamek) kk_chyba('Server je zaneprázdněný, zkuste to prosím znovu.', 503);
     try {
@@ -350,6 +395,9 @@ try {
       $r['_mt'] = ['t' => $mt, 'do' => time() + 900, 'druhy' => $ja ? [] : ['poptavka', 'rezervace', 'zaloha', 'kemp']];
       kk_rez_uloz($r);
       unset($r['_mt']);
+      if (!$ja) kk_limit_pricti('rez:' . kk_ip(), 3600);
+      /* záznam akcí: nová rezervace z webu (ze správy ji zapisuje prohlížeč sám) */
+      if (!$ja) $db->prepare("INSERT INTO kk_historie (kdy, data) VALUES (?, ?)")->execute([kk_ms(), json_encode(['kdy' => kk_ms(), 'co' => 'Rezervace', 'popis' => 'nová z webu ' . $cislo . ' ' . ($r['jmeno'] ?? '') . (($r['web'] ?? '') === 'pela' ? ' (PE-LA)' : ''), 'kdo' => 'Web'], JSON_UNESCAPED_UNICODE)]);
     } finally { $db->query("SELECT RELEASE_LOCK('kk_rez')"); }
     if (!$ja && empty($r['spoj'])) {
       /* potvrzení hostovi a upozornění kempu pošle server sám – až po odpovědi, host nečeká */

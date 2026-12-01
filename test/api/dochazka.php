@@ -351,6 +351,8 @@ function kk_doch_pichni($uid, $V, $zdroj) {
   }
   if (!$akce) {
     if ($nast['pauzy']) kk_out(['potreba' => 'volba', 'od' => kk_doch_hm($otev['prichod'])]);
+    /* dvojí ťuknutí: odchod hned po příchodu (do 2 minut) nejdřív potvrdit – jinak by vznikla směna 0 minut */
+    if (time() - strtotime($otev['prichod']) < 120) kk_out(['potreba' => 'brzy', 'od' => kk_doch_hm($otev['prichod'])]);
     $akce = 'odchod';
   }
   if ($akce === 'pauza') {
@@ -493,6 +495,7 @@ function kk_doch($A, $POST) {
       $x = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'foto' => $u['foto'], 'stav' => 'mimo'];
       if ($r) { $x['stav'] = $r['_pauza_od'] ? 'pauza' : 'prace'; $x['od'] = kk_doch_hm($r['prichod']); $x['odTs'] = strtotime($r['prichod']) * 1000;
                 $x['min'] = kk_doch_minuty($r, $nast, true); if ($r['_pauza_od']) $x['pauzaOd'] = kk_doch_hm($r['_pauza_od']); }
+      if (empty($u['maPin'])) $x['bezPinu'] = true;
       if (kk_doch_pin_blok($u['id'])) $x['blok'] = date('G:i', kk_doch_pin_blok($u['id']));
       $o[] = $x;
     }

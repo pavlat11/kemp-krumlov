@@ -222,6 +222,18 @@ function kk_znacka_prihlaseni($ano) {
 }
 
 /* ---------------- ochrana proti zkoušení (počet pokusů za okno) ---------------- */
+/* limit jen na úspěšné akce: nejdřív kk_limit_plno() (nic nepřičte), po úspěchu kk_limit_pricti() */
+function kk_limit_plno($klic, $max) {
+  if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
+  $s = kk_db()->prepare("SELECT pocet FROM kk_limity WHERE klic = ? AND do_kdy >= ?"); $s->execute([$klic, time()]);
+  if ((int) $s->fetchColumn() >= $max) kk_chyba('Příliš mnoho pokusů. Zkuste to prosím za chvíli znovu.', 429);
+}
+function kk_limit_pricti($klic, $okno) {
+  if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
+  $t = time();
+  kk_db()->prepare("DELETE FROM kk_limity WHERE klic = ? AND do_kdy < ?")->execute([$klic, $t]);
+  kk_db()->prepare("INSERT INTO kk_limity (klic, pocet, do_kdy) VALUES (?, 1, ?) ON DUPLICATE KEY UPDATE pocet = pocet + 1")->execute([$klic, $t + $okno]);
+}
 function kk_limit($klic, $max, $okno) {
   /* testovací verze: vlastní klíče, ať pokusy v testu neblokují ostrý web (tabulka kk_limity je společná) */
   if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
@@ -272,6 +284,16 @@ function kk_odhlas() {
   }
 }
 function kk_musi() { $j = kk_ja(); if (!$j) kk_chyba('Nejste přihlášen.', 401); return $j; }
+/* ruční změna ceny rezervace: správce vždy, ostatní jen se zapnutým právem (Uživatelé → Upravit → Smí měnit cenu rezervace) */
+function kk_smi_cenu($ja) { return $ja && ($ja['role'] === 'admin' || !empty($ja['data']['cena'])); }
+/* porovnání dvou verzí rezervace bez údajů, které doplňuje server (e-maily, historie) */
+function kk_rez_otisk($r) {
+  if (!is_array($r)) return '';
+  unset($r['maily'], $r['_mt'], $r['hist']);
+  $srt = function (&$a) use (&$srt) { if (!is_array($a)) return; if (array_keys($a) !== range(0, count($a) - 1)) ksort($a); foreach ($a as &$v) $srt($v); };
+  $srt($r);
+  return json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+}
 function kk_spravce() { $j = kk_musi(); if ($j['role'] !== 'admin') kk_chyba('Jen pro správce.', 403); return $j; }
 
 /* ---------------- práva (stejná pravidla jako KK.auth.muze v js/kk-data.js) ----------------
@@ -333,6 +355,7 @@ function kk_uzivatel_ven($r) {
         'vzhled' => ($d['vzhled'] ?? 'plna') === 'aplikace' ? 'aplikace' : 'plna',
         'platby' => !isset($d['platby']) || $d['platby'] !== false,
         'souhrny' => !isset($d['souhrny']) || $d['souhrny'] !== false,
+        'cena' => $r['role'] === 'admin' || !empty($d['cena']),
         'posledni' => $d['posledni'] ?? null, 'vytvoren' => $d['vytvoren'] ?? null];
   if (!empty($d['vychozi'])) $o['vychozi'] = true;
   if (!empty($r['eviduje_dochazku'])) $o['dochazka'] = true;   /* docházka: dlaždice v aplikaci obsluhy */
@@ -443,10 +466,12 @@ function kk_kolize($mista, $od, $do, $krome = null) {
   }
   return array_keys($ch);
 }
+function kk_m_datum($d) { $p = explode('-', (string) $d); return count($p) === 3 ? ((int) $p[2]) . '. ' . ((int) $p[1]) . '. ' . $p[0] : (string) $d; }
+function kk_misto_nazev($m) { $p = explode('-', (string) $m); return ['chatka' => 'chatka ', 'podsad' => 'podsadový stan ', 'teepee' => 'teepee'][$p[0]] . ($p[0] === 'teepee' ? '' : ($p[1] ?? '')); }
 function kk_misto_ok($m) {
   if (!preg_match('/^(chatka|podsad|teepee)-(\d{1,2})$/', $m, $x)) return false;
   $n = (int) $x[2];
-  return ($x[1] === 'chatka' && $n >= 1 && $n <= 21) || ($x[1] === 'podsad' && $n >= 1 && $n <= 11) || ($x[1] === 'teepee' && $n === 1);
+  return ($x[1] === 'chatka' && $n >= 1 && $n <= 20) || ($x[1] === 'podsad' && $n >= 1 && $n <= 11) || ($x[1] === 'teepee' && $n === 1);
 }
 
 /* ---------------- soubory (fotky) ---------------- */

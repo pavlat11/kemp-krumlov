@@ -1,0 +1,72 @@
+# Automatické testy: kontrola kódu + test API rezervací s prázdnou databází.
+# Běží u každého pushe a pull requestu; před nahráním na FTP je spouští i Deploy na FTP (needs: testy).
+# Do ostré databáze ani na hosting nesahá – vše běží jen na serveru GitHubu.
+
+name: Testy
+
+on:
+  push:
+    branches-ignore: [main]   # main testuje Deploy na FTP před nahráním
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: kemp
+          MARIADB_USER: kk
+          MARIADB_PASSWORD: kk
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Kontrola kódu (syntaxe, cena prohlížeč = server, šablony e-mailů)
+        run: bash nastroje/kontrola.sh
+
+      - name: Spustit web s testovací databází
+        run: |
+          cat > "$RUNNER_TEMP/.env" <<'EOF'
+          APP_URL=http://127.0.0.1:8080
+          APP_KEY=ci-testovaci-klic-0123456789abcdef
+          APP_TIMEZONE=Europe/Prague
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_DATABASE=kemp
+          DB_USERNAME=kk
+          DB_PASSWORD=kk
+          MAIL_MAILER=mail
+          MAIL_FROM_ADDRESS=ci@example.test
+          KEMP_NOTIFY_EMAIL=ci@example.test
+          ADMIN_EMAIL=ci@example.test
+          ADMIN_PASSWORD=CiSpravce123
+          CRON_KEY=ci
+          EOF
+          sed -i 's/^ *//' "$RUNNER_TEMP/.env"
+          KK_ENV="$RUNNER_TEMP/.env" nohup php -d sendmail_path=/bin/true -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/php.log" 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null -H 'X-KK: 1' 'http://127.0.0.1:8080/test/api/?a=stav' && break; sleep 1; done
+
+      - name: Test API rezervací (testovací verze /test/)
+        if: hashFiles('test/api/index.php') != ''
+        run: node nastroje/test-api.js http://127.0.0.1:8080/test/api/ admin CiSpravce123
+
+      - name: Log serveru při chybě
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/php.log" || true

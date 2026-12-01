@@ -73,13 +73,14 @@ function stav(r){
   else if(zal&&zap<zal-0.5)g=spl&&spl<dn?'po':'ceka';/* se zálohou: dokud nepřijde celá záloha, čeká se */
   else if(zap>0)g='cast';
   else if(p&&p.stav==='ceka'&&spl&&spl<dn)g='po';
+  else if(!zal&&!(p&&p.stav==='ceka'&&spl))g='mist';/* bez zálohy a bez výzvy k platbě – zaplatí při příjezdu */
   else g='ceka';
   var chZ=zal&&zap<zal-0.5?Math.round((zal-zap)*100)/100:0;
-  var pozn=g==='zap'?(zb<0?'přeplatek '+kc(-zb):'zaplaceno celé'):g==='cast'?(zal?'záloha přijata, ':'zaplaceno '+kc(zap)+', ')+'zbývá '+kc(zb)+(r.stav==='odj'?'':' – na místě'):
+  var pozn=g==='mist'?'zaplatí na místě '+kc(ce):g==='zap'?(zb<0?'přeplatek '+kc(-zb):'zaplaceno celé'):g==='cast'?(zal?'záloha přijata, ':'zaplaceno '+kc(zap)+', ')+'zbývá '+kc(zb)+(r.stav==='odj'?'':' – na místě'):
     g==='po'?(r.stav==='odj'?'odjeli, dluží '+kc(zb):chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+'), splatnost '+KR(spl):'záloha '+kc(zal)+' měla přijít do '+KR(spl)):
     chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+')'+(spl?' do '+KR(spl):''):p&&p.stav==='ceka'?'záloha '+kc(zal)+' do '+KR(spl):zal?'záloha '+kc(zal):'čeká se celá částka '+kc(ce);
   return {g:g,cena:ce,ozn:ozn,banka:banka,zap:zap,zb:zb,zal:zal,spl:spl,L:L,pozn:pozn,pre:zb<0}}
-var SKUP=[['ceka','Čeká na platbu','se zálohou čeká jen záloha, bez zálohy celá částka','c-ceka'],['po','Nezaplaceno','po splatnosti nebo odjeli a dluží','c-po'],['cast','Zaplacena záloha','v pořádku – zbytek se doplácí na místě','c-cast'],['zap','Zaplaceno','vše uhrazeno','c-zap']];
+var SKUP=[['ceka','Čeká na platbu','záloha nebo platba převodem, která má přijít předem','c-ceka'],['mist','Platí na místě','bez zálohy – celou částku zaplatí při příjezdu','c-mist'],['po','Nezaplaceno','po splatnosti nebo odjeli a dluží','c-po'],['cast','Zaplacena záloha','v pořádku – zbytek se doplácí na místě','c-cast'],['zap','Zaplaceno','vše uhrazeno','c-zap']];
 var aktivni=function(r){return r.stav!=='zru'&&r.stav!=='blk'&&(+r.cena||0)>0};
 
 /* ---------------- návrhy: komu platba nejspíš patří ---------------- */
@@ -99,7 +100,7 @@ P.navrh=function(p){return (D.nast&&D.nast.navrhy===false)?null:navrhy(p,1)[0]||
 
 /* ---------------- malé kousky HTML ---------------- */
 var chip=function(g,t){return '<span class="kp-chip '+g+'">'+t+'</span>'};
-var SKN={ceka:'Čeká na platbu',po:'Nezaplaceno',cast:'Záloha zaplacena',zap:'Zaplaceno'};
+var SKN={ceka:'Čeká na platbu',mist:'Platí na místě',po:'Nezaplaceno',cast:'Záloha zaplacena',zap:'Zaplaceno'};
 var stavChip=function(s){return chip('c-'+s.g,SKN[s.g]+(s.pre?' · přeplatek':''))};
 var bar=function(s){var pr=s.cena?Math.max(0,Math.min(100,Math.round(s.zap/s.cena*100))):0;return '<span class="kp-bar '+s.g+'" role="img" aria-label="Zaplaceno '+pr+' %"><i style="width:'+pr+'%"></i></span>'};
 var platbaStav=function(p){
@@ -147,10 +148,10 @@ function prehled(body,m){
   var sum=function(L,k){return L.reduce(function(s,x){return s+Math.max(0,x.s[k])},0)};
   var prijMes=D.platby.filter(function(p){return p.castka>0&&p.datum.slice(0,7)===mes}).reduce(function(s,p){return s+p.castka},0),
     nesp=D.platby.filter(function(p){return p.stav==='nova'&&p.castka>0});
-  G.ceka.sort(function(a,b){return (a.s.spl||a.r.od||'')<(b.s.spl||b.r.od||'')?-1:1});G.po.sort(function(a,b){return (a.s.spl||a.r.do||'')<(b.s.spl||b.r.do||'')?-1:1});
+  G.ceka.sort(function(a,b){return (a.s.spl||a.r.od||'')<(b.s.spl||b.r.od||'')?-1:1});G.mist.sort(function(a,b){return (a.r.od||'')<(b.r.od||'')?-1:1});G.po.sort(function(a,b){return (a.s.spl||a.r.do||'')<(b.s.spl||b.r.do||'')?-1:1});
   G.cast.sort(function(a,b){return (a.r.od||'')<(b.r.od||'')?-1:1});G.zap.sort(function(a,b){return (a.r.od||'')>(b.r.od||'')?-1:1});
   body.innerHTML='<div class="kp-kpi">'+
-    '<div class="kp-k k-ceka"><b>'+G.ceka.length+'</b><span>Čeká na platbu<small>'+kc(sum(G.ceka,'zb'))+'</small></span></div>'+
+    '<div class="kp-k k-ceka"><b>'+G.ceka.length+'</b><span>Čeká na platbu<small>'+kc(sum(G.ceka,'zb'))+(G.mist.length?' · '+G.mist.length+' platí na místě ('+kc(sum(G.mist,'zb'))+')':'')+'</small></span></div>'+
     '<div class="kp-k k-po"><b>'+G.po.length+'</b><span>Nezaplaceno<small>'+kc(sum(G.po,'zb'))+' po splatnosti</small></span></div>'+
     '<div class="kp-k k-zap"><b>'+(G.zap.length+G.cast.length)+'</b><span>Zaplaceno<small>'+G.zap.length+' celé · '+G.cast.length+' záloha</small></span></div>'+
     '<button type="button" class="kp-k k-nesp" data-tab="pohyby" data-pf="nesp" title="Zobrazit nespárované platby"><b>'+nesp.length+'</b><span>Nespárované platby<small>přijato tento měsíc '+kc(prijMes)+'</small></span></button>'+
