@@ -24,7 +24,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # automatické testy (testy.yml) – když neprojdou, nic se nenahraje
+  testy:
+    uses: ./.github/workflows/testy.yml
+
   deploy:
+    needs: testy
     runs-on: ubuntu-latest
     steps:
       - name: Stáhnout repozitář

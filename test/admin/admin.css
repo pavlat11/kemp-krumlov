@@ -877,7 +877,7 @@ div.pv-s{cursor:default}
 .pct-r>span:first-child{display:flex;flex-direction:column}.pct-r small{font-weight:500;color:var(--mut);font-size:12px}
 .pct-s{display:flex;align-items:center;gap:6px}.pct-s .inp{width:66px;text-align:center;padding:8px 4px}
 .pct-s button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:18px;font-weight:700;cursor:pointer;color:var(--deep)}
-.pct-s small{min-width:34px}.pct-q{display:flex;gap:6px;margin-top:4px}.pct-e{color:#b3261e;font-weight:700;font-size:13.5px;min-height:1em;margin:6px 0 0}
+.pct-s small{min-width:34px;white-space:nowrap}.pct-nad{margin:-2px 0 6px;color:#8a4f08;font-weight:700;font-size:13px;text-align:right}.pct-q{display:flex;gap:6px;margin-top:4px}.pct-e{color:#b3261e;font-weight:700;font-size:13.5px;min-height:1em;margin:6px 0 0}
 .rfl-p{margin:0 0 10px;font-size:13px}
 
 /* ceník rozdělený do bloků */

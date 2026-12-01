@@ -146,8 +146,10 @@ function rezDiff(v){
   a.forEach(function(r){if(!r||!r.id)return;var j=JSON.stringify(r);nove[r.id]=j;if(snapRez[r.id]!==j)up.push(r)});
   Object.keys(snapRez).forEach(function(id){if(!(id in nove))sm.push(id)});
   if(!up.length&&!sm.length)return;
-  var stare=snapRez;
-  xhr('POST','rez',{upsert:up,smaz:sm});snapRez=nove;zapsano=Date.now();
+  var stare=snapRez,zk={};
+  /* verze, ze které úprava vychází – server odmítne přepsat změnu z jiného zařízení */
+  up.forEach(function(r){if(stare[r.id])try{zk[r.id]=JSON.parse(stare[r.id])}catch(e){}});
+  xhr('POST','rez',{upsert:up,smaz:sm,zaklad:zk});snapRez=nove;zapsano=Date.now();
   setTimeout(function(){up.forEach(function(r){var o=null;try{o=stare[r.id]?JSON.parse(stare[r.id]):null}catch(e){}if(o)prechod(o,r)})},0)}
 /* e-mail hostovi podle změny stavu (stejně jako v Rezervace → Nastavení → Šablony e-mailů) */
 function prechod(o,r){
@@ -175,7 +177,9 @@ function zapis(k,v){
 var pelaT=0;function pelaObnov(){clearTimeout(pelaT);pelaT=setTimeout(function(){try{fetch('https://www.pe-la.cz/?obnovit='+Date.now(),{mode:'no-cors',cache:'no-store'}).catch(function(){})}catch(e){}},1500)}
 function chyt(k,v){
   try{zapis(k,v)}catch(e){
-    if(e.kod===401)odhlasen();else S.upozorni('Změnu se nepodařilo uložit na server: '+e.message);
+    if(e.kod===401)odhlasen();
+    else if(e.kod===409||e.kod===403)S.upozorni(e.message,e.kod===409?['Obnovit stránku',function(){location.reload()}]:null,true);
+    else S.upozorni('Změnu se nepodařilo uložit na server: '+e.message);
     throw e}}
 
 /* ---------- nová rezervace a storno (web i administrace) ---------- */
@@ -243,17 +247,20 @@ function obnov(){
   if(!S.prihlasen||document.hidden)return;var start=Date.now();S.autoMaily();
   S.get('zmeny','&rev='+S.rev).then(function(d){
     if(!d||zapsano>start)return;/* mezitím jsme sami něco zapsali – zkusí se příště */
-    var zm=false;
+    var zm=false,nw=[];
     Object.keys(d.kv||{}).forEach(function(k){var v=d.kv[k];if(v==null){if(rget(k)!=null){rdel(k);zm=true}}else if(rget(k)!==v){rset(k,v);zm=true}});
     if((d.rez&&d.rez.length)||(d.smaz&&d.smaz.length)){
       var a;try{a=JSON.parse(rget('rezervace')||'[]')||[]}catch(e){a=[]}
       var m={};a.forEach(function(r){if(r&&r.id)m[r.id]=r});
-      (d.rez||[]).forEach(function(r){var j=JSON.stringify(r);if(!m[r.id]||JSON.stringify(m[r.id])!==j){m[r.id]=r;zm=true}snapRez[r.id]=j});
+      (d.rez||[]).forEach(function(r){var j=JSON.stringify(r);if(!m[r.id]&&r.zdroj==='web'&&!r.spoj)nw.push(r);if(!m[r.id]||JSON.stringify(m[r.id])!==j){m[r.id]=r;zm=true}snapRez[r.id]=j});
       (d.smaz||[]).forEach(function(id){if(m[id]){delete m[id];zm=true}delete snapRez[id]});
       if(zm)rset('rezervace',JSON.stringify(Object.keys(m).map(function(id){return m[id]})))}
     S.rev=d.rev;
-    if(zm){try{window.dispatchEvent(new CustomEvent('kk-zmeny'))}catch(e){}
-      if(ADMIN)S.upozorni('Někdo jiný mezitím změnil data. Obnovte stránku, ať vidíte aktuální stav.',['Obnovit',function(){location.reload()}],true)}
+    if(zm){try{window.dispatchEvent(new CustomEvent('kk-zmeny',{detail:{noveWeb:nw}}))}catch(e){}
+      /* nová rezervace z webu – obsluha i správce to vidí hned (i v aplikaci na telefonu) */
+      var dt=function(x){var p=String(x||'').split('-');return p.length===3?(+p[2])+'. '+(+p[1])+'.':''};
+      if(ADMIN&&nw.length)S.upozorni((nw.length>1?nw.length+' nové rezervace z webu: ':'Nová rezervace z webu: ')+nw.slice(0,3).map(function(r){return (r.cislo||'')+' '+(r.jmeno||'')+(r.od?' ('+dt(r.od)+(r.do&&r.do!==r.od?'–'+dt(r.do):'')+')':'')}).join(', ')+'. Obnovte stránku, ať ji vidíte.',['Obnovit',function(){location.reload()}],'ok');
+      else if(ADMIN)S.upozorni('Někdo jiný mezitím změnil data. Obnovte stránku, ať vidíte aktuální stav.',['Obnovit',function(){location.reload()}],true)}
   }).catch(function(){})}
 
 /* ---------- start ---------- */

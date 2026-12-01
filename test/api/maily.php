@@ -88,9 +88,9 @@ function kk_m_zaloha_ucet() { $z = kk_rnast()['zaloha'] ?? []; return (string) (
 
 /* dosadí údaje rezervace do šablony (port KKR.dosad) */
 function kk_dosad($txt, $r, $j) {
-  $W = ['cs' => ['ch' => 'Chatka', 'ps' => 'Podsadový stan', 'st' => 'vlastní stan', 'kr' => 'karavan', 'n' => ['noc', 'noci', 'nocí'], 'd' => 'dosp.', 'k' => ['dítě', 'děti', 'dětí'], 'pop' => 'poptávka', 'pot' => 'rezervace'],
-        'en' => ['ch' => 'Cabin', 'ps' => 'Tent on platform', 'st' => 'own tent', 'kr' => 'caravan', 'n' => ['night', 'nights', 'nights'], 'd' => 'adults', 'k' => ['child', 'children', 'children'], 'pop' => 'inquiry', 'pot' => 'booking'],
-        'de' => ['ch' => 'Hütte', 'ps' => 'Zelt auf Podest', 'st' => 'eigenes Zelt', 'kr' => 'Wohnwagen', 'n' => ['Nacht', 'Nächte', 'Nächte'], 'd' => 'Erw.', 'k' => ['Kind', 'Kinder', 'Kinder'], 'pop' => 'Anfrage', 'pot' => 'Reservierung']][$j] ?? [];
+  $W = ['cs' => ['ch' => 'Chatka', 'ps' => 'Podsadový stan', 'st' => 'vlastní stan', 'kr' => 'karavan', 'n' => ['noc', 'noci', 'nocí'], 'd' => ['dosp.', 'dosp.', 'dosp.'], 'k' => ['dítě', 'děti', 'dětí'], 'pop' => 'poptávka', 'pot' => 'rezervace'],
+        'en' => ['ch' => 'Cabin', 'ps' => 'Tent on platform', 'st' => 'own tent', 'kr' => 'caravan', 'n' => ['night', 'nights', 'nights'], 'd' => ['adult', 'adults', 'adults'], 'k' => ['child', 'children', 'children'], 'pop' => 'inquiry', 'pot' => 'booking'],
+        'de' => ['ch' => 'Hütte', 'ps' => 'Zelt auf Podest', 'st' => 'eigenes Zelt', 'kr' => 'Wohnwagen', 'n' => ['Nacht', 'Nächte', 'Nächte'], 'd' => ['Erw.', 'Erw.', 'Erw.'], 'k' => ['Kind', 'Kinder', 'Kinder'], 'pop' => 'Anfrage', 'pot' => 'Reservierung']][$j] ?? [];
   $nc = !empty($r['od']) && !empty($r['do']) ? count(kk_noci($r['od'], $r['do'])) : 0; $o = (array) ($r['osoby'] ?? []);
   $dt = (int) kk_n($o['dite'] ?? 0) + (int) kk_n($o['zak'] ?? 0);
   $mi = [];
@@ -110,10 +110,10 @@ function kk_dosad($txt, $r, $j) {
     'jmeno' => (string) ($r['jmeno'] ?? ''), 'cislo' => (string) ($r['cislo'] ?? ''), 'od' => kk_m_f($r['od'] ?? ''), 'do' => kk_m_f($r['do'] ?? ''),
     'noci' => $nc ? $nc . ' ' . kk_m_p($nc, $W['n']) : (['cs' => 'bez noclehu', 'en' => 'no overnight stay', 'de' => 'ohne Übernachtung'][$j] ?? 'bez noclehu'),
     'mista' => implode(', ', $mi),
-    'osoby' => $j === 'cs' ? kk_m_osoby_cs($o) : ((int) kk_n($o['dosp'] ?? 0)) . ' ' . $W['d'] . ($dt ? ', ' . $dt . ' ' . kk_m_p($dt, $W['k']) : ''),
+    'osoby' => $j === 'cs' ? kk_m_osoby_cs($o) : ((int) kk_n($o['dosp'] ?? 0)) . ' ' . kk_m_p((int) kk_n($o['dosp'] ?? 0), $W['d']) . ($dt ? ', ' . $dt . ' ' . kk_m_p($dt, $W['k']) : ''),
     'cena' => kk_m_kc($cena), 'lode' => kk_m_lode_txt($r['lode'] ?? null, $j), 'doprava' => kk_m_doprava_vse($r, $j),
     'zaloha' => kk_m_kc($zal), 'splatnost' => kk_m_f($pl['splatnost'] ?? ''), 'doplatek' => $zal && $cena > $zal ? kk_m_kc($cena - $zal) : '',
-    'ucet' => kk_m_zaloha_ucet(), 'vs' => preg_replace('/\D/', '', (string) ($r['cislo'] ?? '')), 'telefon' => (string) ($r['telefon'] ?? ''), 'email' => (string) ($r['email'] ?? ''),
+    'ucet' => kk_m_ucet_txt($j), 'vs' => preg_replace('/\D/', '', (string) ($r['cislo'] ?? '')), 'telefon' => (string) ($r['telefon'] ?? ''), 'email' => (string) ($r['email'] ?? ''),
     'zprava' => ($r['zprava'] ?? '') !== '' ? $r['zprava'] : '–', 'stav' => ($r['stav'] ?? '') === 'pop' ? $W['pop'] : $W['pot'], 'prijezd' => (string) ($r['prijezd'] ?? ''),
     'odvoz' => !empty($r['doprava']['misto']) && $r['doprava']['misto'] !== 'kemp' ? ($r['doprava']['cas'] ?? '') . ' · ' . kk_m_misto_n($r['doprava']['misto']) : '',
     'navoz' => !empty($r['lode']) && kk_m_lode_pocet($r['lode']) ? kk_m_kc(kk_m_navoz($r['lode'], !empty($r['doprava']))) : '',
@@ -176,6 +176,19 @@ function kk_email_html($t, $j, $predmet, $text, $r, $extra = '') {
 }
 
 /* QR platba (SPAYD) – stejná jako v prohlížeči (S.qrPlatba) */
+/* BIC (SWIFT) podle kódu banky – pro platby ze zahraničí */
+function kk_bic_cz($iban) {
+  $B = ['0100' => 'KOMBCZPP', '0300' => 'CEKOCZPP', '0600' => 'AGBACZPP', '0710' => 'CNBACZPP', '0800' => 'GIBACZPX', '2010' => 'FIOBCZPP', '2700' => 'BACXCZPP',
+        '3030' => 'AIRACZPP', '5500' => 'RZBCCZPP', '6210' => 'BREXCZPP', '6100' => 'EQBKCZPP', '2060' => 'CITFCZPP', '5800' => 'JTBPCZPP', '6800' => 'VBOECZ2X'];
+  return $B[substr((string) $iban, 4, 4)] ?? '';
+}
+/* účet pro e-mail: česky jen číslo účtu, pro cizince i IBAN, BIC a upozornění, že se platí v Kč */
+function kk_m_ucet_txt($j) {
+  $u = kk_m_zaloha_ucet(); if ($u === '' || $j === 'cs') return $u;
+  $ib = kk_iban_cz($u); $bic = $ib ? kk_bic_cz($ib) : '';
+  $T = ['en' => ['in Czech crowns (CZK)', 'please pay in CZK – any bank fees are paid by the sender'], 'de' => ['in tschechischen Kronen (CZK)', 'bitte in CZK zahlen – eventuelle Bankgebühren trägt der Absender']][$j] ?? ['CZK', 'CZK'];
+  return $u . ($ib ? ' · IBAN ' . trim(chunk_split($ib, 4, ' ')) . ($bic ? ' · BIC/SWIFT ' . $bic : '') : '') . ' (' . $T[1] . ')';
+}
 function kk_iban_cz($u) {
   $u = strtoupper(preg_replace('/\s/', '', (string) $u)); if (preg_match('/^CZ\d{22}$/', $u)) return $u;
   if (!preg_match('/^(?:(\d{1,6})-)?(\d{2,10})\/(\d{4})$/', $u, $m)) return '';

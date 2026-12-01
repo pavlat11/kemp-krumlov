@@ -69,7 +69,7 @@ function jmena(){vyb=null;pin='';casovac(0);$('#pkpod').textContent='Ťukněte n
     var t=e.target.closest('[data-i]');if(t)pinObr(D.lide[+t.dataset.i])}}
 
 /* ---------- PIN ---------- */
-function pinObr(u,hlaska){vyb=u;pin='';casovac(30000);$('#pkpod').textContent=u.jmeno;
+function pinObr(u,hlaska){if(u.bezPinu)return zprava('Nemáte nastavený PIN',u.jmeno+' zatím nemá PIN pro píchačku. Požádejte správce – nastaví ho v administraci (Uživatelé → Docházka).','err',u.jmeno);vyb=u;pin='';casovac(30000);$('#pkpod').textContent=u.jmeno;
   box.innerHTML='<div class="pk-pin"><div class="pk-pl"><button type="button" class="pk-b gh" data-zpet>← Zpět na jména</button>'+avatar(u,'pk-av xl')+'<h1>'+esc(u.jmeno)+'</h1><p>Zadejte svůj 4místný PIN</p><div class="pk-dots" aria-label="Zadáno 0 ze 4"><i></i><i></i><i></i><i></i></div><p class="pk-err" role="alert"'+(hlaska?'':' hidden')+'>'+esc(hlaska||'')+'</p></div>'+
     '<div class="pk-kl">'+['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'?' aria-label="Smazat vše"':k==='⌫'?' aria-label="Smazat číslici"':'')+'>'+k+'</button>'}).join('')+'</div></div>';
   box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return jmena();if(t.dataset.k)klavesa(t.dataset.k)}}
@@ -83,6 +83,7 @@ document.addEventListener('keydown',function(e){if(!$('.pk-kl',box))return;if(/^
 function pichni(x){if(zamek)return;zamek=true;var u=vyb;
   req('doch_pichni',Object.assign({uid:u.id,pin:pin},x)).then(function(d){zamek=false;
     if(d.potreba==='volba')return volba(u,d);
+    if(d.potreba==='brzy')return brzy(u,d);
     if(d.potreba==='zapomenuto')return zapomenuto(u,d.smena);
     hotovo(u,d)}).catch(function(e){zamek=false;
     if(e.kod===401){var z=e.d&&e.d.zbyva;pinObr(u,'Špatný PIN.'+(z!=null?' Zbývá '+z+' '+(z===1?'pokus':z<5&&z>1?'pokusy':'pokusů')+', pak se zadávání na 5 minut zablokuje.':''));var w=$('.pk-dots',box);if(w){w.classList.add('chyba');setTimeout(function(){w.classList.remove('chyba')},500)}return}
@@ -93,6 +94,11 @@ function pichni(x){if(zamek)return;zamek=true;var u=vyb;
 function volba(u,d){casovac(30000);
   box.innerHTML='<div class="pk-msg"><p>'+esc(u.jmeno)+' · v práci od '+esc(d.od)+'</p><h1>Co chcete udělat?</h1><div class="pk-vol"><button type="button" class="pk-vb pa" data-a="pauza">Pauza<small>oběd, přestávka</small></button><button type="button" class="pk-vb od" data-a="odchod">Odchod<small>konec směny</small></button></div><button type="button" class="pk-b gh" data-zpet>Zrušit</button></div>';
   box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return jmena();if(t.dataset.a)pichni({akce:t.dataset.a})}}
+
+/* ---------- odchod hned po příchodu (dvojí ťuknutí) ---------- */
+function brzy(u,d){casovac(20000);
+  box.innerHTML='<div class="pk-msg"><p>'+esc(u.jmeno)+' · příchod jste píchli před chvílí ('+esc(d.od)+')</p><h1>Opravdu odcházíte?</h1><div class="pk-vol"><button type="button" class="pk-vb pa" data-zpet>Ne, zůstávám<small>příchod platí</small></button><button type="button" class="pk-vb od" data-a="odchod">Ano, odchod<small>ukončit směnu</small></button></div></div>';
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return zprava('Příchod '+d.od,'Zůstáváte v práci. Hezký den!','pr',u.jmeno);if(t.dataset.a)pichni({akce:'odchod'})}}
 
 /* ---------- zapomenutý odchod ---------- */
 function zapomenuto(u,s){casovac(60000);
