@@ -20,12 +20,23 @@
    ===================================================================== */
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
-const KK_DOCH_SCHEMA = 6;
+const KK_DOCH_SCHEMA = 7;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
 const KK_DOCH_NAST0 = ['pauzy' => false, 'penize' => true, 'uzavreni' => '23:00', 'zaokrouhleni' => 0, 'dppLimit' => 300, 'dppVarovani' => 270];
 const KK_DOCH_UVAZKY = ['DPP', 'DPČ', 'HPP', 'OSVČ'];
+/* profese u směn v rozpisu (výchozí seznam; správce ho mění v Nastavení docházky, uloženo v kk_meta 'dochazka_profese') */
+const KK_DOCH_PROFESE0 = [
+  ['id' => 'recepce', 'nazev' => 'Recepce', 'barva' => '#2F6F9F'],
+  ['id' => 'uklid', 'nazev' => 'Úklid', 'barva' => '#7A5EA8'],
+  ['id' => 'gril', 'nazev' => 'Gril', 'barva' => '#C0532B'],
+  ['id' => 'bar', 'nazev' => 'Bar', 'barva' => '#B0306A'],
+  ['id' => 'bistro', 'nazev' => 'Bistro', 'barva' => '#B7791F'],
+  ['id' => 'lode', 'nazev' => 'Půjčovna lodí', 'barva' => '#1F8A8A'],
+  ['id' => 'udrzba', 'nazev' => 'Údržba', 'barva' => '#5B6B2E'],
+  ['id' => 'vedouci', 'nazev' => 'Vedoucí směny', 'barva' => '#33475B'],
+];
 
 /* ---------------- tabulky ---------------- */
 function kk_doch_db() {
@@ -99,6 +110,7 @@ function kk_doch_instaluj() {
     "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS pichani_profil TINYINT(1) NOT NULL DEFAULT 0",
     "ALTER TABLE kk_dochazka ADD COLUMN IF NOT EXISTS ke_schvaleni TINYINT(1) NOT NULL DEFAULT 0",
     "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS pin_sifra VARCHAR(255) NULL",
+    "ALTER TABLE kk_dochazka_plan ADD COLUMN IF NOT EXISTS profese VARCHAR(40) NULL",
     "CREATE TABLE IF NOT EXISTS kk_dochazka_zadosti (
        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
        user_id VARCHAR(40) NOT NULL,
@@ -119,8 +131,20 @@ function kk_doch_instaluj() {
        KEY kk_dochzd_doch (dochazka_id)) $T",
   ];
   foreach ($sql as $s) $a->exec($s);
+  /* poznámka u směny, která je názvem profese („recepce“, „bar“…), se převede na profesi */
+  $u = $a->prepare("UPDATE kk_dochazka_plan SET profese = ?, poznamka = NULL WHERE profese IS NULL AND LOWER(TRIM(poznamka)) = ?");
+  foreach (kk_doch_profese($a) as $p) $u->execute([$p['id'], mb_strtolower($p['nazev'])]);
   $a->prepare("REPLACE INTO kk_meta (k, v) VALUES ('schema_dochazka', ?)")->execute([(string) KK_DOCH_SCHEMA]);
 }
+/* seznam profesí v pořadí, jak je správce seřadil */
+function kk_doch_profese($db = null) {
+  $db = $db ?: kk_db();
+  try { $j = $db->query("SELECT v FROM kk_meta WHERE k = 'dochazka_profese'")->fetchColumn(); } catch (PDOException $e) { $j = false; }
+  $L = $j ? json_decode($j, true) : null;
+  return is_array($L) && $L ? $L : KK_DOCH_PROFESE0;
+}
+function kk_doch_profese_mapa() { $o = []; foreach (kk_doch_profese() as $p) $o[$p['id']] = $p; return $o; }
+function kk_doch_profese_ok($id) { $id = (string) $id; if ($id === '') return null; $M = kk_doch_profese_mapa(); if (!isset($M[$id])) kk_chyba('Neznámá profese.'); return $id; }
 
 /* ---------------- pomocné ---------------- */
 function kk_doch_ted() { return date('Y-m-d H:i:s'); }
@@ -394,7 +418,7 @@ function kk_doch_pichni($uid, $V, $zdroj) {
    žádosti o úpravu ke schválení a DPP blízko limitu i přes limit.
    Smazání odstraní jen věci těchto lidí (vše s id 'dhdemo…'), skutečných lidí se nic netýká.
    Položky: id, jméno, úvazek, sazba, PIN, smí píchat z profilu, středisko, vzor dnů, směny (střídají se po dnech). */
-const KK_DOCH_DEMO_V = 3;   /* zvýšit = ukázka se po nasazení jednou sama obnoví (u správce v Docházce) */
+const KK_DOCH_DEMO_V = 4;   /* zvýšit = ukázka se po nasazení jednou sama obnoví (u správce v Docházce) */
 const KK_DOCH_DEMO = [
   ['dhdemo1',  'Jana Nováková (ukázka)',       'DPP', 180, '1357', 1, 'recepce',        '2z3',    [['14:00', '22:00'], ['07:00', '15:00'], ['07:00', '15:00'], ['07:00', '15:00']]],
   ['dhdemo2',  'Petr Dvořák (ukázka)',         'DPČ', 190, '2468', 0, 'bar',            '2z3',    [['14:00', '22:00']]],
@@ -405,7 +429,7 @@ const KK_DOCH_DEMO = [
   ['dhdemo7',  'Eva Černá (ukázka)',           'DPČ', 185, '7390', 0, 'úklid',          'po-so',  [['08:00', '14:00']]],
   ['dhdemo8',  'Jakub Veselý (ukázka)',        'DPP', 175, '8264', 0, 'půjčovna lodí',  'vikend', [['09:00', '18:00']]],
   ['dhdemo9',  'Tereza Horáková (ukázka)',     'DPP', 180, '9417', 1, 'bar',            '2z3',    [['15:00', '23:00'], ['16:00', '23:00']]],
-  ['dhdemo10', 'Ondřej Němec (ukázka)',        'DPČ', 195, '1593', 0, 'bar',            'obden',  [['14:00', '22:00']]],
+  ['dhdemo10', 'Ondřej Němec (ukázka)',        'DPČ', 195, '1593', 0, 'gril',           'obden',  [['14:00', '22:00']]],
   ['dhdemo11', 'Kateřina Marková (ukázka)',    'HPP', 215, '2706', 0, 'recepce',        'po-pa',  [['07:00', '15:00']]],
   ['dhdemo12', 'Lukáš Pokorný (ukázka)',       'DPP', 170, '3815', 0, 'půjčovna lodí',  '2z3',    [['09:00', '17:00'], ['10:00', '18:00']]],
   ['dhdemo13', 'Barbora Pospíšilová (ukázka)', 'DPP', 165, '4928', 0, 'úklid',          'obden',  [['08:00', '13:00']]],
@@ -417,7 +441,7 @@ const KK_DOCH_DEMO = [
   ['dhdemo19', 'Adéla Sedláčková (ukázka)',    'DPP', 165, '1648', 0, 'bar',            'vikend', [['16:00', '23:00']]],
   ['dhdemo20', 'Vojtěch Doležal (ukázka)',     'DPP', 170, '2759', 0, 'půjčovna lodí',  'obden',  [['09:00', '17:00']]],
   ['dhdemo21', 'Kristýna Zemanová (ukázka)',   'DPČ', 180, '3861', 1, 'úklid',          '2z3',    [['07:00', '13:00'], ['09:00', '15:00']]],
-  ['dhdemo22', 'Matěj Kolář (ukázka)',         'DPP', 170, '4972', 0, 'bistro',         'vikend', [['10:00', '20:00']]],
+  ['dhdemo22', 'Matěj Kolář (ukázka)',         'DPP', 170, '4972', 0, 'gril',           'vikend', [['10:00', '20:00']]],
   ['dhdemo23', 'Anna Navrátilová (ukázka)',    'DPP', 165, '5083', 0, 'recepce',        'obden',  [['15:00', '22:00'], ['07:00', '14:00']]],
   ['dhdemo24', 'Roman Čermák (ukázka)',        'HPP', 210, '6194', 0, 'údržba',         'po-pa',  [['06:30', '15:00']]],
 ];
@@ -468,7 +492,9 @@ function kk_doch_demo_vloz_data($ja) {
   }
   $pon = strtotime('monday this week', $tedTs);
   $od = strtotime('-35 days', $pon); $do = strtotime('+28 days', $pon);   /* 5 týdnů zpět, rozpis na tento a další 3 týdny */
-  $insP = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  $insP = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, profese, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  $PRF = ['recepce' => 'recepce', 'bar' => 'bar', 'bistro' => 'bistro', 'gril' => 'gril', 'půjčovna lodí' => 'lode', 'úklid' => 'uklid', 'údržba' => 'udrzba', 'vedoucí směny' => 'vedouci'];
+  $Mp = kk_doch_profese_mapa();
   $insD = $db->prepare("INSERT INTO kk_dochazka (user_id, prichod, odchod, stav, zdroj, poznamka, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
   $ted = kk_doch_ted(); $n = 0;
   $sn = function ($pri, $odc, $stav = 'ok', $zdroj = 'recepce', $pozn = null) { return ['prichod' => $pri, 'odchod' => $odc, 'pauza_min' => 0, 'stav' => $stav, 'zdroj' => $zdroj, 'poznamka' => $pozn, 'pauzy' => []]; };
@@ -506,7 +532,8 @@ function kk_doch_demo_vloz_data($ja) {
       $rano = $den === $dnes && isset($dnesRano[$u[0]]);
       if (!$ma && !$rano) continue;
       $sab = $rano ? [$dnesRano[$u[0]], $ranoDo] : $u[8][$i % count($u[8])];
-      $insP->execute([$u[0], $den, $sab[0] . ':00', $sab[1] . ':00', $u[6], $ja['id'], $ted, $ted]);
+      $pr = $PRF[$u[6]] ?? null; if ($pr && !isset($Mp[$pr])) $pr = null;
+      $insP->execute([$u[0], $den, $sab[0] . ':00', $sab[1] . ':00', $pr ? null : $u[6], $pr, $ja['id'], $ted, $ted]);
       $a = strtotime("$den {$sab[0]}"); $b = strtotime("$den {$sab[1]}");
       if ($den > $dnes) continue;
       if ($den === $dnes) {                                   /* dnes: kdo už měl začít, je v práci; pár lidí nepřišlo nebo přišlo pozdě */
@@ -582,14 +609,18 @@ function kk_doch_demo_vloz_data($ja) {
 function kk_doch_plan($od, $do, $uid = null) {
   $s = kk_doch_db()->prepare("SELECT * FROM kk_dochazka_plan WHERE den >= ? AND den < ?" . ($uid ? " AND user_id = ?" : "") . " ORDER BY den, od");
   $s->execute($uid ? [$od, $do, $uid] : [$od, $do]);
-  $o = [];
+  $o = []; $M = kk_doch_profese_mapa();
   foreach ($s->fetchAll() as $r) {
     $a = strtotime($r['den'] . ' ' . $r['od']); $b = strtotime($r['den'] . ' ' . $r['do_']); if ($b <= $a) $b += 86400;
+    $pr = $r['profese'] ?? null; $px = $pr && isset($M[$pr]) ? $M[$pr] : null;
+    /* poznamka = popisek pro zobrazení (profese · poznámka), pozn = jen poznámka */
     $o[] = ['id' => (int) $r['id'], 'uid' => $r['user_id'], 'den' => $r['den'], 'od' => date('G:i', $a), 'do' => date('G:i', $b),
-            'min' => (int) (($b - $a) / 60), 'poznamka' => (string) $r['poznamka']];
+            'min' => (int) (($b - $a) / 60), 'profese' => $px ? $pr : null, 'profeseNazev' => $px ? $px['nazev'] : null, 'barva' => $px ? $px['barva'] : null,
+            'pozn' => (string) $r['poznamka'], 'poznamka' => implode(' · ', array_filter([$px ? $px['nazev'] : null, (string) $r['poznamka']]))];
   }
   return $o;
 }
+function kk_doch_profese_pouziti() { $o = []; foreach (kk_doch_db()->query("SELECT profese, COUNT(*) n FROM kk_dochazka_plan WHERE profese IS NOT NULL GROUP BY profese")->fetchAll() as $r) $o[$r['profese']] = (int) $r['n']; return (object) $o; }
 function kk_doch_hm_ok($s) { return is_string($s) && preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $s) ? str_pad($s, 5, '0', STR_PAD_LEFT) . ':00' : null; }
 
 /* =====================================================================
@@ -1037,13 +1068,38 @@ function kk_doch($A, $POST) {
     $z = [];
     foreach ($db->query("SELECT id, nazev, vytvoril, user_id, created_at, posledni FROM kk_dochazka_zarizeni ORDER BY id")->fetchAll() as $x) $z[] = $x;
     $tento = kk_doch_zarizeni();
-    kk_out(['nast' => $nast, 'zarizeni' => $z, 'tentoId' => $tento ? (int) $tento['id'] : null, 'demo' => kk_doch_demo_je(), 'demoN' => count(KK_DOCH_DEMO)]);
+    kk_out(['nast' => $nast, 'zarizeni' => $z, 'tentoId' => $tento ? (int) $tento['id'] : null, 'demo' => kk_doch_demo_je(), 'demoN' => count(KK_DOCH_DEMO), 'profese' => kk_doch_profese(), 'profesePouziti' => kk_doch_profese_pouziti()]);
 
   case 'doch_zarizeni_smaz':
     if (!$POST) kk_chyba('POST', 405);
     kk_spravce();
     $db->prepare("DELETE FROM kk_dochazka_zarizeni WHERE id = ?")->execute([(int) ($V['id'] ?? 0)]);
     kk_out(['ok' => true]);
+
+  /* ---------- profese u směn (seznam spravuje jen správce) ---------- */
+  case 'doch_profese':
+    if (!$POST) { kk_doch_admin(); kk_out(['profese' => kk_doch_profese(), 'pouziti' => kk_doch_profese_pouziti()]); }
+    kk_spravce();
+    $stare = kk_doch_profese_mapa(); $nove = []; $ids = [];
+    foreach ((array) ($V['profese'] ?? []) as $x) {
+      $nazev = mb_substr(trim((string) ($x['nazev'] ?? '')), 0, 40);
+      if ($nazev === '') kk_chyba('Každá profese musí mít název.');
+      $barva = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($x['barva'] ?? '')) ? strtoupper($x['barva']) : '#33475B';
+      $id = (string) ($x['id'] ?? '');
+      if (!isset($stare[$id])) {   /* nová: id z názvu bez diakritiky */
+        $z = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nazev) ?: ''), '-')) ?: 'profese';
+        $z = substr($z, 0, 30); $id = $z; for ($i = 2; isset($ids[$id]) || isset($stare[$id]); $i++) $id = $z . '-' . $i;
+      }
+      if (isset($ids[$id])) continue;
+      $ids[$id] = 1; $nove[] = ['id' => $id, 'nazev' => $nazev, 'barva' => $barva];
+    }
+    if (!$nove) kk_chyba('Nechte aspoň jednu profesi.');
+    if (count($nove) > 40) kk_chyba('Nejvýš 40 profesí.');
+    /* odebraná profese: u směn zůstane její název jako poznámka */
+    $u = $db->prepare("UPDATE kk_dochazka_plan SET poznamka = COALESCE(NULLIF(poznamka, ''), ?), profese = NULL WHERE profese = ?");
+    foreach ($stare as $id => $p) if (!isset($ids[$id])) $u->execute([$p['nazev'], $id]);
+    $db->prepare("REPLACE INTO kk_meta (k, v) VALUES ('dochazka_profese', ?)")->execute([json_encode($nove, JSON_UNESCAPED_UNICODE)]);
+    kk_out(['ok' => true, 'profese' => $nove, 'pouziti' => kk_doch_profese_pouziti()]);
 
   /* ---------- ukázková data (jen správce) ---------- */
   case 'doch_demo':
@@ -1057,7 +1113,7 @@ function kk_doch($A, $POST) {
 
   /* ---------- ROZPIS SMĚN ---------- */
   case 'doch_plan':
-    kk_doch_admin();
+    kk_doch_demo_aktualizuj(kk_doch_admin());
     $od = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['od'] ?? '')) ? $_GET['od'] : date('Y-m-d', strtotime('monday this week'));
     $dny = max(1, min(42, (int) ($_GET['dny'] ?? 7)));
     $do = date('Y-m-d', strtotime("+$dny days", strtotime($od)));
@@ -1069,13 +1125,14 @@ function kk_doch($A, $POST) {
     $rok = (int) substr($od, 0, 4); $dp = kk_doch_dpp($rok, $nast); $D = [];
     foreach (kk_doch_lide(true) as $u) if ($u['uvazek'] === 'DPP') $D[] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'min' => $dp[$u['id']] ?? 0];
     usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
-    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok]);
+    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok, 'profese' => kk_doch_profese()]);
 
   case 'doch_plan_uloz':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_doch_admin();
     $id = (int) ($V['id'] ?? 0);
     $pozn = mb_substr(trim((string) ($V['poznamka'] ?? '')), 0, 190) ?: null;
+    $prof = kk_doch_profese_ok($V['profese'] ?? '');
     $ted = kk_doch_ted();
     /* jednotlivé směny: [{den, od, do}] – každý den může mít jiný čas (starší tvar: dny + společné od/do) */
     $S = [];
@@ -1091,17 +1148,17 @@ function kk_doch($A, $POST) {
       if (!$id && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $x[0])) kk_chyba('Neplatný den.');
     } unset($x);
     if ($id) {
-      $db->prepare("UPDATE kk_dochazka_plan SET od = ?, do_ = ?, poznamka = ?, updated_at = ? WHERE id = ?")->execute([$S[0][1], $S[0][2], $pozn, $ted, $id]);
+      $db->prepare("UPDATE kk_dochazka_plan SET od = ?, do_ = ?, poznamka = ?, profese = ?, updated_at = ? WHERE id = ?")->execute([$S[0][1], $S[0][2], $pozn, $prof, $ted, $id]);
       kk_out(['ok' => true]);
     }
     $uid = (string) ($V['uid'] ?? '');
     if (!kk_uzivatel($uid)) kk_chyba('Vyberte, o koho jde.');
     if (!$S) kk_chyba('Vyberte aspoň jeden den.');
     if (count($S) > 62) kk_chyba('Najednou nejvýš 62 dní.');
-    $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, profese, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     $je = $db->prepare("SELECT COUNT(*) FROM kk_dochazka_plan WHERE user_id = ? AND den = ? AND od = ?");
     $n = 0; $pres = 0;
-    foreach ($S as $x) { $je->execute([$uid, $x[0], $x[1]]); if ((int) $je->fetchColumn()) { $pres++; continue; } $ins->execute([$uid, $x[0], $x[1], $x[2], $pozn, $ja['id'], $ted, $ted]); $n++; }
+    foreach ($S as $x) { $je->execute([$uid, $x[0], $x[1]]); if ((int) $je->fetchColumn()) { $pres++; continue; } $ins->execute([$uid, $x[0], $x[1], $x[2], $pozn, $prof, $ja['id'], $ted, $ted]); $n++; }
     if (!$n) kk_chyba(count($S) > 1 ? 'Tyto směny už v rozpisu jsou.' : 'Tuto směnu už v rozpisu má.');
     kk_out(['ok' => true, 'pocet' => $n, 'preskoceno' => $pres]);
 
@@ -1119,13 +1176,13 @@ function kk_doch($A, $POST) {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $z) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $na)) kk_chyba('Neplatný týden.');
     $posun = (int) round((strtotime($na) - strtotime($z)) / 86400);
     $cil = []; foreach (kk_doch_plan($na, date('Y-m-d', strtotime('+7 days', strtotime($na)))) as $p) $cil[$p['uid'] . '|' . $p['den'] . '|' . $p['od']] = 1;
-    $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, profese, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     $n = 0; $ted = kk_doch_ted();
     $s = $db->prepare("SELECT * FROM kk_dochazka_plan WHERE den >= ? AND den < ?"); $s->execute([$z, date('Y-m-d', strtotime('+7 days', strtotime($z)))]);
     foreach ($s->fetchAll() as $r) {
       $d = date('Y-m-d', strtotime("$posun days", strtotime($r['den'])));
       if (isset($cil[$r['user_id'] . '|' . $d . '|' . date('G:i', strtotime($r['od']))])) continue;
-      $ins->execute([$r['user_id'], $d, $r['od'], $r['do_'], $r['poznamka'], $ja['id'], $ted, $ted]); $n++;
+      $ins->execute([$r['user_id'], $d, $r['od'], $r['do_'], $r['poznamka'], $r['profese'] ?? null, $ja['id'], $ted, $ted]); $n++;
     }
     kk_out(['ok' => true, 'pocet' => $n]);
 
