@@ -186,8 +186,6 @@ button.dh-tile{cursor:pointer}
 .dh-ost{margin-top:16px;padding:12px 18px}.dh-ost .dh-gh{margin:4px 0}
 .dh-dppc{margin-top:16px}
 @media(max-width:1100px){.dh-3{grid-template-columns:1fr}}
-/* avatar s iniciálami vždy vycentrovaný (obecná pravidla „X span{display:flex;flex-direction:column}“ ho jinak rozbijí) */
-span.dh-av{display:inline-grid!important;place-items:center!important;flex-direction:row;line-height:1;text-align:center;letter-spacing:0;min-width:0}
 /* vytížení podle rezervací v rozpisu směn */
 .dh-pt .dh-vy th small{display:block;color:var(--mut);font-weight:600;font-size:11px}
 .dh-pt tr.dh-vy td{vertical-align:middle;padding:6px 4px;font-size:12px;border-bottom:2px solid var(--line)}
@@ -255,3 +253,19 @@ span.dh-av{display:inline-grid!important;place-items:center!important;flex-direc
 .dh-pto.dh-ptm td{min-width:110px}.dh-pto.dh-ptm .dh-sc{min-height:34px;padding:3px}
 .dh-pto.dh-ptm .dh-vyc{align-items:flex-start}
 @media print{.dh-pto .dh-vyo,.dh-pto .dh-dno{position:static}}
+/* iniciály v kolečku vždy přesně na středu – ve všech oknech docházky; přebije obecná pravidla typu „X>span{display:flex;flex-direction:column}“ */
+span.dh-av,.dh-dlg span.dh-av,.dh-pto span.dh-av{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important;margin:0;line-height:1!important;text-align:center!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;box-sizing:border-box;flex:none!important;font-style:normal;font-variant-numeric:normal;vertical-align:middle}
+/* Nastavení → Lidé v docházce: pevné sloupce, tlačítka vždy pod sebou */
+table.dh-lt{width:100%;min-width:880px;border-collapse:collapse;table-layout:fixed}
+.dh-lt col.c-jm{width:auto}.dh-lt col.c-ev{width:90px}.dh-lt col.c-pr{width:150px}.dh-lt col.c-uv{width:80px}.dh-lt col.c-sz{width:100px}.dh-lt col.c-pin{width:140px}.dh-lt col.c-ak{width:96px}
+.dh-lt th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:left;font-weight:800;padding:0 10px 10px;white-space:nowrap}
+.dh-lt td{padding:10px;border-top:1px solid var(--line);vertical-align:middle;height:58px;box-sizing:border-box}
+.dh-lt tbody tr:hover td{background:#faf8f3}
+.dh-lt th.n,.dh-lt td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dh-lt td.dh-ak{text-align:right;padding-right:0}
+.dh-lt .dh-jm2{display:flex;align-items:center;gap:10px;min-width:0}.dh-lt .dh-jm2 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dh-lt .dh-uv{font-weight:700}
+.dh-lt tr.dh-lne .dh-jm2 b{color:var(--mut)}
+.dh-lt .dh-pc .btn{min-width:92px}
+.dh-lt .dh-pgen{font-size:13px;font-weight:600;color:var(--mut);text-decoration:underline dotted;text-underline-offset:3px}.dh-lt .dh-pgen:hover{color:var(--deep2)}
+.dh-lt .dh-lpin{display:inline-block;min-width:92px;font-size:17px;letter-spacing:.22em;font-variant-numeric:tabular-nums}

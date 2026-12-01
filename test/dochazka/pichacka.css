@@ -144,3 +144,5 @@ td.pk-r0{padding:18px 6px;color:var(--mut)}
 .pk-uch{display:flex;flex-wrap:wrap;gap:8px}.pk-uch button{min-height:48px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:600}
 .pk-uch button.on{background:var(--deep2);border-color:var(--deep2);color:#fff}
 @media(max-width:640px){.pk-u2{grid-template-columns:1fr}.pk-sl li{flex-wrap:wrap}.pk-sd{width:auto}}
+/* iniciály v kolečku vždy přesně na středu – ve všech oknech píchačky (dlaždice, PIN, úprava docházky, rozpis); přebije obecná pravidla typu „X>span{display:flex;flex-direction:column}“ */
+span.pk-av,.pk-uh span.pk-av,.pk-t span.pk-av{display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important;line-height:1!important;text-align:center!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;box-sizing:border-box;flex:none!important;min-width:0}
