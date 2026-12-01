@@ -915,7 +915,9 @@ function kk_doch($A, $POST) {
     /* ?od=RRRR-MM-DD – listování týdny (2 týdny zpět až 10 týdnů dopředu) */
     $pod = date('Y-m-d');
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['od'] ?? '') && strtotime($_GET['od']) && abs(strtotime($_GET['od'] . ' 12:00') - strtotime($pod . ' 12:00')) <= 70 * 86400) $pod = date('Y-m-d', strtotime($_GET['od'] . ' 12:00'));
-    $plan = array_values(array_filter(kk_doch_plan($pod, date('Y-m-d', strtotime('+7 days', strtotime($pod . ' 12:00')))), function ($p) use ($ids) { return in_array($p['uid'], $ids, true); }));
+    /* dny: 7 = týden rozpisu, až 42 = měsíční kalendář na píchačce */
+    $pdny = max(1, min(42, (int) ($_GET['dny'] ?? 7)));
+    $plan = array_values(array_filter(kk_doch_plan($pod, date('Y-m-d', strtotime('+' . $pdny . ' days', strtotime($pod . ' 12:00')))), function ($p) use ($ids) { return in_array($p['uid'], $ids, true); }));
     $plan = array_map(function ($p) { return ['uid' => $p['uid'], 'den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'poznamka' => $p['poznamka'], 'pozn' => $p['pozn'], 'profese' => $p['profese'], 'barva' => $p['barva']]; }, $plan);
     kk_out(['zarizeni' => true, 'nazev' => $z['nazev'], 'osobni' => (bool) $z['user_id'], 'pauzy' => (bool) $nast['pauzy'], 'lide' => $o, 'plan' => $plan, 'planOd' => $pod, 'profese' => array_map(function ($x) { return ['id' => $x['id'], 'nazev' => $x['nazev'], 'barva' => $x['barva']]; }, array_values(kk_doch_profese())), 'planDnes' => array_values(array_map(function ($p) { return ['uid' => $p['uid'], 'den' => $p['den'], 'od' => $p['od'], 'do' => $p['do']]; }, array_filter(kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))), function ($p) use ($ids) { return in_array($p['uid'], $ids, true); }))), 'dnes' => date('Y-m-d'), 'cas' => date('G:i')]);
 
