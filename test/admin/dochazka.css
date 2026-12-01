@@ -505,3 +505,9 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 .dh-prsl li{padding:7px 10px;border-radius:9px;background:var(--stNeBg,#FBE0DD);box-shadow:inset 3px 0 0 var(--stNe,#b42318);font-size:13.5px}
 .dh-prsl button.lnk{text-decoration:none;font:inherit;text-align:left;color:var(--deep2);background:none;border:0;padding:0;cursor:pointer}
 .dh-prsl button.lnk:hover{text-decoration:underline}
+/* + přesně uprostřed: ikona místo znaku písma, bez skrytého popisku, který posouval + nahoru */
+.dh-plx svg{display:block}
+.dh-ptm .dh-plx svg{width:15px;height:15px}
+.dh-pt td.e .dh-plt{display:none!important}
+.dh-t td button.dh-pl{padding:0;margin:0 auto}
+.dh-pt td.e .dh-sc{align-items:center;justify-content:center}
