@@ -394,7 +394,7 @@ function kk_doch_pichni($uid, $V, $zdroj) {
    žádosti o úpravu ke schválení a DPP blízko limitu i přes limit.
    Smazání odstraní jen věci těchto lidí (vše s id 'dhdemo…'), skutečných lidí se nic netýká.
    Položky: id, jméno, úvazek, sazba, PIN, smí píchat z profilu, středisko, vzor dnů, směny (střídají se po dnech). */
-const KK_DOCH_DEMO_V = 2;   /* zvýšit = ukázka se po nasazení jednou sama obnoví (u správce v Docházce) */
+const KK_DOCH_DEMO_V = 3;   /* zvýšit = ukázka se po nasazení jednou sama obnoví (u správce v Docházce) */
 const KK_DOCH_DEMO = [
   ['dhdemo1',  'Jana Nováková (ukázka)',       'DPP', 180, '1357', 1, 'recepce',        '2z3',    [['14:00', '22:00'], ['07:00', '15:00'], ['07:00', '15:00'], ['07:00', '15:00']]],
   ['dhdemo2',  'Petr Dvořák (ukázka)',         'DPČ', 190, '2468', 0, 'bar',            '2z3',    [['14:00', '22:00']]],
@@ -488,6 +488,9 @@ function kk_doch_demo_vloz_data($ja) {
   };
   /* kdo dnes nepřijde, i když má směnu (Tomáš a Jakub), a kdo dnes přišel pozdě */
   $dnesNeprisel = ['dhdemo4', 'dhdemo8', 'dhdemo19']; $dnesPozde = ['dhdemo12' => 18, 'dhdemo21' => 9];
+  /* ranní směna od 6:00, která dnes už skončila (úklid a údržba) – ať jsou dnes vidět i odpracované hodiny a sloupec Odešli */
+  $hod = (int) date('G', $tedTs); $dnesRano = $hod >= 9 ? ['dhdemo7' => '06:00', 'dhdemo13' => '06:30', 'dhdemo16' => '06:00'] : [];
+  $ranoDo = sprintf('%02d:00', min(14, $hod - 1));
 
   foreach (KK_DOCH_DEMO as $k => $u) {
     for ($t = $od, $i = 0; $t < $do; $t = strtotime('+1 day', $t), $i++) {
@@ -499,9 +502,10 @@ function kk_doch_demo_vloz_data($ja) {
         case 'obden':  $ma = ($i + $k) % 2 === 0; break;
         default:       $ma = ($i + $k) % 3 !== 0;            /* 2 ze 3 dnů */
       }
-      if (!$ma) continue;
-      $sab = $u[8][$i % count($u[8])];
       $den = date('Y-m-d', $t);
+      $rano = $den === $dnes && isset($dnesRano[$u[0]]);
+      if (!$ma && !$rano) continue;
+      $sab = $rano ? [$dnesRano[$u[0]], $ranoDo] : $u[8][$i % count($u[8])];
       $insP->execute([$u[0], $den, $sab[0] . ':00', $sab[1] . ':00', $u[6], $ja['id'], $ted, $ted]);
       $a = strtotime("$den {$sab[0]}"); $b = strtotime("$den {$sab[1]}");
       if ($den > $dnes) continue;
@@ -509,7 +513,7 @@ function kk_doch_demo_vloz_data($ja) {
         if (in_array($u[0], $dnesNeprisel, true)) continue;
         $p = isset($dnesPozde[$u[0]]) ? $a + 60 * $dnesPozde[$u[0]] : $jit($a, 5);
         if ($a < $tedTs && $b > $tedTs) { if ($p < $tedTs) $zapis($u[0], $dt($p), null, 'ok', $u[5] ? 'profil' : 'recepce', null); }
-        elseif ($b <= $tedTs) $zapis($u[0], $dt($p), $dt($jit($b, 9)), 'ok', 'recepce', null);
+        elseif ($b <= $tedTs) $zapis($u[0], $dt($p), $dt(min($tedTs - 300, $jit($b, 9))), 'ok', 'recepce', null);
         continue;
       }
       if ($k === 2 && $i === 9) continue;                     /* Lucie: jedna absence proti plánu */
