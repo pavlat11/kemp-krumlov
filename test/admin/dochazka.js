@@ -179,6 +179,8 @@ function vyTxt(v){var t=[];if(v.p)t.push(v.p+' '+skl(v.p,'příjezd','příjezdy
 
 /* ----- rozpis směn: lidé × dny (týden nebo celý měsíc), plán vs. skutečnost ----- */
 var PON=null,PMES=null,PREZ='tyden',PLAN=null;
+/* osy rozpisu: 'lide' = lidé v řádcích, dny ve sloupcích (původní); 'dny' = dny v řádcích, lidé ve sloupcích. Pamatuje si prohlížeč. */
+var OSY=(function(){try{return localStorage.getItem('kk_doch_osy')==='dny'?'dny':'lide'}catch(e){return 'lide'}})();
 var dS=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 var pondeli=function(d){d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
 var posun=function(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -191,27 +193,40 @@ function smeny(b){if(!PON)PON=pondeli(new Date());if(!PMES){var t=new Date();PME
     d.zaznamy.forEach(function(z){var k=z.uid+'|'+z.prichod.slice(0,10);(R[k]=R[k]||[]).push(z)});
     var kon=dny[N-1].d,celP=0,celR=0,sumD={};
     var VY=vytizeni(dny),vyMax=VY?Math.max.apply(null,dny.map(function(x){return VY[x.s].sk}).concat([1])):1;
+    var C={},SP={},SR={};
     var rows=d.lide.map(function(u){var sp=0,sr=0;
       var td=dny.map(function(x){var k=u.id+'|'+x.s,pp=P[k]||[],rr=R[k]||[];
         pp.forEach(function(p){sp+=p.min;sumD[x.s]=(sumD[x.s]||0)+1});rr.forEach(function(z){if(z.pocita||(!z.odchod&&z.stav==='ok'))sr+=z.min});
         return '<td class="'+(x.we?'we ':'')+(x.dnes?'dn':'')+'"><div class="dh-sc">'+pp.map(function(p){return '<button type="button" class="dh-ch" data-pl="'+p.id+'" title="'+esc(p.od+'–'+p.do+(p.poznamka?' · '+p.poznamka:''))+'"><b>'+(mes?kratce(p.od)+'–'+kratce(p.do):p.od+'–'+p.do)+'</b>'+(p.poznamka&&!mes?'<small>'+esc(p.poznamka)+'</small>':'')+'</button>'}).join('')+
           (rr.length?'<span class="dh-sk" title="Skutečnost z docházky">'+rr.map(function(z){return mes?'✓ '+hd(z.min):cas(z.prichod)+'–'+(z.odchod?cas(z.odchod):'…')}).join(', ')+'</span>':'')+
-          '<button type="button" class="dh-pl" data-add="'+esc(u.id)+'|'+x.s+'" aria-label="Přidat směnu: '+esc(u.jmeno)+', '+den(x.s)+'">+</button></div></td>'}).join('');
-      celP+=sp;celR+=sr;
+          '<button type="button" class="dh-pl" data-add="'+esc(u.id)+'|'+x.s+'" aria-label="Přidat směnu: '+esc(u.jmeno)+', '+den(x.s)+'">+</button></div></td>'}).map(function(t,i){C[u.id+'|'+dny[i].s]=t;return t}).join('');
+      celP+=sp;celR+=sr;SP[u.id]=sp;SR[u.id]=sr;
       return '<tr><th class="dh-jm" scope="row"><span class="dh-jm2">'+avatar(u,'dh-av sm')+'<span><b>'+esc(u.jmeno)+'</b><small>'+esc(u.uvazek||'')+'</small></span></span></th>'+td+'<td class="dh-s">'+hd(sp)+' h<small class="dh-sr">'+hd(sr)+' h odprac.</small></td></tr>'}).join('');
     var titul=mes?MES[PMES.getMonth()]+' '+PMES.getFullYear():PON.getDate()+'. '+(PON.getMonth()+1)+'. – '+kon.getDate()+'. '+(kon.getMonth()+1)+'. '+kon.getFullYear();
     var tedJe=mes?dS(PMES)===dS(new Date(new Date().getFullYear(),new Date().getMonth(),1)):dS(PON)===dS(pondeli(new Date()));
     var h='<div class="dh-bar"><div class="seg" role="group" aria-label="Zobrazení rozpisu"><button type="button" data-rez="tyden" aria-pressed="'+!mes+'">Týden</button><button type="button" data-rez="mesic" aria-pressed="'+mes+'">Měsíc</button></div>'+
+      '<div class="seg" role="group" aria-label="Rozložení rozpisu"><button type="button" data-osy="lide" aria-pressed="'+(OSY==='lide')+'" title="Lidé v řádcích, dny ve sloupcích">Lidé v řádcích</button><button type="button" data-osy="dny" aria-pressed="'+(OSY==='dny')+'" title="Dny v řádcích, lidé ve sloupcích">Dny v řádcích</button></div>'+
       '<button type="button" class="btn ic gh" data-pos="-1" aria-label="'+(mes?'Předchozí měsíc':'Předchozí týden')+'">‹</button><strong class="dh-mes">'+titul+'</strong><button type="button" class="btn ic gh" data-pos="1" aria-label="'+(mes?'Další měsíc':'Další týden')+'">›</button>'+
       (tedJe?'':'<button type="button" class="btn sm gh" data-pos="0">'+(mes?'Tento měsíc':'Tento týden')+'</button>')+'<span style="flex:1"></span>'+
       (mes?'':'<button type="button" class="btn sm" data-kopie>Zkopírovat minulý týden</button>')+'<button type="button" class="btn sm" data-ptisk>Tisk</button><button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></div>';
-    h+=d.lide.length?'<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t dh-pt'+(mes?' dh-ptm':'')+'"><thead><tr><th class="dh-jm" scope="col">Osoba</th>'+dny.map(function(x){return '<th scope="col" class="'+(x.we?'we':'')+(x.dnes?' dn':'')+'">'+(mes?x.d.getDate()+'<small>'+DNK[x.d.getDay()]+'</small>':DNK[x.d.getDay()]+' '+x.d.getDate()+'. '+(x.d.getMonth()+1)+'.<small>'+(sumD[x.s]?sumD[x.s]+' '+(sumD[x.s]===1?'směna':sumD[x.s]<5?'směny':'směn'):'—')+'</small>')+'</th>'}).join('')+'<th class="dh-s" scope="col">Plán</th></tr></thead><tbody>'+(VY?'<tr class="dh-vy"><th class="dh-jm" scope="row">Provoz podle rezervací<small>příjezdy · lodě · jízdy</small></th>'+dny.map(function(x){var v=VY[x.s],t=vyTxt(v),st=v.sk?Math.min(4,Math.ceil(v.sk/vyMax*4)):0;
+    var smTxt=function(n){return n?n+' '+(n===1?'směna':n<5?'směny':'směn'):'—'};
+    var vyTd=function(x,txt){var v=VY[x.s],t=vyTxt(v),st=v.sk?Math.min(4,Math.ceil(v.sk/vyMax*4)):0;
+      return '<td class="dh-vyo '+(x.we?'we ':'')+(x.dnes?'dn ':'')+'vy'+st+'" title="'+esc(t||'Nic z rezervací')+'">'+(v.sk?'<span class="dh-vyc">'+(v.p?'<i>'+v.p+' '+skl(v.p,'příjezd','příjezdy','příjezdů')+'</i>':'')+(v.o?'<i>'+v.o+' '+skl(v.o,'odjezd','odjezdy','odjezdů')+'</i>':'')+(v.l?'<i>'+v.l+' '+skl(v.l,'loď','lodě','lodí')+'</i>':'')+(v.j?'<i>'+v.j+' '+skl(v.j,'jízda','jízdy','jízd')+'</i>':'')+'</span>':'<span class="mut">—</span>')+'</td>'};
+    /* dny v řádcích, lidé ve sloupcích: sloupec dne a provozu drží vlevo, lidé se při větším počtu posouvají do strany */
+    var tabDny=function(){return '<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t dh-pt dh-pto'+(mes?' dh-ptm':'')+'"><thead><tr><th class="dh-jm dh-dno" scope="col">Den</th>'+(VY?'<th class="dh-vyo" scope="col">Provoz podle rezervací<small>příjezdy · lodě · jízdy</small></th>':'')+
+      d.lide.map(function(u){return '<th scope="col" class="dh-oso"><span class="dh-jm2">'+avatar(u,'dh-av sm')+'<span><b>'+esc(u.jmeno)+'</b><small>'+esc(u.uvazek||'')+'</small></span></span></th>'}).join('')+'</tr></thead><tbody>'+
+      dny.map(function(x){return '<tr class="'+(x.we?'we ':'')+(x.dnes?'dn':'')+'"><th scope="row" class="dh-jm dh-dno'+(x.we?' we':'')+(x.dnes?' dn':'')+'"><b>'+DNK[x.d.getDay()]+' '+x.d.getDate()+'. '+(x.d.getMonth()+1)+'.</b><small>'+smTxt(sumD[x.s])+'</small></th>'+(VY?vyTd(x):'')+d.lide.map(function(u){return C[u.id+'|'+x.s]}).join('')+'</tr>'}).join('')+
+      '<tr class="dh-cel"><th class="dh-jm dh-dno" scope="row">Plán</th>'+(VY?'<td class="dh-vyo dh-s">Celkem '+hd(celP)+' h<small class="dh-sr">'+hd(celR)+' h odprac.</small></td>':'')+d.lide.map(function(u){return '<td class="dh-s">'+hd(SP[u.id])+' h<small class="dh-sr">'+hd(SR[u.id])+' h odprac.</small></td>'}).join('')+'</tr></tbody></table></div></section>'};
+    h+=d.lide.length&&OSY==='dny'?tabDny()+
+      '<p class="mut dh-leg"><span><i class="dh-lch">'+(mes?'7–15':'8:00–16:00')+'</i> naplánovaná směna (klikněte pro úpravu)</span><span><i class="dh-lsk">'+(mes?'✓ 8,0':'7:56–16:04')+'</i> skutečně odpracováno podle docházky</span><span>Při více lidech posuňte tabulku do strany.</span></p>'+dppHtml(d.dpp,d.nast,d.rok):
+      d.lide.length?'<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t dh-pt'+(mes?' dh-ptm':'')+'"><thead><tr><th class="dh-jm" scope="col">Osoba</th>'+dny.map(function(x){return '<th scope="col" class="'+(x.we?'we':'')+(x.dnes?' dn':'')+'">'+(mes?x.d.getDate()+'<small>'+DNK[x.d.getDay()]+'</small>':DNK[x.d.getDay()]+' '+x.d.getDate()+'. '+(x.d.getMonth()+1)+'.<small>'+(sumD[x.s]?sumD[x.s]+' '+(sumD[x.s]===1?'směna':sumD[x.s]<5?'směny':'směn'):'—')+'</small>')+'</th>'}).join('')+'<th class="dh-s" scope="col">Plán</th></tr></thead><tbody>'+(VY?'<tr class="dh-vy"><th class="dh-jm" scope="row">Provoz podle rezervací<small>příjezdy · lodě · jízdy</small></th>'+dny.map(function(x){var v=VY[x.s],t=vyTxt(v),st=v.sk?Math.min(4,Math.ceil(v.sk/vyMax*4)):0;
         return '<td class="'+(x.we?'we ':'')+(x.dnes?'dn ':'')+'vy'+st+'" title="'+esc(t||'Nic z rezervací')+'">'+(v.sk?(mes?'<span class="dh-vyc">'+(v.p?'<i>P '+v.p+'</i>':'')+(v.l?'<i>L '+v.l+'</i>':'')+(v.j?'<i>J '+v.j+'</i>':'')+'</span>':'<span class="dh-vyc">'+(v.p?'<i>'+v.p+' '+skl(v.p,'příjezd','příjezdy','příjezdů')+'</i>':'')+(v.o?'<i>'+v.o+' '+skl(v.o,'odjezd','odjezdy','odjezdů')+'</i>':'')+(v.l?'<i>'+v.l+' '+skl(v.l,'loď','lodě','lodí')+'</i>':'')+(v.j?'<i>'+v.j+' '+skl(v.j,'jízda','jízdy','jízd')+'</i>':'')+'</span>'):'<span class="mut">—</span>')+'</td>'}).join('')+'<td class="dh-s"></td></tr>':'')+rows+
       '<tr class="dh-cel"><th class="dh-jm" scope="row">Celkem</th>'+dny.map(function(x){return '<td>'+(mes&&sumD[x.s]?sumD[x.s]:'')+'</td>'}).join('')+'<td class="dh-s">'+hd(celP)+' h<small class="dh-sr">'+hd(celR)+' h odprac.</small></td></tr></tbody></table></div></section>'+
       '<p class="mut dh-leg"><span><i class="dh-lch">'+(mes?'7–15':'8:00–16:00')+'</i> naplánovaná směna (klikněte pro úpravu)</span><span><i class="dh-lsk">'+(mes?'✓ 8,0':'7:56–16:04')+'</i> skutečně odpracováno podle docházky</span><span>Obsluha vidí svůj rozpis v aplikaci.</span>'+(VY&&mes?'<span><i class="dh-lch">P L J</i> příjezdy ubytování · lodě k výdeji · jízdy dopravy (aut)</span>':'')+'</p>'+dppHtml(d.dpp,d.nast,d.rok):
       '<div class="card mut">Docházku zatím nikdo neeviduje. Zapněte ji u lidí v Nastavení docházky.</div>';
     b.innerHTML=h;
     b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
+      if(t.dataset.osy){OSY=t.dataset.osy;try{localStorage.setItem('kk_doch_osy',OSY)}catch(e){}return kresli()}
       if(t.dataset.rez){PREZ=t.dataset.rez;if(PREZ==='mesic')PMES=new Date(PON.getFullYear(),PON.getMonth(),1);else{var dn=new Date();PON=dn.getFullYear()===PMES.getFullYear()&&dn.getMonth()===PMES.getMonth()?pondeli(dn):pondeli(PMES)}return kresli()}
       if(t.dataset.pos!=null){var n=+t.dataset.pos,dn2=new Date();
         if(mes)PMES=n?new Date(PMES.getFullYear(),PMES.getMonth()+n,1):new Date(dn2.getFullYear(),dn2.getMonth(),1);else PON=n?posun(PON,7*n):pondeli(dn2);return kresli()}

@@ -211,11 +211,22 @@ function kk_platby_prijato($rezId, $vcetneUkazky = false) {
   return round((float) $s->fetchColumn(), 2);
 }
 
-/* ---------------- ukázková data: pohyby vytvořené podle existujících rezervací ---------------- */
+/* ---------------- ukázková data: pohyby vytvořené podle existujících rezervací ----------------
+   Čistá a konzistentní ukázka (verze KK_PLATBY_DEMO_V): pohyby přesně odpovídají tomu, co je zapsané v rezervaci.
+     - záloha zaplacena (zal)        → příchozí platba = záloha se správným VS, spáruje se sama; zálohová faktura
+     - zaplaceno celé (vse) se zálohou → platba zálohy z účtu, zbytek doplacen na místě (označeno v rezervaci); zálohová faktura
+     - zaplaceno celé (vse) bez zálohy → jedna platba na celou částku; faktura na celou částku
+     - čeká na zálohu (ceka)         → žádná platba, jen zálohová faktura (výzva k platbě), stav „čeká“
+     - čeká na celou částku (ceka, záloha 0) → žádná platba, faktura na celou částku
+     - bez platby                    → platí na místě, nic se negeneruje
+   Žádné cizí ani nespárované příchozí platby, žádné přeplatky, duplicity ani překlepy. Na účtu jsou navíc jen
+   běžné odchozí platby (poplatek bance, energie, servis), které se k rezervacím nepárují. */
+const KK_PLATBY_DEMO_V = 2;
 function kk_platby_demo_rez() {
   $L = [];
   foreach (kk_db()->query("SELECT id, cislo, stav, od, data FROM kk_rezervace WHERE smazano = 0 AND stav NOT IN ('zru','blk') AND cislo IS NOT NULL ORDER BY od DESC")->fetchAll() as $r) {
-    $d = json_decode($r['data'], true); if (!$d || !(+($d['cena'] ?? 0) > 0)) continue;
+    $d = json_decode($r['data'], true); if (!$d || !(+($d['cena'] ?? 0) > 0) || kk_vs($r['cislo']) === '') continue;
+    $d['id'] = $r['id']; $d['cislo'] = $r['cislo']; $d['stav'] = $r['stav']; $d['od'] = $d['od'] ?? $r['od'];
     $L[] = $d;
   }
   return $L;
@@ -226,48 +237,100 @@ function kk_demo_jmeno($j) { /* jak to banka ukáže: PŘÍJMENÍ JMÉNO bez dia
   $c = preg_split('/\s+/', trim($t)); if (count($c) > 1) $c = array_merge([array_pop($c)], $c);
   return strtoupper(implode(' ', $c));
 }
-function kk_platby_demo() {
-  $R = kk_platby_demo_rez();
+/* co rezervace podle svého zápisu očekává: [druh platby, záloha, stav] */
+function kk_demo_ocekava($r) {
+  $p = (array) ($r['platba'] ?? []); $ce = round((float) ($r['cena'] ?? 0), 2);
+  $z = round(min($ce, (float) ($p['zaloha'] ?? 0)), 2); $st = (string) ($p['stav'] ?? '');
+  return ['zal' => $z, 'stav' => $st, 'cena' => $ce];
+}
+/* den, kdy platba „přišla“: kdy ji kemp označil v rezervaci, jinak 2 dny po vytvoření; nikdy v budoucnu ani před vytvořením */
+function kk_demo_den($r, $posun = 2) {
+  $dnes = date('Y-m-d'); $vyt = +($r['vytvoreno'] ?? 0) ? date('Y-m-d', (int) ($r['vytvoreno'] / 1000)) : null;
+  $kdy = +($r['platba']['kdy'] ?? 0) ? date('Y-m-d', (int) ($r['platba']['kdy'] / 1000)) : null;
+  $d = $kdy ?: ($vyt ? date('Y-m-d', strtotime("$vyt +$posun days")) : null);
+  if (!$d) $d = date('Y-m-d', strtotime(($r['od'] ?? $dnes) . ' -14 days'));
+  if ($vyt && $d < $vyt) $d = $vyt;
+  return $d > $dnes ? $dnes : $d;
+}
+function kk_platby_demo($R = null) {
+  $R = $R ?? kk_platby_demo_rez();
   $dn = function ($o) { return date('Y-m-d', strtotime("-$o days")); };
-  $P = []; $i = 0; $pouzite = [];
-  $vezmi = function ($fn) use (&$R, &$pouzite) { foreach ($R as $r) { if (isset($pouzite[$r['id']])) continue; if ($fn($r)) { $pouzite[$r['id']] = 1; return $r; } } return null; };
-  $zal = function ($r) { return (float) (($r['platba']['zaloha'] ?? 0) ?: round(($r['cena'] ?? 0) * 0.3)); };
-  $ceka = function ($r) { return ($r['platba']['stav'] ?? '') === 'ceka'; };
-  $J = function ($r) { return kk_demo_jmeno($r['jmeno'] ?? ''); };
-  $vsR = function ($r) { return kk_vs($r['cislo']); };
-  $add = function ($typ, $r, $den, $castka, $vs, $zprava, $nazev = null) use (&$P, &$i, $J, $dn) { $i++;
-    $P[] = ['ext_id' => "demo-$typ-$i", 'datum' => $dn($den), 'castka' => round($castka, 2), 'vs' => $vs, 'protiucet' => kk_demo_ucet($i), 'nazev' => $nazev ?? ($r ? $J($r) : ''), 'zprava' => $zprava]; };
-  $jakakoli = function ($r) { return true; };
-  $bezPlatby = function ($r) { return empty($r['platba']); };
-  $zalZapl = function ($r) { return ($r['platba']['stav'] ?? '') === 'zal'; };
-  /* 1) zálohy se správným VS → spárují se samy */
-  for ($k = 0; $k < 18; $k++) { if (!($r = $vezmi($ceka) ?: $vezmi($zalZapl))) break; $add('vs', $r, 1 + ($k * 7) % 40, $zal($r), $vsR($r), ['Zaloha kemp ', 'zaloha ', 'Rezervace ', ''][$k % 4] . ($k % 4 < 3 ? ($r['cislo'] ?? '') : '')); }
-  /* 2) bez zálohy – zaplaceno celé jednou platbou */
-  for ($k = 0; $k < 5; $k++) { if (!($r = $vezmi($bezPlatby) ?: $vezmi($jakakoli))) break; $add('cela', $r, 2 + $k * 5, (float) $r['cena'], $vsR($r), 'Kemp Krumlov ' . ($r['cislo'] ?? '')); }
-  /* 3) záloha a později doplatek převodem */
-  for ($k = 0; $k < 3; $k++) { if (!($r = $vezmi($zalZapl) ?: $vezmi($jakakoli))) break; $add('zd1', $r, 20 + $k * 4, $zal($r), $vsR($r), 'zaloha'); $add('zd2', $r, 3 + $k, (float) $r['cena'] - $zal($r), $vsR($r), 'doplatek'); }
-  /* 4) poslal méně, než měl (spárováno podle VS, chybí doplatit) */
-  for ($k = 0; $k < 2; $k++) { if (!($r = $vezmi($ceka) ?: $vezmi($jakakoli))) break; $add('malo', $r, 3 + $k * 6, max(100, round($zal($r) / 2, -1)), $vsR($r), 'zaloha'); }
-  /* 5) přeplatek a záloha zaplacená dvakrát */
-  if ($r = $vezmi($ceka) ?: $vezmi($jakakoli)) $add('pre', $r, 9, $zal($r) + 300, $vsR($r), 'zaloha + pes');
-  if ($r = $vezmi($ceka) ?: $vezmi($jakakoli)) { $add('dvak1', $r, 12, $zal($r), $vsR($r), 'zaloha'); $add('dvak2', $r, 11, $zal($r), $vsR($r), 'zaloha'); }
-  /* 6) bez VS, ale sedí částka a jméno → návrh k ručnímu potvrzení */
-  for ($k = 0; $k < 4; $k++) { if (!($r = $vezmi($ceka) ?: $vezmi($jakakoli))) break; $add('bezvs', $r, $k + 1, $k === 3 ? (float) $r['cena'] : $zal($r), '', ['rezervace ' . date('j.n.', strtotime($r['od'] ?? 'now')), 'chatka', 'platba za pobyt', 'kemp'][$k]); }
-  /* 7) platil někdo jiný (jiné jméno na účtu), VS ve zprávě */
-  if ($r = $vezmi($ceka) ?: $vezmi($jakakoli)) $add('jiny', $r, 4, $zal($r), '', 'VS ' . $vsR($r) . ' za ' . ($r['jmeno'] ?? ''), 'FIRMA NOVOTNY S.R.O.');
-  /* 8) překlep ve VS (chybí číslice) → návrh */
-  for ($k = 0; $k < 2; $k++) { if (!($r = $vezmi($ceka) ?: $vezmi($jakakoli))) break; $v = $vsR($r); $v = strlen($v) > 3 ? substr($v, 0, 2) . substr($v, 3) : '1'; $add('preklep', $r, 2 + $k * 3, $zal($r), $v, ''); }
-  /* 9) platby, které k žádné rezervaci nepatří */
-  $P[] = ['ext_id' => 'demo-cizi-1', 'datum' => $dn(5), 'castka' => 1350, 'vs' => '', 'protiucet' => '19-2000145399/0800', 'nazev' => 'ZS VYSSI BROD', 'zprava' => 'skolni vylet - lode'];
-  $P[] = ['ext_id' => 'demo-cizi-2', 'datum' => $dn(6), 'castka' => 4820, 'vs' => '20261130', 'protiucet' => '107-9876540217/0100', 'nazev' => 'GP WEBPAY TERMINAL', 'zprava' => 'Uhrada platebnich karet'];
-  $P[] = ['ext_id' => 'demo-cizi-3', 'datum' => $dn(13), 'castka' => 6210, 'vs' => '20261116', 'protiucet' => '107-9876540217/0100', 'nazev' => 'GP WEBPAY TERMINAL', 'zprava' => 'Uhrada platebnich karet'];
-  $P[] = ['ext_id' => 'demo-cizi-4', 'datum' => $dn(9), 'castka' => 2400, 'vs' => '', 'protiucet' => '2701234567/2010', 'nazev' => 'PE-LA LODE', 'zprava' => 'vyuctovani pujcovny'];
-  $P[] = ['ext_id' => 'demo-cizi-5', 'datum' => $dn(15), 'castka' => 500, 'vs' => '', 'protiucet' => '1234567890/0300', 'nazev' => 'MALA JANA', 'zprava' => 'dekujeme :)'];
+  $P = []; $i = 0;
+  foreach ($R as $r) {
+    $o = kk_demo_ocekava($r); $vs = kk_vs($r['cislo']); $jm = kk_demo_jmeno($r['jmeno'] ?? ''); $i++;
+    $pl = function ($typ, $castka, $den, $zprava) use (&$P, $r, $vs, $jm, $i) {
+      $P[] = ['rez' => $r['id'], 'ext_id' => 'demo-' . $typ . '-' . substr(md5($r['id']), 0, 12), 'datum' => $den, 'castka' => round($castka, 2), 'vs' => $vs,
+        'protiucet' => kk_demo_ucet($i), 'nazev' => $jm, 'zprava' => $zprava . ' ' . $r['cislo']]; };
+    if ($o['stav'] === 'zal' && $o['zal'] > 0) $pl('zal', $o['zal'], kk_demo_den($r), 'Zaloha');
+    elseif ($o['stav'] === 'vse' && $o['zal'] > 0) $pl('zal', $o['zal'], kk_demo_den($r), 'Zaloha');
+    elseif ($o['stav'] === 'vse') $pl('cela', $o['cena'], kk_demo_den($r), 'Kemp Krumlov');
+  }
+  /* běžné odchozí platby z účtu – nepárují se, v přehledu nespárovaných se neukazují */
   $P[] = ['ext_id' => 'demo-odch-1', 'datum' => $dn(7), 'castka' => -129, 'vs' => '', 'protiucet' => '', 'nazev' => 'KOMERCNI BANKA', 'zprava' => 'Poplatek za vedeni uctu'];
-  $P[] = ['ext_id' => 'demo-odch-2', 'datum' => $dn(10), 'castka' => -801, 'vs' => '', 'protiucet' => kk_demo_ucet(77), 'nazev' => 'VRACENI ZALOHY', 'zprava' => 'storno rezervace'];
   $P[] = ['ext_id' => 'demo-odch-3', 'datum' => $dn(14), 'castka' => -3450, 'vs' => '1125', 'protiucet' => '43-1234567/0100', 'nazev' => 'CEZ PRODEJ', 'zprava' => 'elektrina'];
   $P[] = ['ext_id' => 'demo-odch-4', 'datum' => $dn(21), 'castka' => -1890, 'vs' => '', 'protiucet' => '2000123456/2010', 'nazev' => 'LODE SERVIS', 'zprava' => 'oprava kanoe'];
   return $P;
+}
+/* ukázkové faktury: k rezervaci se zálohou zálohová, k rezervaci s platbou celé částky převodem faktura na celou částku.
+   Číslo z testovací řady podle roku vystavení, vystaveno v den vytvoření rezervace. Rezervace bez platby (platí na místě) fakturu nemají. */
+function kk_platby_demo_faktury($R, $nast, $kdo) {
+  $db = kk_db(); $ucet = ''; try { if (!function_exists('kk_rnast')) require_once __DIR__ . '/maily.php'; $ucet = (string) ((kk_rnast()['zaloha'] ?? [])['ucet'] ?? ''); } catch (Throwable $e) {}
+  $dnes = date('Y-m-d'); $F = [];
+  foreach ($R as $r) {
+    $o = kk_demo_ocekava($r); $p = (array) ($r['platba'] ?? []);
+    if (!in_array($o['stav'], ['zal', 'vse', 'ceka'], true)) continue;
+    $typ = $o['zal'] > 0 ? 'zal' : 'cela';
+    $vyt = +($r['vytvoreno'] ?? 0) ? date('Y-m-d', (int) ($r['vytvoreno'] / 1000)) : min($dnes, kk_demo_den($r));
+    if ($vyt > $dnes) $vyt = $dnes;
+    $obd = (($r['od'] ?? '') && ($r['do'] ?? '')) ? date('j. n.', strtotime($r['od'])) . ' – ' . date('j. n. Y', strtotime($r['do'])) : '';
+    $pol = $typ === 'zal'
+      ? [['t' => 'Záloha na pobyt ' . $obd, 'pod' => 'Rezervace ' . $r['cislo'] . ' · celková cena ' . number_format($o['cena'], 0, ',', ' ') . ' Kč · zbytek se doplácí na místě', 'c' => $o['zal']]]
+      : [['t' => 'Pobyt v kempu ' . $obd, 'pod' => 'Rezervace ' . $r['cislo'], 'c' => $o['cena']]];
+    $F[] = [$vyt, $r['id'], ['typ' => $typ,
+      'odberatel' => ['jmeno' => (string) ($r['jmeno'] ?? ''), 'adresa' => '', 'ico' => '', 'dic' => '', 'email' => (string) ($r['email'] ?? ''), 'telefon' => (string) ($r['telefon'] ?? '')],
+      'polozky' => $pol, 'uhrazeno' => [], 'celkem' => $typ === 'zal' ? $o['zal'] : $o['cena'], 'dodavatel' => $nast['dodavatel'], 'ucet' => $ucet, 'vs' => kk_vs($r['cislo']),
+      'splatnost' => ($p['splatnost'] ?? '') ?: date('Y-m-d', strtotime($vyt . ' +' . (int) $nast['faktura']['splatnostDni'] . ' days')),
+      'duzp' => $typ === 'zal' ? '' : (($r['do'] ?? '') ?: $vyt), 'poznamka' => $nast['faktura']['poznamka'], 'kdo' => $kdo]];
+  }
+  usort($F, function ($a, $b) { return strcmp($a[0], $b[0]); });
+  $rada = preg_replace('/[^A-Za-z0-9]/', '', (string) $nast['faktura']['rada']);
+  $ins = $db->prepare("INSERT INTO kk_faktury (cislo, rez_id, vystaveno, demo, data, created_at, updated_at) VALUES (?, ?, ?, 1, ?, NOW(), NOW())");
+  $por = []; $n = 0;
+  foreach ($F as $f) {
+    $pre = ($f[2]['typ'] === 'zal' ? 'Z' : '') . $rada . substr($f[0], 0, 4);
+    if (!isset($por[$pre])) { $s = $db->prepare("SELECT cislo FROM kk_faktury WHERE cislo LIKE ? ORDER BY cislo DESC LIMIT 1"); $s->execute([$pre . '%']); $x = $s->fetchColumn(); $por[$pre] = $x ? (int) substr($x, strlen($pre)) : 0; }
+    $por[$pre]++;
+    $ins->execute([$pre . str_pad((string) $por[$pre], 4, '0', STR_PAD_LEFT), $f[1], $f[0], json_encode($f[2], JSON_UNESCAPED_UNICODE)]); $n++;
+  }
+  return $n;
+}
+/* smaže všechna testovací data plateb (ukázkové + ručně zadané platby, ukázkové faktury) a vloží čistou ukázku znovu.
+   Ostrých dat se nedotkne: zdroj 'kb' a faktury s demo = 0 zůstávají, rezervace se nemění. */
+function kk_platby_demo_obnov($kdo) {
+  $db = kk_db(); $nast = kk_platby_nast();
+  if ($nast['rezim'] !== 'demo') return null;
+  $db->exec("DELETE FROM kk_platby WHERE zdroj IN ('demo','rucne')");
+  $db->exec("DELETE FROM kk_faktury WHERE demo = 1");
+  $R = kk_platby_demo_rez();
+  $P = kk_platby_demo($R);
+  $nove = kk_platby_vloz($P, 'demo', 'Banka');
+  /* každá ukázková platba patří ke své rezervaci (i když by VS sdílely dvě rezervace) */
+  $sel = $db->prepare("SELECT id, vs, data FROM kk_platby WHERE zdroj = 'demo' AND ext_id = ?");
+  $u = $db->prepare("UPDATE kk_platby SET rez_id = ?, stav = 'sparovana', parovani = 'auto', data = ?, updated_at = NOW() WHERE id = ?");
+  $sp = 0;
+  foreach ($P as $p) { if (empty($p['rez'])) continue; $sel->execute([$p['ext_id']]); $x = $sel->fetch(); if (!$x) continue;
+    $d = $x['data'] ? json_decode($x['data'], true) : []; kk_platba_hist($d, 'Automaticky', 'Automaticky spárováno podle VS ' . $x['vs']);
+    $u->execute([$p['rez'], json_encode($d, JSON_UNESCAPED_UNICODE), $x['id']]); $sp += $u->rowCount(); }
+  $fa = kk_platby_demo_faktury($R, $nast, $kdo);
+  $nast['posledniSync'] = time(); kk_platby_nast_uloz($nast);
+  $db->prepare("REPLACE INTO kk_meta (k, v) VALUES ('platby_demo_v', ?)")->execute([(string) KK_PLATBY_DEMO_V]);
+  return ['nove' => $nove, 'sparovano' => $sp, 'nfaktur' => $fa];
+}
+/* jednou po nasazení nové verze ukázky ji obnovit samo (staré ukázkové pohyby s chybami a duplicitami pryč) */
+function kk_platby_demo_aktualizuj($kdo) {
+  try { $v = (int) kk_db()->query("SELECT v FROM kk_meta WHERE k = 'platby_demo_v'")->fetchColumn(); } catch (PDOException $e) { $v = 0; }
+  if ($v >= KK_PLATBY_DEMO_V) return null;
+  return kk_platby_demo_obnov($kdo);
 }
 /* „Načíst z banky“ v ukázce: přijde jedna nová záloha k rezervaci, která na ni čeká */
 function kk_platby_demo_nova() {
@@ -277,8 +340,8 @@ function kk_platby_demo_nova() {
   foreach ($db->query("SELECT vs FROM kk_platby WHERE vs IS NOT NULL AND stav = 'nova'")->fetchAll() as $x) $vs[kk_vs_norm($x['vs'])] = 1;
   foreach (kk_platby_demo_rez() as $r) {
     if (($r['platba']['stav'] ?? '') !== 'ceka' || isset($maji[$r['id']]) || isset($vs[kk_vs_norm(kk_vs($r['cislo']))])) continue;
-    $z = (float) ($r['platba']['zaloha'] ?? 0) ?: round($r['cena'] * 0.3);
-    return [['ext_id' => 'demo-sync-' . substr(md5($r['id']), 0, 10), 'datum' => date('Y-m-d'), 'castka' => $z, 'vs' => kk_vs($r['cislo']), 'protiucet' => kk_demo_ucet(crc32($r['id']) % 97), 'nazev' => kk_demo_jmeno($r['jmeno'] ?? ''), 'zprava' => 'Zaloha ' . ($r['cislo'] ?? '')]];
+    $o = kk_demo_ocekava($r); $z = $o['zal'] > 0 ? $o['zal'] : $o['cena']; /* se zálohou přijde záloha, bez zálohy celá částka */
+    return [['ext_id' => 'demo-sync-' . substr(md5($r['id']), 0, 10), 'datum' => date('Y-m-d'), 'castka' => $z, 'vs' => kk_vs($r['cislo']), 'protiucet' => kk_demo_ucet(crc32($r['id']) % 97), 'nazev' => kk_demo_jmeno($r['jmeno'] ?? ''), 'zprava' => ($o['zal'] > 0 ? 'Zaloha ' : 'Kemp Krumlov ') . ($r['cislo'] ?? '')]];
   }
   return [];
 }
@@ -319,6 +382,7 @@ function kk_platby($db) {
 
   switch ($co) {
   case 'vse':
+    if ($nast['rezim'] === 'demo') kk_platby_demo_aktualizuj($kdo);
     $vrat();
 
   /* načíst nové pohyby z banky a spárovat */
@@ -336,13 +400,10 @@ function kk_platby($db) {
     if (!empty($V['smazat'])) {
       $db->exec("DELETE FROM kk_platby WHERE zdroj IN ('demo','rucne')");
       $db->exec("DELETE FROM kk_faktury WHERE demo = 1");
+      $db->prepare("REPLACE INTO kk_meta (k, v) VALUES ('platby_demo_v', ?)")->execute([(string) KK_PLATBY_DEMO_V]);
       $vrat(['smazano' => true]);
     }
-    $db->exec("DELETE FROM kk_platby WHERE zdroj = 'demo'"); /* vložit znovu = čistá ukázka */
-    $nove = kk_platby_vloz(kk_platby_demo(), 'demo', 'Banka');
-    $sp = kk_platby_auto('Automaticky');
-    $nast['posledniSync'] = time(); kk_platby_nast_uloz($nast);
-    $vrat(['nove' => $nove, 'sparovano' => $sp]);
+    $vrat(kk_platby_demo_obnov($kdo)); /* vložit znovu = čistá ukázka, bez starých ručních plateb a faktur */
 
   case 'auto':
     $vrat(['sparovano' => kk_platby_auto($kdo)]);
