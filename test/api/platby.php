@@ -211,17 +211,56 @@ function kk_platby_prijato($rezId, $vcetneUkazky = false) {
   return round((float) $s->fetchColumn(), 2);
 }
 
+/* Stav platby rezervace z JEDINÉHO zdroje: spárovaných příchozích plateb (z účtu i ručně zadaných – hotově/kartou).
+   Ruční označení v rezervaci se nepočítá, takže po zrušení spárování, smazání nebo přesunu platby se vše přepočítá samo.
+   Pravidlo zálohy: se zálohou se čeká jen na zálohu (pak „zal“), bez zálohy na celou částku; celé zaplaceno = „vse“.
+   Vrací null, když rezervace žádnou platbu předem nečeká a nic nepřišlo (platí na místě). */
+function kk_platby_ef_rez($r, $prijato, $posledni = null) {
+  $p = is_array($r['platba'] ?? null) ? $r['platba'] : []; $ce = round((float) ($r['cena'] ?? 0), 2);
+  $zal = round(min($ce, (float) ($p['zaloha'] ?? 0)), 2); $zap = round((float) $prijato, 2);
+  if (!$p && $zap <= 0) return null;
+  $st = ($ce > 0 && $zap >= $ce - 0.5) ? 'vse' : (($zal > 0 && $zap >= $zal - 0.5) ? 'zal' : 'ceka');
+  $kdy = $posledni ? strtotime($posledni . ' 12:00:00') * 1000 : (int) ($p['kdy'] ?? 0);
+  return ['stav' => $st, 'zaloha' => $zal, 'splatnost' => (string) ($p['splatnost'] ?? ''), 'zaplaceno' => $zap, 'zbyva' => max(0, round($ce - $zap, 2)), 'kdy' => $kdy];
+}
+/* rezervace ručně označená jako zaplacená (záloha / celé) → chybějící částka se zapíše jako platba hotově na recepci, spárovaná s rezervací.
+   Jen v testu (ukázkový režim): stav platby se tak i dál počítá jen ze spárovaných plateb. Rezervace se nemění. */
+function kk_platby_z_oznaceni($r, $kdo) {
+  kk_platby_instaluj(); if (kk_platby_nast()['rezim'] !== 'demo') return 0;
+  $p = (array) ($r['platba'] ?? []); $ce = round((float) ($r['cena'] ?? 0), 2);
+  $cil = ($p['stav'] ?? '') === 'vse' ? $ce : round(min($ce, (float) ($p['zaloha'] ?? 0)), 2);
+  $chybi = round($cil - kk_platby_prijato($r['id'], true), 2);
+  if ($chybi < 1) return 0;
+  $id = kk_id('r');
+  kk_platby_vloz([['ext_id' => $id, 'datum' => date('Y-m-d'), 'castka' => $chybi, 'vs' => '', 'nazev' => 'Hotově na recepci', 'zprava' => (($p['stav'] ?? '') === 'vse' ? 'Doplatek ' : 'Zaloha ') . ($r['cislo'] ?? ''), 'pozn' => 'Označeno v rezervaci']], 'rucne', $kdo);
+  $s = kk_db()->prepare("SELECT * FROM kk_platby WHERE zdroj = 'rucne' AND ext_id = ?"); $s->execute([$id]); $x = $s->fetch(); if (!$x) return 0;
+  $d = json_decode($x['data'] ?: '{}', true) ?: []; kk_platba_hist($d, $kdo, 'Zaplaceno na místě – označeno v rezervaci ' . ($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? ''));
+  kk_db()->prepare("UPDATE kk_platby SET rez_id = ?, stav = 'sparovana', parovani = 'rucne', data = ?, updated_at = NOW() WHERE id = ?")->execute([$r['id'], json_encode($d, JSON_UNESCAPED_UNICODE), $x['id']]);
+  return $chybi;
+}
+/* přepočet pro všechny živé rezervace (posílá se s každou odpovědí Plateb, tj. po každém spárování, zrušení, ruční platbě i smazání) */
+function kk_platby_ef_vse() {
+  $db = kk_db(); $S = [];
+  foreach ($db->query("SELECT rez_id, SUM(castka) s, MAX(datum) d FROM kk_platby WHERE stav = 'sparovana' AND castka > 0 AND rez_id IS NOT NULL GROUP BY rez_id")->fetchAll() as $x) $S[$x['rez_id']] = [(float) $x['s'], $x['d']];
+  $E = [];
+  foreach ($db->query("SELECT id, data FROM kk_rezervace WHERE smazano = 0 AND stav NOT IN ('zru','blk')")->fetchAll() as $x) {
+    $r = json_decode($x['data'], true); if (!$r) continue; $s = $S[$x['id']] ?? [0, null];
+    $e = kk_platby_ef_rez($r, $s[0], $s[1]); if ($e) $E[$x['id']] = $e;
+  }
+  return (object) $E;
+}
+
 /* ---------------- ukázková data: pohyby vytvořené podle existujících rezervací ----------------
    Čistá a konzistentní ukázka (verze KK_PLATBY_DEMO_V): pohyby přesně odpovídají tomu, co je zapsané v rezervaci.
      - záloha zaplacena (zal)        → příchozí platba = záloha se správným VS, spáruje se sama; zálohová faktura
-     - zaplaceno celé (vse) se zálohou → platba zálohy z účtu, zbytek doplacen na místě (označeno v rezervaci); zálohová faktura
+     - zaplaceno celé (vse) se zálohou → platba zálohy z účtu + doplatek hotově na místě (ručně zadaná platba); zálohová faktura
      - zaplaceno celé (vse) bez zálohy → jedna platba na celou částku; faktura na celou částku
      - čeká na zálohu (ceka)         → žádná platba, jen zálohová faktura (výzva k platbě), stav „čeká“
      - čeká na celou částku (ceka, záloha 0) → žádná platba, faktura na celou částku
      - bez platby                    → platí na místě, nic se negeneruje
    Žádné cizí ani nespárované příchozí platby, žádné přeplatky, duplicity ani překlepy. Na účtu jsou navíc jen
    běžné odchozí platby (poplatek bance, energie, servis), které se k rezervacím nepárují. */
-const KK_PLATBY_DEMO_V = 2;
+const KK_PLATBY_DEMO_V = 3; /* 3: doplatek na místě je spárovaná platba; obnoví i data rozbitá ručním rušením spárování */
 function kk_platby_demo_rez() {
   $L = [];
   foreach (kk_db()->query("SELECT id, cislo, stav, od, data FROM kk_rezervace WHERE smazano = 0 AND stav NOT IN ('zru','blk') AND cislo IS NOT NULL ORDER BY od DESC")->fetchAll() as $r) {
@@ -258,11 +297,13 @@ function kk_platby_demo($R = null) {
   $P = []; $i = 0;
   foreach ($R as $r) {
     $o = kk_demo_ocekava($r); $vs = kk_vs($r['cislo']); $jm = kk_demo_jmeno($r['jmeno'] ?? ''); $i++;
-    $pl = function ($typ, $castka, $den, $zprava) use (&$P, $r, $vs, $jm, $i) {
-      $P[] = ['rez' => $r['id'], 'ext_id' => 'demo-' . $typ . '-' . substr(md5($r['id']), 0, 12), 'datum' => $den, 'castka' => round($castka, 2), 'vs' => $vs,
-        'protiucet' => kk_demo_ucet($i), 'nazev' => $jm, 'zprava' => $zprava . ' ' . $r['cislo']]; };
+    $pl = function ($typ, $castka, $den, $zprava, $hotove = false) use (&$P, $r, $vs, $jm, $i) {
+      $P[] = ['rez' => $r['id'], 'ext_id' => 'demo-' . $typ . '-' . substr(md5($r['id']), 0, 12), 'datum' => $den, 'castka' => round($castka, 2), 'vs' => $hotove ? '' : $vs,
+        'protiucet' => $hotove ? '' : kk_demo_ucet($i), 'nazev' => $hotove ? 'Hotově na recepci' : $jm, 'zprava' => $zprava . ' ' . $r['cislo']]; };
     if ($o['stav'] === 'zal' && $o['zal'] > 0) $pl('zal', $o['zal'], kk_demo_den($r), 'Zaloha');
-    elseif ($o['stav'] === 'vse' && $o['zal'] > 0) $pl('zal', $o['zal'], kk_demo_den($r), 'Zaloha');
+    elseif ($o['stav'] === 'vse' && $o['zal'] > 0) { $pl('zal', $o['zal'], kk_demo_den($r), 'Zaloha');
+      /* zbytek doplacen na místě – i ten je platba, ať stav plyne jen ze spárovaných plateb */
+      if ($o['cena'] - $o['zal'] > 0.5) { $d = max(kk_demo_den($r), substr((string) ($r['od'] ?? ''), 0, 10)); $pl('dop', $o['cena'] - $o['zal'], $d > date('Y-m-d') ? date('Y-m-d') : $d, 'Doplatek na miste', true); } }
     elseif ($o['stav'] === 'vse') $pl('cela', $o['cena'], kk_demo_den($r), 'Kemp Krumlov');
   }
   /* běžné odchozí platby z účtu – nepárují se, v přehledu nespárovaných se neukazují */
@@ -368,8 +409,10 @@ function kk_platby($db) {
   $vrat = function ($extra = []) use ($db) {
     $P = array_map('kk_platba_ven', $db->query("SELECT * FROM kk_platby ORDER BY datum DESC, created_at DESC, id DESC LIMIT 3000")->fetchAll());
     $F = array_map('kk_faktura_ven', $db->query("SELECT * FROM kk_faktury ORDER BY id DESC LIMIT 2000")->fetchAll());
-    $n = kk_platby_nast();
-    kk_out(array_merge(['ok' => true, 'platby' => $P, 'faktury' => $F, 'nast' => $n, 'kb' => kk_banka_kb_pripravena(), 'ukazka' => $n['rezim'] === 'demo'], $extra));
+    $n = kk_platby_nast(); $E = (array) kk_platby_ef_vse();
+    /* stav faktury ze stejného zdroje: zálohová je zaplacená, když přišla záloha; faktura na celé, když přišlo všechno */
+    foreach ($F as &$f) { $e = $E[$f['rez']] ?? null; $cil = (float) ($f['data']['celkem'] ?? 0); $zb = max(0, round($cil - ($e ? $e['zaplaceno'] : 0), 2)); $f['stav'] = ['zaplacena' => $zb < 1, 'zbyva' => $zb]; } unset($f);
+    kk_out(array_merge(['ok' => true, 'platby' => $P, 'faktury' => $F, 'nast' => $n, 'kb' => kk_banka_kb_pripravena(), 'ukazka' => $n['rezim'] === 'demo', 'ef' => (object) $E], $extra));
   };
   $najdi = function () use ($V) { $p = kk_platba((string) ($V['id'] ?? '')); if (!$p) kk_chyba('Platba nenalezena.', 404); return $p; };
   $rezOk = function ($id) use ($db) { $s = $db->prepare("SELECT cislo, data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$id]); $r = $s->fetch(); if (!$r) kk_chyba('Rezervace nenalezena.', 404); return json_decode($r['data'], true); };

@@ -242,7 +242,7 @@ try {
     $db->beginTransaction();
     $rev = kk_rev();
     $st = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0");
-    $hlidat = [];
+    $hlidat = []; $oznaceno = [];
     foreach ((array) ($V['upsert'] ?? []) as $r) {
       if (!is_array($r) || empty($r['id'])) continue;
       $id = (string) $r['id'];
@@ -271,6 +271,10 @@ try {
       if ($mi && ($r['stav'] ?? '') !== 'zru' && (!$byl || ($byl['stav'] ?? '') === 'zru' || ($byl['od'] ?? '') !== ($r['od'] ?? '') || ($byl['do'] ?? '') !== ($r['do'] ?? '')
           || array_diff($mi, (array) ($byl['mista'] ?? [])))) $hlidat[] = $r;
       kk_rez_uloz($r, $rev);
+      /* platba označená ručně (Záloha zaplacena / Zaplaceno celé – obsluha, administrace) = peníze přijaté na místě → zapíše se jako platba */
+      $s0 = $byl ? (string) (($byl['platba'] ?? [])['stav'] ?? '') : ''; $s1 = (string) (($r['platba'] ?? [])['stav'] ?? '');
+      $k0 = $byl ? (string) (($byl['platba'] ?? [])['kdy'] ?? '') : ''; $k1 = (string) (($r['platba'] ?? [])['kdy'] ?? '');
+      if (in_array($s1, ['zal', 'vse'], true) && ($s1 !== $s0 || $k1 !== $k0) && ($r['stav'] ?? '') !== 'zru') $oznaceno[] = $r;
     }
     foreach ($hlidat as $r) {
       $k = kk_kolize((array) $r['mista'], kk_datum($r['od'] ?? null), kk_datum($r['do'] ?? null), (string) $r['id']);
@@ -279,6 +283,7 @@ try {
     $s = $db->prepare("UPDATE kk_rezervace SET smazano = 1, rev = ?, updated_at = NOW() WHERE id = ?");
     foreach ((array) ($V['smaz'] ?? []) as $id) $s->execute([$rev, (string) $id]);
     $db->commit();
+    if ($oznaceno) { try { require_once __DIR__ . '/platby.php'; foreach ($oznaceno as $r) kk_platby_z_oznaceni($r, $ja['jmeno']); } catch (Throwable $e) { error_log('KK platby z označení: ' . $e->getMessage()); } }
     kk_out(['rev' => kk_rev_ted()]);
 
   /* ---------- nová rezervace (web i administrace) – číslo přidělí server, obsazenost se ověří znovu ---------- */

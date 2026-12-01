@@ -69,9 +69,10 @@ var mistoKr=function(r){var m=r.mista||[];if(m.length){var p=m[0].split('-'),t={
 var mistaTxt=function(r){var a=(r.mista||[]).map(R.nazev),d=r.dalsi||{};if(+d.stan)a.push(d.stan+'× vlastní stan');if(+d.karavan)a.push(d.karavan+'× karavan');return a.join(', ')};
 var osob=function(r){var o=r.osoby||{};if(window.KKC&&KKC.osobPocet)return KKC.osobPocet(o);var n=0;Object.keys(o).forEach(function(k){n+=+o[k]||0});return n};
 var noci=function(r){return Math.round((D(r.do)-D(r.od))/864e5)};
-var zaplaceno=function(r){var p=r.platba,c=+r.cena||0;if(p&&p.zaplaceno!=null)return Math.min(c,+p.zaplaceno);return !p?0:p.stav==='vse'?c:p.stav==='zal'?Math.min(c,+p.zaloha||0):0};
+var efP=function(r){return window.KKP&&KKP.ef?KKP.ef(r):r};/* v testu stav platby ze spárovaných plateb (admin/platby.js) */
+var zaplaceno=function(r){r=efP(r);var p=r.platba,c=+r.cena||0;if(p&&p.zaplaceno!=null)return Math.min(c,+p.zaplaceno);return !p?0:p.stav==='vse'?c:p.stav==='zal'?Math.min(c,+p.zaloha||0):0};
 var doplatek=function(r){return Math.max(0,(+r.cena||0)-zaplaceno(r))};
-var cekaZal=function(r){return !!(r.platba&&r.platba.stav==='ceka')};
+var cekaZal=function(r){r=efP(r);return !!(r.platba&&r.platba.stav==='ceka')};
 var kusN=function(k,n){var V={padla:['pádlo','pádla','pádel'],vesty:['vesta','vesty','vest'],barely:['barel','barely','barelů']}[k];if(V)return n===1?V[0]:n<5?V[1]:V[2];var p=window.KKC&&KKC.p(k);return p?p.n:k};
 var kusyLi=function(k){return Object.keys(k||{}).filter(function(x){return +k[x]>0}).sort(function(a,b){return (a in R.VYB)-(b in R.VYB)}).map(function(x){var lod=!(x in R.VYB);return '<li'+(lod?' class="lod"':'')+'><b>'+k[x]+(lod?'×':'')+'</b> '+esc(kusN(x,+k[x]))+'</li>'}).join('')};
 var lodiN=function(k){var n=0;Object.keys(k||{}).forEach(function(x){if(!(x in R.VYB))n+=+k[x]||0});return n};
@@ -231,7 +232,7 @@ function kartaU(r,typ){var mk=mistoKod(r),hot=typ==='pri'?HOT.pri(r):HOT.odj(r),
   var info=(typ==='pri'?'<b class="ob-cas">'+sv(IKU.hod,15)+(pc||'kdykoliv')+'</b> · ':'')+(typ==='odj'?n+' '+pl(n,'noc','noci','nocí')+' (od '+kr(r.od)+')':n+' '+pl(n,'noc','noci','nocí')+' (do '+kr(r.do)+')')+' · '+o+' '+pl(o,'osoba','osoby','osob')+((r.mista||[]).length>1?' · '+esc(mistaTxt(r)):'');
   var ch=(cz?'<span class="ob-ch zl">Záloha nezaplacena'+(r.platba.splatnost?' (do '+kr(r.platba.splatnost)+')':'')+'</span>':'')+(sLod(r)?'<span class="ob-ch2">'+sv(IK.pujcovna,14)+'lodě</span>':'')+(r.doprava&&r.doprava.misto&&r.doprava.misto!=='kemp'?'<span class="ob-ch2">'+sv(IK.doprava,14)+'doprava</span>':'')+(typ==='odj'&&r.stav!=='uby'&&r.stav!=='odj'?'<span class="ob-ch zl">Nebyl ubytován</span>':'')+R.doplnky(r).map(function(x){return '<span class="ob-ch2 dl">'+sv(DPI[x.k]||'<path d="M12 5v14M5 12h14"/>',14)+(x.q>1?x.q+'× ':'')+esc(x.n.toLowerCase())+'</span>'}).join('');
   var b2='';
-  var pz=r.platba||{},zinf=+pz.zaloha&&pz.stav!=='ceka'?'<small class="ob-kz">'+sv(IK.ok,11)+'záloha '+kc(+pz.zaloha)+'</small>':'';
+  var pz=efP(r).platba||{},zinf=+pz.zaloha&&pz.stav!=='ceka'?'<small class="ob-kz">'+sv(IK.ok,11)+'záloha '+kc(+pz.zaloha)+'</small>':'';
   var cena='';
   var b='<button type="button" class="ob-go '+(typ==='pri'?'k-pri':'k-odj')+'" data-a="'+(typ==='pri'?'ubytovat':'odhlasit')+'" data-id="'+r.id+'">'+(typ==='pri'?sv(IK.dovnitr,20)+'Ubytovat':sv(IK.klic,20)+'Odhlásit')+'</button>';
   var tl=r.telefon?'<a href="tel:'+esc(String(r.telefon).replace(/\s/g,''))+'" class="ob-tlb" aria-label="Zavolat – '+esc(r.jmeno)+'">'+sv(IK.tel,20)+'</a>':'';
