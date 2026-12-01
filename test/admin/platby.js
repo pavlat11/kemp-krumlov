@@ -78,7 +78,7 @@ function stav(r){
   var chZ=zal&&zap<zal-0.5?Math.round((zal-zap)*100)/100:0;
   var pozn=g==='mist'?'zaplatí na místě '+kc(ce):g==='zap'?(zb<0?'přeplatek '+kc(-zb):'zaplaceno celé'):g==='cast'?(zal?'záloha přijata, ':'zaplaceno '+kc(zap)+', ')+'zbývá '+kc(zb)+(r.stav==='odj'?'':' – na místě'):
     g==='po'?(r.stav==='odj'?'odjeli, dluží '+kc(zb):chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+'), splatnost '+KR(spl):'záloha '+kc(zal)+' měla přijít do '+KR(spl)):
-    chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+')'+(spl?' do '+KR(spl):''):p&&p.stav==='ceka'?'záloha '+kc(zal)+' do '+KR(spl):zal?'záloha '+kc(zal):'čeká se celá částka '+kc(ce);
+    chZ&&zap?'záloha: chybí '+kc(chZ)+' (přišlo '+kc(zap)+')'+(spl?' do '+KR(spl):''):p&&p.stav==='ceka'?(zal?'záloha '+kc(zal):'celá částka '+kc(ce))+(spl?' do '+KR(spl):''):zal?'záloha '+kc(zal):'čeká se celá částka '+kc(ce);
   return {g:g,cena:ce,ozn:ozn,banka:banka,zap:zap,zb:zb,zal:zal,spl:spl,L:L,pozn:pozn,pre:zb<0}}
 var SKUP=[['ceka','Čeká na platbu','záloha nebo platba převodem, která má přijít předem','c-ceka'],['mist','Platí na místě','bez zálohy – celou částku zaplatí při příjezdu','c-mist'],['po','Nezaplaceno','po splatnosti nebo odjeli a dluží','c-po'],['cast','Zaplacena záloha','v pořádku – zbytek se doplácí na místě','c-cast'],['zap','Zaplaceno','vše uhrazeno','c-zap']];
 var aktivni=function(r){return r.stav!=='zru'&&r.stav!=='blk'&&(+r.cena||0)>0};
@@ -109,7 +109,7 @@ var platbaStav=function(p){
   if(p.stav==='ignor')return chip('c-ign','Nepatří k rezervaci');
   var n=P.navrh(p);return n?'<span class="kp-nav">'+chip('c-nav','Návrh')+'<b>'+esc((n.r.cislo||'')+' '+n.r.jmeno)+'</b><small>'+esc(n.duv.join(' · '))+'</small></span>':chip('c-nesp','Nespárováno')};
 var zdrojTxt=function(p){return p.zdroj==='rucne'?'zadáno ručně':p.zdroj==='kb'?'Komerční banka':'ukázková data'};
-var ukazkaBan=function(){return D.ukazka?'<div class="kp-uk">'+SV(IK.info,18)+'<div><b>Ukázkový režim – banka zatím není napojená.</b> Pohyby na účtu jsou vymyšlené podle vašich rezervací, aby bylo vidět, jak to bude fungovat. Spárování se ukládá jen tady v Platbách: <b>rezervace se nemění a hostům nechodí žádné e-maily</b>. Po napojení Komerční banky se spárovaná platba sama propíše do rezervace (záloha / zaplaceno celé).</div></div>':''};
+var ukazkaBan=function(){return D.ukazka?'<div class="kp-uk">'+SV(IK.info,18)+'<div><b>Ukázkový režim – banka zatím není napojená.</b> Pohyby na účtu a faktury jsou vymyšlené přesně podle stavu plateb ve vašich rezervacích (zaplacená záloha = platba se správným VS + zálohová faktura), aby bylo vidět, jak to bude fungovat. Spárování se ukládá jen tady v Platbách: <b>rezervace se nemění a hostům nechodí žádné e-maily</b>. Po napojení Komerční banky se spárovaná platba sama propíše do rezervace (záloha / zaplaceno celé).</div></div>':''};
 
 /* ---------------- sekce Platby ---------------- */
 var TAB='prehled',FIL={obd:'akt',q:'',pf:'nesp'};
@@ -480,7 +480,9 @@ function nastaveni(body,m){var n=D.nast||{},d0=n.dodavatel||{},f0=n.faktura||{},
     if(b.dataset.d==='vloz')demoVloz().then(function(){kresli(m)});
     else A.ptej('Smazat ukázková data plateb?\n\nSmažou se ukázkové a ručně zadané platby a faktury z testovací řady. Rezervací se to nedotkne.',{ok:'Smazat',nebezp:1}).then(function(ok){if(!ok)return;akce('demo',{smazat:1}).then(function(){zaznam('smazána ukázková data plateb');A.toast('Ukázková data smazána.');kresli(m)},function(x){A.toast(x.message,1)})})};
 }
-function demoVloz(){return akce('demo').then(function(d){zaznam('vložena ukázková data plateb ('+d.nove+')');A.toast(d.nove?'Vloženo '+d.nove+' ukázkových pohybů, '+d.sparovano+' se rovnou spárovalo podle VS.':'Ukázková data už tam jsou.')},function(x){A.toast(x.message,1)})}
+function demoVloz(){var je=D.platby.length||D.faktury.length;
+  return (je?A.ptej('Vložit ukázková data znovu?\n\nSmažou se dosavadní ukázkové a ručně zadané platby a ukázkové faktury a vloží se čistá ukázka podle rezervací: každá zaplacená záloha má svou platbu a zálohovou fakturu. Rezervací se to nedotkne.',{ok:'Vložit znovu'}):Promise.resolve(true)).then(function(ok){if(!ok)return;
+  return akce('demo').then(function(d){zaznam('vložena čistá ukázková data plateb ('+d.nove+' pohybů, '+d.sparovano+' spárováno, '+d.nfaktur+' faktur)');A.toast('Vloženo '+d.nove+' '+pl(d.nove,'pohyb','pohyby','pohybů')+', '+d.sparovano+' '+pl(d.sparovano,'spárován','spárovány','spárováno')+' s rezervacemi, '+d.nfaktur+' '+pl(d.nfaktur,'faktura','faktury','faktur')+'.')},function(x){A.toast(x.message,1)})})}
 
 /* ---------------- blok v detailu rezervace ---------------- */
 P.detailBox=function(r){
