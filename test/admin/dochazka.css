@@ -493,8 +493,10 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 .dh-pt td.e .dh-sc{justify-content:center}
 .dh-pt td.e button.dh-pl{flex:1;min-height:44px;font-size:26px}
 .dh-ptm .dh-t td button.dh-pl,.dh-ptm td button.dh-pl{font-size:20px;height:30px;min-height:30px}
-.dh-plx{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:99px;border:1.5px dashed #c3cbc5;font-style:normal;font-size:21px;font-weight:600;line-height:1;color:#7d8882;background:#fff;flex:none}
-.dh-t td button.dh-pl:hover .dh-plx,.dh-t td button.dh-pl:focus-visible .dh-plx{border-style:solid;border-color:var(--deep2);color:#fff;background:var(--deep2)}
-.dh-ptm .dh-plx{width:24px;height:24px;font-size:17px}
+.dh-plx{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:10px;font-style:normal;font-size:24px;font-weight:500;line-height:1;color:#b3bab5;background:transparent;flex:none;transition:background .12s,color .12s}
+.dh-t td:hover button.dh-pl .dh-plx{color:var(--deep2);background:rgba(0,0,0,.05)}
+.dh-t td button.dh-pl:hover .dh-plx,.dh-t td button.dh-pl:focus-visible .dh-plx{color:#fff;background:var(--deep2)}
+.dh-t td button.dh-pl,.dh-t td button.dh-pl:hover,.dh-pt td.e button.dh-pl,.dh-pt td.e:hover button.dh-pl{border:0!important;background:transparent!important;box-shadow:none}
+.dh-ptm .dh-plx{width:26px;height:26px;font-size:20px;border-radius:8px}
 .dh-pt td.e button.dh-pl{position:relative;flex-direction:column}
 .dh-pt td.e{vertical-align:middle}
