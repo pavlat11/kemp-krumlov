@@ -42,7 +42,12 @@ function admin(m,api){A=api;M=m;
     '<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Měsíc'],['smeny','Směny'],['kontrola','Ke schválení'],['nastaveni','Nastavení']].filter(function(x){return x[0]!=='nastaveni'||ja().role==='admin'}).map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
   $('.dh-tabs',m).addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(!b)return;stav.tab=b.dataset.tab;history.replaceState(null,'','#dochazka/'+stav.tab);$$('[data-tab]',m).forEach(function(x){x.setAttribute('aria-pressed',x===b)});kresli()});
   return kresli()}
-function pocetKontrol(n){var c=$('#dhkk');if(!c)return;c.hidden=!n;c.textContent=n||''}
+function pocetKontrol(n){var c=$('#dhkk');if(c){c.hidden=!n;c.textContent=n||''}odznakNastav(n)}
+/* odznak u položky Docházka v menu administrace: kolik věcí čeká na schválení (záznamy + žádosti obsluhy) */
+var ODZ=null;
+function odznakNastav(n){if(!ODZ||!document.body.contains(ODZ))ODZ=$('a.nv[href="#dochazka"]');if(!ODZ)return;var b=$('.dh-nvc',ODZ);
+  if(!b){b=document.createElement('span');b.className='dh-nvc';ODZ.appendChild(b)}b.hidden=!n;b.textContent=n||'';b.title=n?n+' čeká na schválení':''}
+function odznak(el){ODZ=el||null;if(!ODZ)return;get('doch_pocet').then(function(d){odznakNastav(d.pocet)}).catch(function(){})}
 function kresli(){var b=$('#dhb',M);if(!b)return;nahraj(b);
   return ({dnes:dnes,mesic:mesic,smeny:smeny,kontrola:kontrola,nastaveni:nastaveni}[stav.tab]||dnes)(b)}
 
@@ -64,7 +69,7 @@ function dnes(b){return get('doch_dnes').then(function(d){pocetKontrol(d.kontrol
     return '<li'+(zid?' data-zaz="'+zid+'" tabindex="0" role="button"':'')+'>'+avatar(x)+'<span><b>'+esc(x.jmeno)+'</b><small>'+esc(det)+'</small></span>'+pill+'</li>'};
   var sloupec=function(t,cls,X,fn,prazdne){return '<section class="card dh-col '+cls+'"><div class="dh-colh"><b>'+X.length+'</b><h2>'+t+'</h2></div>'+(X.length?'<ul class="dh-lid">'+X.map(fn).join('')+'</ul>':'<p class="mut dh-g0">'+prazdne+'</p>')+'</section>'};
   var zp=G.prijde.filter(function(x){return minOd(x._p.od)<=tedM}).length;
-  var h=(d.kontrola?'<button type="button" class="dh-ban" data-tab-go="kontrola"><b>'+d.kontrola+'</b> '+(d.kontrola===1?'záznam čeká':'záznamy čekají')+' na schválení <span>Otevřít ›</span></button>':'')+
+  var h=(d.kontrola?'<button type="button" class="dh-ban" data-tab-go="kontrola"><b>'+d.kontrola+'</b> '+(d.kontrola===1?'záznam čeká':'záznamy čekají')+' na schválení'+(d.zadosti?' (z toho '+d.zadosti+' '+(d.zadosti===1?'žádost':d.zadosti<5?'žádosti':'žádostí')+' obsluhy o úpravu)':'')+' <span>Otevřít ›</span></button>':'')+
     '<div class="dh-bar"><span class="mut">Odpracováno dnes všemi dohromady: <b>'+hm(d.dnesMin)+'</b></span><span style="flex:1"></span><button type="button" class="btn sm pri" data-novy>+ Přidat záznam</button></div>'+
     '<div class="dh-3">'+
     sloupec('V práci','ok',G.prace,function(x){var pl=planTxt(x);return radek(x,'od '+x.od+' · zatím '+hm(x.min)+(pl?' · směna '+pl:''),'')},'Zatím nikdo nepíchl příchod.')+
@@ -309,13 +314,47 @@ function planEditor(p,o){var d=PLAN;if(!d)return;
   dl.showModal();(p?f.od:(f.uid.value?f.od:f.uid)).focus()}
 
 /* ----- ke schválení ----- */
-function kontrola(b){return get('doch_kontrola').then(function(d){pocetKontrol(d.zaznamy.length);
+/* žádost obsluhy o úpravu: původní vs. navržený čas */
+var ZST={ceka:['warn','čeká'],schvaleno:['ok','schváleno'],zamitnuto:['err','zamítnuto'],zruseno:['','staženo']};
+var usek=function(p,o){return cas(p)+' – '+(o?cas(o)+(o.slice(0,10)!==p.slice(0,10)?' ('+den(o)+')':''):'stále v práci')};
+function zadostHtml(z,smi){var N=z.navrh,P=z.puvodni,O=N.odchod||(P&&P.odchod);
+  var zm=function(a,b){return P&&a!==b?' class="zm"':''};
+  return '<section class="card dh-kk dh-zd"><span class="badge warn">'+(z.typ==='nova'?'Doplnit směnu':'Žádost o úpravu')+'</span>'+
+    '<div><b>'+esc(z.jmeno)+' · '+den(N.prichod)+' '+N.prichod.slice(0,4)+'</b>'+
+    '<div class="dh-zv">'+(P?'<span><em>Původně</em><s>'+usek(P.prichod,P.odchod)+'</s>'+(P.min!=null?' · '+hm(P.min):'')+'</span>':'')+
+      '<span><em>'+(P?'Navrženo':'Směna')+'</em><b><i'+zm(P&&P.prichod,N.prichod)+'>'+cas(N.prichod)+'</i> – <i'+zm(P&&P.odchod,O)+'>'+(O?cas(O)+(O.slice(0,10)!==N.prichod.slice(0,10)?' ('+den(O)+')':''):'stále v práci')+'</i></b>'+(N.min!=null?' · '+hm(N.min):'')+(P&&P.min!=null&&N.min!=null&&N.min!==P.min?' <span class="dh-zr">'+(N.min>P.min?'+':'−')+hm(Math.abs(N.min-P.min))+'</span>':'')+'</span></div>'+
+    '<small>'+(z.duvod?'„'+esc(z.duvod)+'“ · ':'')+'podáno '+esc(den(z.vytvoreno)+' '+cas(z.vytvoreno))+(z.zdroj==='profil'?' ve vlastním profilu':' na píchačce')+'</small>'+
+    (z.zmeneno?'<small class="dh-zw">⚠ '+esc(z.zmeneno)+'</small>':'')+'</div>'+
+    '<div class="row">'+(z.zaznam?'<button type="button" class="btn sm gh" data-zaz="'+z.zaznam+'">Záznam</button>':'')+
+    (smi?'<button type="button" class="btn sm" data-zam="'+z.id+'">Zamítnout</button><button type="button" class="btn sm pri" data-zsch="'+z.id+'"'+(/smazán/.test(z.zmeneno||'')?' disabled':'')+'>Schválit</button>':'<span class="mut">Schvaluje správce</span>')+'</div></section>'}
+function vyrizenaHtml(z){var st=ZST[z.stav]||['',z.stav],N=z.navrh,P=z.puvodni;
+  return '<li><span class="badge '+st[0]+'">'+st[1]+'</span><span><b>'+esc(z.jmeno)+' · '+den(N.prichod)+'</b> '+(P?'<s>'+usek(P.prichod,P.odchod)+'</s> → ':'doplnit ')+usek(N.prichod,N.odchod||(P&&P.odchod))+
+    '<small>'+(z.vyrizeno?esc(den(z.vyrizeno)+' '+cas(z.vyrizeno)):'')+(z.vyridil?' · '+esc(z.vyridil):'')+(z.odpoved?' · '+esc(z.odpoved):'')+'</small></span>'+(z.zaznam?'<button type="button" class="btn sm gh" data-zaz="'+z.zaznam+'">Záznam</button>':'')+'</li>'}
+/* zamítnutí: vlastní okno s nepovinným důvodem (žádné prompt) */
+function zamitnout(z){return new Promise(function(res){var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-pot';dl.setAttribute('aria-labelledby','dhzm');
+  dl.innerHTML='<form method="dialog" novalidate><h2 id="dhzm">Zamítnout žádost?</h2><p class="mut">'+esc(z.jmeno)+' · '+den(z.navrh.prichod)+'. Docházka zůstane beze změny a zamítnutí uvidí na píchačce.</p>'+
+    '<label class="f">Důvod pro obsluhu <small>(nepovinné)</small><input class="inp" name="d" maxlength="300" autocomplete="off" placeholder="např. Podle rozpisu jste začínal(a) v 8:00"></label>'+
+    '<div class="dh-db"><span style="flex:1"></span><button type="button" class="btn gh" data-n>Zpět</button><button type="submit" class="btn dan2">Zamítnout</button></div></form>';
+  document.body.appendChild(dl);var hot=false,konec=function(v){if(hot)return;hot=true;try{dl.close()}catch(e){}dl.parentNode&&dl.parentNode.removeChild(dl);res(v)};
+  $('[data-n]',dl).onclick=function(){konec(null)};dl.addEventListener('cancel',function(e){e.preventDefault();konec(null)});
+  $('form',dl).addEventListener('submit',function(e){e.preventDefault();konec($('[name=d]',dl).value.trim())});
+  dl.showModal();$('[name=d]',dl).focus()})}
+function kontrola(b){return get('doch_kontrola').then(function(d){var ZC=d.zadosti||[],ZV=d.vyrizene||[],smi=!!d.smiSchvalit;pocetKontrol(d.zaznamy.length+ZC.length);
   var typ=function(z){return z.rucne&&z.stav!=='ke_kontrole'?['warn','Čas zapsán ručně']:z.doplneno?['warn','Doplněno obsluhou']:['err','Neukončeno']};
-  b.innerHTML=d.zaznamy.length?d.zaznamy.map(function(z){var t=typ(z),muze=z.odchod||z.probiha;return '<section class="card dh-kk"><span class="badge '+t[0]+'">'+t[1]+'</span>'+
+  b.innerHTML=(ZC.length?'<h2 class="dh-zk">Žádosti obsluhy o úpravu <span>'+ZC.length+'</span></h2><p class="mut dh-kp">Podané na píchačce po zadání PINu. Do docházky a výkazů se propíšou až po schválení'+(smi?'':' – schvaluje jen správce')+'.</p>'+ZC.map(function(z){return zadostHtml(z,smi)}).join('')+(d.zaznamy.length?'<h2 class="dh-zk">Záznamy ke kontrole <span>'+d.zaznamy.length+'</span></h2>':''):'')+
+    (d.zaznamy.length?d.zaznamy.map(function(z){var t=typ(z),muze=z.odchod||z.probiha;return '<section class="card dh-kk"><span class="badge '+t[0]+'">'+t[1]+'</span>'+
     '<div><b>'+esc(z.jmeno)+' · '+den(z.prichod)+'</b><span>'+cas(z.prichod)+' – '+(z.odchod?cas(z.odchod)+(z.doplneno?' (doplněno)':''):z.probiha?'stále v práci':'?')+(z.odchod?' · '+hm(z.min):'')+'</span><small>'+esc(z.poznamka||(z.doplneno?'':'Uzavřeno automaticky. Doplňte odchod přes Upravit.'))+'</small></div>'+
     '<div class="row"><button type="button" class="btn sm" data-zaz="'+z.id+'">Upravit</button><button type="button" class="btn sm pri" data-schval="'+z.id+'"'+(muze?'':' disabled title="Nejdřív doplňte odchod"')+'>Schválit</button></div></section>'}).join(''):
-    '<div class="card"><p class="mut" style="margin:0">Nic ke schválení. Neukončené směny, časy doplněné obsluhou a ručně změněné časy se objeví tady.</p></div>';
+    (ZC.length?'':'<div class="card"><p class="mut" style="margin:0">Nic ke schválení. Žádosti obsluhy o úpravu, neukončené směny, časy doplněné obsluhou a ručně změněné časy se objeví tady.</p></div>'))+
+    (ZV.length?'<details class="card dh-zh"><summary>Vyřízené žádosti za 30 dní ('+ZV.length+')</summary><ul>'+ZV.map(vyrizenaHtml).join('')+'</ul></details>':'');
+  var vyrid=function(z,ok,odp,t){var sec=t.closest('section');$$('button',sec).forEach(function(x){x.disabled=true});
+    post('doch_zadost_vyrid',{id:z.id,schvalit:ok,odpoved:odp||''}).then(function(){var N=z.navrh;
+      try{KK.zaznam('Docházka',z.jmeno+' – '+(ok?'schválena':'zamítnuta')+' žádost č. '+z.id+' ('+(z.typ==='nova'?'doplnit směnu ':'úprava ')+den(N.prichod)+' '+usek(N.prichod,N.odchod||(z.puvodni&&z.puvodni.odchod))+')'+(odp?' – '+odp:''))}catch(e){}
+      A.toast(ok?'Schváleno – změna je v docházce.':'Žádost zamítnuta.');kresli()}).catch(function(x){$$('button',sec).forEach(function(y){y.disabled=false});A.toast(x.message,1)})};
   b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
+    var zid=t.dataset.zsch||t.dataset.zam,z=zid&&ZC.filter(function(x){return x.id===+zid})[0];
+    if(z&&t.dataset.zsch)return vyrid(z,true,'',t);
+    if(z&&t.dataset.zam)return zamitnout(z).then(function(odp){if(odp!==null)vyrid(z,false,odp,t)});
     if(t.dataset.zaz)return editor(+t.dataset.zaz);
     if(t.dataset.schval){t.disabled=true;post('doch_schval',{id:+t.dataset.schval}).then(function(){A.toast('Schváleno.');kresli()}).catch(function(x){t.disabled=false;A.toast(x.message,1)})}};
 }).catch(function(x){chyba(b,x)})}
@@ -409,7 +448,7 @@ function pridat(o){o=o||{};
 
 /* ----- úprava / přidání směny (vlastní okno, každá změna jde do historie) ----- */
 var HIST_P={prichod:'příchod',odchod:'odchod',pauza_min:'pauza',stav:'stav',ke_schvaleni:'ke schválení',poznamka:'poznámka'};
-function histTxt(h){var p=h.puvodni,n=h.nove;if(!p&&n&&n.pauza)return 'pauza – '+n.pauza;if(!p)return 'vytvořeno: '+(n?cas(n.prichod)+(n.odchod?'–'+cas(n.odchod):''):'');
+function histTxt(h){var p=h.puvodni,n=h.nove;if(!p&&n&&n.zadost)return n.zadost;if(!p&&n&&n.pauza)return 'pauza – '+n.pauza;if(!p)return 'vytvořeno: '+(n?cas(n.prichod)+(n.odchod?'–'+cas(n.odchod):''):'');
   var o=[];Object.keys(HIST_P).forEach(function(k){var a=p[k],b=n?n[k]:null;if(String(a==null?'':a)===String(b==null?'':b))return;
     var f=function(v){if(v==null||v==='')return '—';if(k==='prichod'||k==='odchod')return den(v)+' '+cas(v);if(k==='pauza_min')return v+' min';if(k==='ke_schvaleni')return +v?'ano':'ne';if(k==='stav')return (STAV[v]||['',v])[1];return String(v)};
     o.push(HIST_P[k]+': '+f(a)+' → '+f(b))});
@@ -421,7 +460,7 @@ function editor(id,o){o=o||{};
     var dl=document.createElement('dialog');dl.className='dlg dh-dlg';dl.setAttribute('aria-labelledby','dhet');
     var d0=z.nova?(o.den||dnesS()):z.prichod.slice(0,10);
     var lide=z.nova?z.lide.filter(function(u){return u.aktivni&&(u.eviduje||u.id===o.uid)}):[];
-    dl.innerHTML='<form method="dialog" novalidate><div class="dh-dh"><div><h2 id="dhet">'+(z.nova?'Přidat směnu':'Upravit směnu')+'</h2><p class="mut">'+(z.nova?'Záznam se uloží se zdrojem „administrace“.':esc(z.jmeno)+' · '+den(z.prichod)+' '+z.prichod.slice(0,4)+' · <span class="badge '+(STAV[z.stav]||['',''])[0]+'">'+(STAV[z.stav]||['',z.stav])[1]+'</span>'+(z.rucne?' <span class="badge warn">čas zapsán ručně – čeká na schválení</span>':''))+'</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít">×</button></div>'+
+    dl.innerHTML='<form method="dialog" novalidate><div class="dh-dh"><div><h2 id="dhet">'+(z.nova?'Přidat směnu':'Upravit směnu')+'</h2><p class="mut">'+(z.nova?'Záznam se uloží se zdrojem „administrace“.':esc(z.jmeno)+' · '+den(z.prichod)+' '+z.prichod.slice(0,4)+' · <span class="badge '+(STAV[z.stav]||['',''])[0]+'">'+(STAV[z.stav]||['',z.stav])[1]+'</span>'+(z.rucne?' <span class="badge warn">čas zapsán ručně – čeká na schválení</span>':''))+'</p>'+(z.zadost?'<p class="dh-zw" style="margin:6px 0 0">Čeká žádost obsluhy č. '+z.zadost.id+': '+esc(usek(z.zadost.navrh.prichod,z.zadost.navrh.odchod||z.odchod))+' – vyřiďte ji v záložce Ke schválení.</p>':'')+'</div><button type="button" class="btn ic gh" data-x aria-label="Zavřít">×</button></div>'+
       '<div class="grid" style="gap:12px">'+(z.nova?'<label class="f">Kdo<select class="inp" name="uid"><option value="">Vyberte…</option>'+lide.map(function(u){return '<option value="'+esc(u.id)+'"'+(u.id===o.uid?' selected':'')+'>'+esc(u.jmeno)+'</option>'}).join('')+'</select></label>':'')+
       '<label class="f">Den příchodu<input class="inp" type="date" name="den" value="'+d0+'"></label>'+
       '<div class="dh-2c"><label class="f">Příchod<input class="inp" type="time" name="pri" value="'+(z.nova?'':cas(z.prichod))+'"></label><label class="f">Odchod<input class="inp" type="time" name="odc" value="'+(z.odchod?cas(z.odchod):'')+'"></label></div><p class="dh-hint">Prázdný odchod = ještě v práci. Odchod dřív než příchod = po půlnoci.</p>'+
@@ -526,5 +565,5 @@ function casKresli(){var L=$$('[data-obcas]');if(!L.length)return;var t='';
 function casObnov(){if(CAS.int)get('doch_ted').then(function(d){casNastav(d.ted)}).catch(function(){})}
 function casovac(){if(CAS.int)return;CAS.int=setInterval(casKresli,1000);casObnov();setInterval(casObnov,60000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)casObnov()})}
-window.KKD={admin:admin,uzivatel:uzivatel,app:app,casovac:casovac};
+window.KKD={admin:admin,uzivatel:uzivatel,app:app,casovac:casovac,odznak:odznak};
 })();

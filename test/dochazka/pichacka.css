@@ -110,3 +110,37 @@ button{cursor:pointer;touch-action:manipulation}
 .pk-rb{min-width:52px;height:52px;border-radius:14px;border:1px solid var(--line);background:#fff;font-size:24px;font-weight:700;color:var(--deep2);padding:0 12px}
 .pk-rb.t{font-size:15px}.pk-rb:disabled{opacity:.35}.pk-rb:active{background:#efe9dc}
 td.pk-r0{padding:18px 6px;color:var(--mut)}
+
+/* úpravy docházky po PINu (žádosti ke schválení správcem) */
+.pk-upb{margin-top:6px;min-height:52px;font-size:17px}
+.pk-pin.upr .pk-dots i.on{background:#8f5208;border-color:#8f5208}.pk-pin.upr .pk-dots i{border-color:#8f5208}
+.pk-up{max-width:1000px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.pk-uh{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pk-uh>div:first-child{display:flex;align-items:center;gap:14px;min-width:0}.pk-uh>div>span{display:flex;flex-direction:column}.pk-uh b{font-size:26px}.pk-uh small{color:var(--mut);font-size:15px}
+.pk-ua{display:flex;gap:12px;flex-wrap:wrap}
+.pk-uok{margin:0;padding:14px 18px;border-radius:14px;background:#e3f1e8;color:#1d5a35;font-weight:700}
+.pk-up>.pk-err{padding:12px 16px;border-radius:14px;background:#fbe9e7}
+.pk-us{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.pk-us h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:10px}.pk-us h2 span{background:#fdf0de;color:#8f5208;border-radius:99px;padding:2px 10px;font-size:15px}.pk-us h2 small{color:var(--mut);font-weight:600;font-size:14px}
+.pk-sl,.pk-zl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.pk-sl li{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.pk-sl li:first-child{border-top:0}
+.pk-sl li.ma{background:linear-gradient(90deg,#fdf6ea,transparent)}
+.pk-sd{width:90px;flex:none;font-weight:700;color:var(--mut)}.pk-sc{flex:1;min-width:0}.pk-sc b{font-size:19px}
+.pk-sc em{font-style:normal;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef1ef;color:var(--mut);margin-left:6px}.pk-sc em.c{background:#fdf0de;color:#8f5208}
+.pk-b.sm{min-height:48px;padding:0 18px;font-size:16px}.pk-b.dan{border-color:var(--err);color:var(--err)}
+.pk-zd{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.pk-zd:first-child{border-top:0}
+.pk-zd>div{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}.pk-zd small{color:var(--mut);font-size:15px}.pk-zd .pk-zo{color:var(--deep2);font-weight:600}
+.pk-zc s{color:var(--mut)}.pk-zs{align-self:flex-start;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:#eef1ef;color:var(--mut)}
+.pk-zd.ceka .pk-zs{background:#fdf0de;color:#8f5208}.pk-zd.ok .pk-zs{background:#e3f1e8;color:#1d5a35}.pk-zd.ne .pk-zs{background:#fbe9e7;color:var(--err)}
+.pk-u0{margin:0;color:var(--mut)}
+.pk-uf{max-width:720px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.pk-uf h1{margin:0;font-size:clamp(28px,4vw,40px);letter-spacing:-.02em}.pk-ut{margin:0;font-size:18px;color:var(--mut)}
+.pk-uf label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}.pk-uf label small{font-weight:500;color:var(--mut)}
+.pk-uf input,.pk-uf select{min-height:64px;border:1.5px solid var(--line);border-radius:14px;padding:0 16px;font-size:26px;font-weight:700;background:#fff;color:var(--deep2);user-select:text;-webkit-user-select:text}
+.pk-uf input[name=duv]{font-size:18px;font-weight:500;min-height:56px}
+.pk-uv{min-height:64px;display:flex;align-items:center;font-size:24px}
+.pk-u2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pk-uf fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.pk-uf legend{font-weight:700;font-size:15px;margin-bottom:8px}.pk-uf legend small{font-weight:500;color:var(--mut)}
+.pk-uch{display:flex;flex-wrap:wrap;gap:8px}.pk-uch button{min-height:48px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:600}
+.pk-uch button.on{background:var(--deep2);border-color:var(--deep2);color:#fff}
+@media(max-width:640px){.pk-u2{grid-template-columns:1fr}.pk-sl li{flex-wrap:wrap}.pk-sd{width:auto}}

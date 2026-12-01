@@ -108,6 +108,8 @@ function shell(s){
   $$('[data-web]').forEach(function(b){b.addEventListener('click',function(){var w=b.dataset.web;if(w===KK.WEB)return;
     odejit().then(function(a){if(!a)return;neulozeno=null;KK.LS.set('admin-web',w);location.reload()})})});
   onhashchange=route;route();
+  /* Docházka: odznak s počtem žádostí a záznamů čekajících na schválení */
+  if(window.KKD&&KKD.odznak&&window.KKS&&KKS.on&&KK.auth.muze('dochazka'))KKD.odznak($('a.nv[href="#dochazka"]',side));
 }
 /* přepínač spravovaného webu – nahoře v menu (na mobilu v horní liště); po přepnutí se administrace načte znovu v barvách webu */
 function prepinac(tr){if(!(KK.auth.muzeWeb('kemp')&&KK.auth.muzeWeb('pela')))return '';return '<div class="wsw'+(tr?' '+tr:'')+'" role="group" aria-label="Spravovaný web">'+['kemp','pela'].map(function(w){return '<button type="button" data-web="'+w+'" aria-pressed="'+(w===KK.WEB)+'"'+(tr?' aria-label="'+KK.WEBY[w]+'"':'')+'>'+(tr&&w==='kemp'?'Kemp':KK.WEBY[w])+'</button>'}).join('')+'</div>'}

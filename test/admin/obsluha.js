@@ -148,9 +148,12 @@ var AKCE={
 
 /* ---------- kostra aplikace ---------- */
 function moduly(){var me=KK.auth.meSync()||{};return KK.APP_SEKCE.filter(function(k){return KK.auth.muze(k)}).concat(me.dochazka&&window.KKD?['dochazka']:[])} /* Docházka: každý, kdo eviduje docházku (admin/dochazka.js) */
+/* Docházka bez práva (správce ji u člověka nezapnul): dlaždice jen odkáže na píchačku ../dochazka/ */
+function pichOdkaz(){var me=KK.auth.meSync()||{};return !(me.dochazka&&window.KKD)}
+var PICH_URL='../dochazka/';
 function sekce(){var h=location.hash.replace(/^#o\/?/,'').split('/')[0],M=moduly();if(h==='hledat')return 'hledat';if(h==='ridic'&&M.indexOf('doprava')>=0)return 'ridic';if(M.length===1)return M[0];return M.indexOf(h)>=0?h:''}
-function navOdkazy(cls){var M=moduly(),s=sekce(),a=[];if(M.length>1)a.push(['','Přehled','prehled']);M.forEach(function(k){a.push([k,MOD[k].n,k])});a.push(['hledat','Hledat','hledat']);
-  return a.map(function(x){return '<a class="'+cls+(MOD[x[0]]?' m-'+MOD[x[0]].c:'')+(x[0]==='hledat'?' ob-nvh':'')+'" href="#o'+(x[0]?'/'+x[0]:'')+'"'+(x[0]===s?' aria-current="page"':'')+'>'+sv(IK[x[2]],24)+'<span>'+x[1]+'</span></a>'}).join('')}
+function navOdkazy(cls){var M=moduly(),s=sekce(),a=[];if(M.length>1)a.push(['','Přehled','prehled']);M.forEach(function(k){a.push([k,MOD[k].n,k])});if(pichOdkaz())a.push(['pich','Docházka','dochazka']);a.push(['hledat','Hledat','hledat']);
+  return a.map(function(x){return '<a class="'+cls+(MOD[x[0]]?' m-'+MOD[x[0]].c:'')+(x[0]==='pich'?' m-x':'')+(x[0]==='hledat'?' ob-nvh':'')+'" href="'+(x[0]==='pich'?PICH_URL:'#o'+(x[0]?'/'+x[0]:''))+'"'+(x[0]===s?' aria-current="page"':'')+'>'+sv(IK[x[2]],24)+'<span>'+x[1]+'</span></a>'}).join('')}
 function spravce(c){var n=(R.nast()||{}).spravce||{},t=(n.tel||'').trim();if(!t)return '';var h='tel:'+t.replace(/[^\d+]/g,'');return c==='d'?'<a class="btn" href="'+esc(h)+'">Zavolat správci'+(n.jmeno?' ('+esc(n.jmeno)+')':'')+' · '+esc(t)+'</a>':'<a class="ob-sp" href="'+esc(h)+'">'+sv(IK.tel||'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',18)+'<span><small>Správce'+(n.jmeno?' · '+esc(n.jmeno):'')+'</small><b>'+esc(t)+'</b></span></a>'}
 function voda(){if(!window.KKV||!KKV.zap('app'))return '';var D=KKV.data(),x=D.st[0],S=KKV.stav(x.q);return '<details class="ob-vo kv-'+S.k+'"><summary><span class="kv-dot" style="background:'+S.c+'"></span><span><b>Vltava '+String(x.q).replace('.',',')+' m³/s</b><small>'+S.t+'</small></span>'+sv('<path d="M6 9l6 6 6-6"/>',16)+'</summary>'+KKV.karta()+'</details>'}
 function kostra(){var nah=ja.role==='admin',M=moduly();
@@ -203,8 +206,9 @@ function prehled(){var X=data(den),M=moduly(),dz=den===DNES(),h=hl(dz?'Přehled'
   var T={ubytovani:[zbyva(X.pri,'pri')+zbyva(X.odj,'odj'),X.pri.length+' '+pl(X.pri.length,'příjezd','příjezdy','příjezdů')+' · '+X.odj.length+' '+pl(X.odj.length,'odjezd','odjezdy','odjezdů')],
     pujcovna:[zbyva(X.vyd,'vyd')+zbyva(X.vra,'vra'),X.vyd.length+' '+pl(X.vyd.length,'výdej','výdeje','výdejů')+' · '+X.vra.length+' '+pl(X.vra.length,'vrácení','vrácení','vrácení')],
     doprava:[X.jiz.filter(function(g){return !g.hot}).length+X.vyz.filter(function(g){return !g.hot}).length,X.jiz.length+' '+pl(X.jiz.length,'odvoz','odvozy','odvozů')+' · '+X.vyz.length+' '+pl(X.vyz.length,'vyzvednutí','vyzvednutí','vyzvednutí')],dochazka:[0,'Moje hodiny a směny']};
-  h+='<div class="ob-tiles n'+M.length+'">'+M.map(function(k){var t=T[k];return '<a class="ob-tile m-'+MOD[k].c+'" href="#o/'+k+'"><span class="ob-tile-i">'+sv(IK[k],34)+'</span><span class="ob-tile-t"><b>'+MOD[k].n+'</b><span>'+t[1]+'</span></span>'+
-    (k==='dochazka'?'':'<span class="ob-tile-n'+(t[0]?'':' nic')+'" aria-label="'+(t[0]?'Zbývá '+t[0]:'Hotovo')+'">'+(t[0]||sv(IK.ok,20))+'</span>')+'</a>'}).join('')+'</div>';
+  h+='<div class="ob-tiles n'+(M.length+(pichOdkaz()?1:0))+'">'+M.map(function(k){var t=T[k];return '<a class="ob-tile m-'+MOD[k].c+'" href="#o/'+k+'"><span class="ob-tile-i">'+sv(IK[k],34)+'</span><span class="ob-tile-t"><b>'+MOD[k].n+'</b><span>'+t[1]+'</span></span>'+
+    (k==='dochazka'?'':'<span class="ob-tile-n'+(t[0]?'':' nic')+'" aria-label="'+(t[0]?'Zbývá '+t[0]:'Hotovo')+'">'+(t[0]||sv(IK.ok,20))+'</span>')+'</a>'}).join('')+
+    (pichOdkaz()?'<a class="ob-tile m-x" href="'+PICH_URL+'"><span class="ob-tile-i">'+sv(IK.dochazka,34)+'</span><span class="ob-tile-t"><b>Docházka</b><span>Píchačka – příchod, odchod a úpravy</span></span></a>':'')+'</div>';
   /* co je potřeba udělat – podle času */
   var U=[],on=function(k){return M.indexOf(k)>=0};
   if(on('doprava')){X.jiz.forEach(function(g){if(!g.hot)U.push({c:g.cas,m:'d',s:'doprava',t:'Odvoz – '+R.mistoN(g.misto),p:g.osob+' '+pl(g.osob,'osoba','osoby','osob')+(lodiN(g.kusy)?' · '+lodiN(g.kusy)+' '+pl(lodiN(g.kusy),'loď','lodě','lodí'):'')})});
@@ -432,7 +436,7 @@ window.KKO={
   start:function(s,api){A=api;R=window.KKR;ja=KK.auth.meSync()||s;den=DNES();poslSek='-';
     if(!/^#o(\/|$)/.test(location.hash))history.replaceState(null,'','#o');
     try{if(R.auto)R.auto(den)}catch(e){}
-    if(!moduly().length){A.app.innerHTML='<div class="ob-none"><h1>Zatím nemáte žádnou sekci</h1><p>Požádejte správce, ať vám v Uživatelích zapne Ubytování, Lodě nebo Dopravu.</p><button type="button" class="btn pri" id="obl">Odhlásit</button></div>';$('#obl').onclick=function(){KK.auth.logout().then(A.login)};return}
+    if(!moduly().length){A.app.innerHTML='<div class="ob-none"><h1>Zatím nemáte žádnou sekci</h1><p>Požádejte správce, ať vám v Uživatelích zapne Ubytování, Lodě nebo Dopravu.</p><p><a class="btn pri" href="'+PICH_URL+'">Docházka – píchačka</a></p><button type="button" class="btn" id="obl">Odhlásit</button></div>';$('#obl').onclick=function(){KK.auth.logout().then(A.login)};return}
     kostra();
     onhashchange=function(){var j=KK.auth.meSync();if(!j){onhashchange=null;document.documentElement.classList.remove('ob-on');return A.login()}ja=j;if(!/^#o(\/|$)/.test(location.hash)){history.replaceState(null,'','#o')}kresli()};
     if(!slysi){
