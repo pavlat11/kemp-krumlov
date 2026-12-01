@@ -34,8 +34,18 @@ var chyba=function(el,x){el.innerHTML='<div class="card"><p class="err-msg" styl
 var ja=function(){return (window.KK&&KK.auth.meSync())||{}};
 
 /* ---------------- PROVOZ → DOCHÁZKA ---------------- */
+/* „kříž“ v Měsíci a Směnách: najetí myší (na dotyku klepnutí) zvýrazní celý řádek i sloupec a jejich záhlaví */
+function kriz(m){if(m._kriz)return;m._kriz=1;
+  var T=null,zrus=function(){if(!T)return;Array.prototype.forEach.call(T.querySelectorAll('.kx-r,.kx-c'),function(x){x.classList.remove('kx-r','kx-c')});T=null};
+  m.addEventListener('pointerover',function(e){var c=e.target.closest&&e.target.closest('table.dh-t td,table.dh-t tbody th');
+    if(!c){if(T&&!T.contains(e.target))zrus();return}
+    var t=c.closest('table'),r=c.parentNode,i=c.cellIndex,h=t.rows[0].cells[i];
+    if(t===T&&r.classList.contains('kx-r')&&(i===0||(h&&h.classList.contains('kx-c'))))return;
+    zrus();T=t;r.classList.add('kx-r');
+    if(i>0)for(var j=0;j<t.rows.length;j++){var x=t.rows[j].cells[i];if(x)x.classList.add('kx-c')}});
+  m.addEventListener('pointerleave',zrus)}
 var A=null,M=null,stav={tab:'dnes',mesic:mesicS(new Date()),uid:''};
-function admin(m,api){A=api;M=m;
+function admin(m,api){A=api;M=m;kriz(m);
   var t=(location.hash.split('/')[1]||'');if(/^(dnes|mesic|smeny|kontrola|nastaveni)$/.test(t))stav.tab=t;
   if(stav.tab==='nastaveni'&&ja().role!=='admin')stav.tab='dnes';
   m.innerHTML='<div class="ph"><div><h1>Docházka</h1><p>Píchačka na recepci: <a href="../dochazka/" target="_blank" rel="noopener"><b>'+esc(location.host+location.pathname.replace(/admin\/.*$/,'dochazka/'))+'</b></a> · Testovací verze</p></div>'+
