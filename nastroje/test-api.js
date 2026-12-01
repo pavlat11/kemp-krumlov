@@ -268,6 +268,11 @@ function klient() {
     y = await spr('doch_plan_presun', { id: P[0].id, uid: U2, den: '2031-03-05', kopie: true });
     y = await spr('doch_plan&od=' + po + '&dny=7');
     over((y.d.konflikty || []).some(k => k.typ === 'prekryv' && k.uid === U2), 'hlídání: překryv směn', y.d.konflikty);
+    y = await spr('doch_nast', { hlidatPrekryv: false, hlidatDpp: false });
+    over(y.kod === 200 && y.d.nast.hlidatPrekryv === false && y.d.nast.hlidatDpp === false, 'hlídání překryvu a DPP jde vypnout', y.d);
+    y = await spr('doch_plan&od=' + po + '&dny=7');
+    over(!(y.d.konflikty || []).some(k => k.typ === 'prekryv' || k.typ === 'dpp'), 'vypnuté hlídání nic nehlásí', y.d.konflikty);
+    await spr('doch_nast', { hlidatPrekryv: true, hlidatDpp: true });
     y = await spr('doch_plan_kopie', { z: po, na: '2031-03-10', tydnu: 2 });
     over(y.kod === 200 && y.d.pocet === 8, 'kopie týdne na 2 týdny dopředu', y.d);
     y = await spr('doch_plan_kopie', { z: po, na: '2031-03-10', tydnu: 2 });
