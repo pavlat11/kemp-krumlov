@@ -511,3 +511,24 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 .dh-pt td.e .dh-plt{display:none!important}
 .dh-t td button.dh-pl{padding:0;margin:0 auto}
 .dh-pt td.e .dh-sc{align-items:center;justify-content:center}
+
+/* ===== Směny → Kalendář: kdo který den přijde ===== */
+.dh-kalm{padding:0;overflow:hidden}
+.dh-kalh,.dh-kalg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dh-kalh span{padding:10px 8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:center;border-bottom:1px solid var(--line);background:#faf8f3}
+.dh-kd{min-height:110px;padding:6px;border-right:1px solid #efe9dc;border-bottom:1px solid #efe9dc;display:flex;flex-direction:column;gap:4px;min-width:0}
+.dh-kd:nth-child(7n){border-right:0}
+.dh-kd.we{background:#fbf9f4}.dh-kd.mimo{background:#f6f4ef}.dh-kd.mimo>*{opacity:.55}
+.dh-kd.dn{background:#fdf6ea;box-shadow:inset 0 3px 0 var(--sun)}
+.dh-kdh{display:flex;align-items:baseline;gap:5px;width:100%;padding:2px 4px;border:0;border-radius:7px;background:none;font:inherit;color:var(--deep2);cursor:pointer;text-align:left}
+.dh-kdh:hover{background:rgba(0,0,0,.05)}
+.dh-kdh b{font-size:15px}.dh-kdh small{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase}
+.dh-kdh span{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.dh-kd ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.dh-kp{--pc:#9aa39d;display:flex;align-items:baseline;gap:5px;width:100%;min-width:0;padding:2px 6px;border:0;border-radius:6px;background:color-mix(in srgb,var(--pc) 10%,#fff);box-shadow:inset 3px 0 0 var(--pc);font:inherit;font-size:12.5px;line-height:1.3;color:var(--deep2);cursor:pointer;text-align:left}
+.dh-kp:hover{background:color-mix(in srgb,var(--pc) 22%,#fff)}
+.dh-kp i{font-style:normal;font-weight:700;font-size:11.5px;color:color-mix(in srgb,var(--pc) 70%,#000);white-space:nowrap;flex:none}
+.dh-kp b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){.dh-kp i{display:none}.dh-kd{min-height:90px;padding:4px}}
+@media(max-width:600px){.dh-kalm{overflow-x:auto}.dh-kalh,.dh-kalg{min-width:640px}}
+.dh-kd li{margin:0;padding:0}.dh-kp,.dh-kdh{min-height:0!important;height:auto!important}
