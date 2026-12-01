@@ -417,32 +417,33 @@ function kk_doch_pichni($uid, $V, $zdroj) {
    na tento a další 3 týdny, dnešní provoz (v práci / ještě přijde / nepřišel), záznamy ke kontrole,
    žádosti o úpravu ke schválení a DPP blízko limitu i přes limit.
    Smazání odstraní jen věci těchto lidí (vše s id 'dhdemo…'), skutečných lidí se nic netýká.
-   Položky: id, jméno, úvazek, sazba, PIN, smí píchat z profilu, středisko, vzor dnů, směny (střídají se po dnech). */
-const KK_DOCH_DEMO_V = 4;   /* zvýšit = ukázka se po nasazení jednou sama obnoví (u správce v Docházce) */
+   Položky: id, jméno, úvazek, sazba, PIN, smí píchat z profilu, středisko, vzor dnů, směny (střídají se po dnech),
+   případně druhá profese, kterou člověk dělá každou třetí směnu (profese patří ke směně, lidé je střídají). */
+const KK_DOCH_DEMO_V = 5;   /* zvýšit = ukázka se po nasazení jednou sama obnoví (u správce v Docházce) */
 const KK_DOCH_DEMO = [
-  ['dhdemo1',  'Jana Nováková (ukázka)',       'DPP', 180, '1357', 1, 'recepce',        '2z3',    [['14:00', '22:00'], ['07:00', '15:00'], ['07:00', '15:00'], ['07:00', '15:00']]],
+  ['dhdemo1',  'Jana Nováková (ukázka)',       'DPP', 180, '1357', 1, 'recepce',        '2z3',    [['14:00', '22:00'], ['07:00', '15:00'], ['07:00', '15:00'], ['07:00', '15:00']], 'bar'],
   ['dhdemo2',  'Petr Dvořák (ukázka)',         'DPČ', 190, '2468', 0, 'bar',            '2z3',    [['14:00', '22:00']]],
   ['dhdemo3',  'Lucie Malá (ukázka)',          'DPP', 175, '3579', 0, 'recepce',        '2z3',    [['14:00', '22:00'], ['08:00', '16:00'], ['08:00', '16:00'], ['08:00', '16:00']]],
   ['dhdemo4',  'Tomáš Král (ukázka)',          'HPP', 210, '4680', 0, 'půjčovna lodí',  'po-pa',  [['09:00', '17:00']]],
-  ['dhdemo5',  'Karolína Svobodová (ukázka)',  'DPP', 170, '5821', 1, 'recepce',        '2z3',    [['07:00', '15:00'], ['14:00', '22:00']]],
+  ['dhdemo5',  'Karolína Svobodová (ukázka)',  'DPP', 170, '5821', 1, 'recepce',        '2z3',    [['07:00', '15:00'], ['14:00', '22:00']], 'bar'],
   ['dhdemo6',  'Martin Procházka (ukázka)',    'HPP', 220, '6142', 0, 'údržba',         'po-pa',  [['07:00', '15:30']]],
   ['dhdemo7',  'Eva Černá (ukázka)',           'DPČ', 185, '7390', 0, 'úklid',          'po-so',  [['08:00', '14:00']]],
   ['dhdemo8',  'Jakub Veselý (ukázka)',        'DPP', 175, '8264', 0, 'půjčovna lodí',  'vikend', [['09:00', '18:00']]],
-  ['dhdemo9',  'Tereza Horáková (ukázka)',     'DPP', 180, '9417', 1, 'bar',            '2z3',    [['15:00', '23:00'], ['16:00', '23:00']]],
+  ['dhdemo9',  'Tereza Horáková (ukázka)',     'DPP', 180, '9417', 1, 'bar',            '2z3',    [['15:00', '23:00'], ['16:00', '23:00']], 'recepce'],
   ['dhdemo10', 'Ondřej Němec (ukázka)',        'DPČ', 195, '1593', 0, 'gril',           'obden',  [['14:00', '22:00']]],
   ['dhdemo11', 'Kateřina Marková (ukázka)',    'HPP', 215, '2706', 0, 'recepce',        'po-pa',  [['07:00', '15:00']]],
-  ['dhdemo12', 'Lukáš Pokorný (ukázka)',       'DPP', 170, '3815', 0, 'půjčovna lodí',  '2z3',    [['09:00', '17:00'], ['10:00', '18:00']]],
+  ['dhdemo12', 'Lukáš Pokorný (ukázka)',       'DPP', 170, '3815', 0, 'půjčovna lodí',  '2z3',    [['09:00', '17:00'], ['10:00', '18:00']], 'bar'],
   ['dhdemo13', 'Barbora Pospíšilová (ukázka)', 'DPP', 165, '4928', 0, 'úklid',          'obden',  [['08:00', '13:00']]],
-  ['dhdemo14', 'David Hájek (ukázka)',         'DPP', 175, '5034', 0, 'bistro',         '2z3',    [['10:00', '18:00'], ['11:00', '19:00']]],
-  ['dhdemo15', 'Veronika Jelínková (ukázka)',  'DPČ', 180, '6153', 1, 'bistro',         'po-so',  [['11:00', '19:00'], ['12:00', '20:00']]],
+  ['dhdemo14', 'David Hájek (ukázka)',         'DPP', 175, '5034', 0, 'bistro',         '2z3',    [['10:00', '18:00'], ['11:00', '19:00']], 'gril'],
+  ['dhdemo15', 'Veronika Jelínková (ukázka)',  'DPČ', 180, '6153', 1, 'bistro',         'po-so',  [['11:00', '19:00'], ['12:00', '20:00']], 'gril'],
   ['dhdemo16', 'Filip Růžička (ukázka)',       'DPP', 160, '7268', 0, 'údržba',         'obden',  [['08:00', '12:00']]],
-  ['dhdemo17', 'Michaela Benešová (ukázka)',   'DPP', 175, '8371', 0, 'recepce',        '2z3',    [['14:00', '22:00']]],
+  ['dhdemo17', 'Michaela Benešová (ukázka)',   'DPP', 175, '8371', 0, 'recepce',        '2z3',    [['14:00', '22:00']], 'bar'],
   ['dhdemo18', 'Jan Fiala (ukázka)',           'HPP', 230, '9482', 0, 'vedoucí směny',  'po-pa',  [['08:00', '16:30']]],
   ['dhdemo19', 'Adéla Sedláčková (ukázka)',    'DPP', 165, '1648', 0, 'bar',            'vikend', [['16:00', '23:00']]],
-  ['dhdemo20', 'Vojtěch Doležal (ukázka)',     'DPP', 170, '2759', 0, 'půjčovna lodí',  'obden',  [['09:00', '17:00']]],
-  ['dhdemo21', 'Kristýna Zemanová (ukázka)',   'DPČ', 180, '3861', 1, 'úklid',          '2z3',    [['07:00', '13:00'], ['09:00', '15:00']]],
+  ['dhdemo20', 'Vojtěch Doležal (ukázka)',     'DPP', 170, '2759', 0, 'půjčovna lodí',  'obden',  [['09:00', '17:00']], 'údržba'],
+  ['dhdemo21', 'Kristýna Zemanová (ukázka)',   'DPČ', 180, '3861', 1, 'úklid',          '2z3',    [['07:00', '13:00'], ['09:00', '15:00']], 'recepce'],
   ['dhdemo22', 'Matěj Kolář (ukázka)',         'DPP', 170, '4972', 0, 'gril',           'vikend', [['10:00', '20:00']]],
-  ['dhdemo23', 'Anna Navrátilová (ukázka)',    'DPP', 165, '5083', 0, 'recepce',        'obden',  [['15:00', '22:00'], ['07:00', '14:00']]],
+  ['dhdemo23', 'Anna Navrátilová (ukázka)',    'DPP', 165, '5083', 0, 'recepce',        'obden',  [['15:00', '22:00'], ['07:00', '14:00']], 'úklid'],
   ['dhdemo24', 'Roman Čermák (ukázka)',        'HPP', 210, '6194', 0, 'údržba',         'po-pa',  [['06:30', '15:00']]],
 ];
 function kk_doch_demo_je() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_users WHERE id LIKE 'dhdemo%'")->fetchColumn() > 0; }
@@ -532,8 +533,9 @@ function kk_doch_demo_vloz_data($ja) {
       $rano = $den === $dnes && isset($dnesRano[$u[0]]);
       if (!$ma && !$rano) continue;
       $sab = $rano ? [$dnesRano[$u[0]], $ranoDo] : $u[8][$i % count($u[8])];
-      $pr = $PRF[$u[6]] ?? null; if ($pr && !isset($Mp[$pr])) $pr = null;
-      $insP->execute([$u[0], $den, $sab[0] . ':00', $sab[1] . ':00', $pr ? null : $u[6], $pr, $ja['id'], $ted, $ted]);
+      $st = isset($u[9]) && $i % 3 === 2 ? $u[9] : $u[6];
+      $pr = $PRF[$st] ?? null; if ($pr && !isset($Mp[$pr])) $pr = null;
+      $insP->execute([$u[0], $den, $sab[0] . ':00', $sab[1] . ':00', $pr ? null : $st, $pr, $ja['id'], $ted, $ted]);
       $a = strtotime("$den {$sab[0]}"); $b = strtotime("$den {$sab[1]}");
       if ($den > $dnes) continue;
       if ($den === $dnes) {                                   /* dnes: kdo už měl začít, je v práci; pár lidí nepřišlo nebo přišlo pozdě */
