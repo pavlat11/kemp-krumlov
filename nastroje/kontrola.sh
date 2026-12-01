@@ -15,5 +15,10 @@ node nastroje/test-ceny.js || chyb=1
 echo "== Šablony e-mailů pro server"
 [ -f api/sablony-vychozi.json ] && { node nastroje/sablony-export.js --kontrola || chyb=1; }
 [ -f test/api/sablony-vychozi.json ] && { node nastroje/sablony-export.js test --kontrola || chyb=1; }
+echo "== Docházka: časy v polích <input type=time> musí být HH:MM"
+for f in test/admin/dochazka.js admin/dochazka.js; do
+  [ -f "$f" ] || continue
+  if grep -nE "type=\"time\"[^>]*value=\"'\+[^']*[^a-zA-Z]cas\(" "$f"; then echo "$f: do pole s časem patří casIn() (7:05 → 07:05), ne cas()"; chyb=1; fi
+done
 [ $chyb = 0 ] && echo "Vše v pořádku." || echo "KONTROLA SELHALA – web se nenahraje."
 exit $chyb
