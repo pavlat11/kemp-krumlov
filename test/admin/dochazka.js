@@ -322,6 +322,12 @@ function smenyKresli(b,d,mes,zac,N,od){
     /* hlídání: překryv, odpočinek, DPP (server) + málo lidí na profesi v den s velkým provozem (tady, z rezervací) */
     var KF=kfSeznam(d,dny,VY,PM),KI={},KU={},KD={};
     KF.forEach(function(k){(k.ids||[]).forEach(function(i){(KI[i]=KI[i]||[]).push(k.text)});if(k.typ==='dpp')(KU[k.uid]=KU[k.uid]||[]).push(k.text);if(k.typ==='obsazeni')(KD[k.den]=KD[k.den]||[]).push(k.text);if(k.uid)probl[k.uid]=1});
+    /* odznak Problémy: všechny problémy období v jednom seznamu (stav docházky, překryv, odpočinek, limit DPP, málo lidí) */
+    var UJ={};d.lide.forEach(function(u){UJ[u.id]=u.jmeno});
+    var PRS=[],prsV={},prsP=function(o){if(prsV[o.text])return;prsV[o.text]=1;PRS.push(o)};
+    d.plan.forEach(function(p){var t=probStav(ST[p.id]);if(t&&UJ[p.uid])prsP({pl:p.id,den:p.den,text:UJ[p.uid]+' · '+den(p.den)+' '+p.od+'–'+p.do+': '+t.charAt(0).toLowerCase()+t.slice(1)})});
+    KF.forEach(function(k){prsP({pl:(k.ids||[])[0]||null,den:k.den||'',text:k.text})});
+    PRS.sort(function(a,c){return String(a.den||'9').localeCompare(String(c.den||'9'))});
     PROB={};d.plan.forEach(function(p){var a=[],t=probStav(ST[p.id]);if(t)a.push(t);a=a.concat(KI[p.id]||[],KU[p.uid]||[],KD[p.den]&&(!p.profese||KD[p.den].some(function(x){return PM[p.profese]&&x.indexOf(PM[p.profese].nazev)>=0}))?KD[p.den]:[]);if(a.length)PROB[p.id]=a});
     var Ls=d.lide.filter(function(u){return fJmeno(u)&&(fk0==null||d.plan.some(function(p){return p.uid===u.id&&(p.profese||'')===fk0}))&&(!F.jp||probl[u.id])});
     d.plan.forEach(function(p){if(fk0==null||(p.profese||'')===fk0)sumD[p.den]=(sumD[p.den]||0)+1});
@@ -350,8 +356,10 @@ function smenyKresli(b,d,mes,zac,N,od){
       '<button type="button" class="btn ic gh" data-pos="-1" aria-label="'+(mes?'Předchozí měsíc':'Předchozí týden')+'">‹</button><strong class="dh-mes">'+titul+'</strong><button type="button" class="btn ic gh" data-pos="1" aria-label="'+(mes?'Další měsíc':'Další týden')+'">›</button>'+
       (tedJe?'':'<button type="button" class="btn sm gh" data-pos="0">'+(mes?'Tento měsíc':'Tento týden')+'</button>')+'<span style="flex:1"></span>'+
       (mes?'':'<button type="button" class="btn sm" data-kopv>Kopírovat týden…</button>')+'<button type="button" class="btn sm" data-ptisk>Tisk</button><button type="button" class="btn sm" data-sdil>Sdílet s týmem</button><button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></div>'+
-      '<div class="dh-bar dh-bar2">'+filtrHtml({prf:PRF,lide:d.lide})+'<span style="flex:1"></span>'+stLeg+dppOdznak(d)+'</div>';
-    var dppP=dppHtml(d.dpp,d.nast,d.rok,d.mes);if(dppP)h+='<div class="dh-dppw"'+(DPPO?'':' hidden')+'>'+dppP+'</div>';
+      '<div class="dh-bar dh-bar2">'+filtrHtml({prf:PRF,lide:d.lide})+'<span style="flex:1"></span>'+stLeg+'<button type="button" class="dh-dppo'+(PRS.length?' w':'')+'" data-dppo aria-expanded="'+DPPO+'">'+(PRS.length?'Problémy <b>'+PRS.length+'</b>':'Bez problémů')+'<i aria-hidden="true">'+(DPPO?'▴':'▾')+'</i></button></div>';
+    var dppP=dppHtml(d.dpp,d.nast,d.rok,d.mes);
+    h+='<div class="dh-dppw"'+(DPPO?'':' hidden')+'><section class="card dh-prs"><div class="dh-dpph"><h2>Problémy '+(mes?'v měsíci':'v týdnu')+'</h2>'+(ja().role==='admin'?'<a href="#dochazka/nastaveni" class="btn sm gh" data-tab-go="nastaveni">Nastavit hlídání</a>':'')+'</div>'+
+      (PRS.length?'<ul class="dh-prsl">'+PRS.map(function(x){return '<li>'+(x.pl?'<button type="button" class="lnk" data-pl="'+x.pl+'">'+esc(x.text)+'</button>':'<span>'+esc(x.text)+'</span>')+'</li>'}).join('')+'</ul>':'<p class="mut" style="margin:0">V tomto období nic k řešení.</p>')+'</section>'+(dppP||'')+'</div>';
     if(!d.plan.length&&d.lide.length)h+='<div class="card dh-empty"><b>'+(mes?'Na tento měsíc':'Na tento týden')+' zatím není nic naplánováno.</b><span>Klikněte do buňky u člověka a dne, nebo přidejte víc směn najednou'+(mes?'':', případně zkopírujte minulý týden')+'.</span><span class="row">'+(mes?'':'<button type="button" class="btn sm" data-kopie>Zkopírovat minulý týden</button>')+'<button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></span></div>';
     var prazdnyF=d.lide.length&&!Ls.length;
     var smTxt=function(n){return n?n+' '+(n===1?'směna':n<5?'směny':'směn'):'—'};
