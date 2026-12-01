@@ -452,3 +452,14 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 .dh-obi>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--mut);font-weight:700}
 .dh-obi .inp{width:60px;min-height:34px;padding:4px 8px;text-align:right}
 #dhhl .dh-nr small{font-size:13px}
+
+/* ===== Přidat směny: každý den si nese svou šablonu ===== */
+.dh-kal button[aria-pressed=true][style]{background:var(--sc);border-color:var(--sc)}
+.dh-prh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 6px;font-size:12.5px;color:var(--mut)}
+.dh-prh label{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--deep2);cursor:pointer}
+.dh-pr-l li{grid-template-columns:20px 92px minmax(0,1fr) auto minmax(0,1fr) 48px 36px;box-shadow:inset 4px 0 0 var(--sc,transparent)}
+.dh-pr-l li.sel{background:color-mix(in srgb,var(--sc,#33475B) 12%,#fff);outline:1px solid color-mix(in srgb,var(--sc,#33475B) 45%,#fff)}
+.dh-pr-l input[type=checkbox],.dh-prh input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--deep2);cursor:pointer}
+.dh-rd{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.dh-rd em{font-style:normal;font-size:11.5px;font-weight:700;color:color-mix(in srgb,var(--sc,#6b7280) 80%,#000);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){.dh-pr-l li{grid-template-columns:20px 76px minmax(0,1fr) auto minmax(0,1fr) 36px}.dh-pr-l li small{display:none}}

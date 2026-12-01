@@ -1266,9 +1266,10 @@ function kk_doch($A, $POST) {
     /* jednotlivé směny: [{den, od, do}] – každý den může mít jiný čas (starší tvar: dny + společné od/do) */
     $S = [];
     if (!$id && isset($V['smeny']) && is_array($V['smeny'])) {
-      foreach ($V['smeny'] as $x) $S[] = [(string) ($x['den'] ?? ''), (string) ($x['od'] ?? ''), (string) ($x['do'] ?? '')];
+      /* každá směna může mít i vlastní profesi (z šablony vybrané při přidání dne) */
+      foreach ($V['smeny'] as $x) $S[] = [(string) ($x['den'] ?? ''), (string) ($x['od'] ?? ''), (string) ($x['do'] ?? ''), array_key_exists('profese', (array) $x) ? kk_doch_profese_ok($x['profese']) : $prof];
     } else {
-      foreach ($id ? [''] : (array) ($V['dny'] ?? []) as $d) $S[] = [(string) $d, (string) ($V['od'] ?? ''), (string) ($V['do'] ?? '')];
+      foreach ($id ? [''] : (array) ($V['dny'] ?? []) as $d) $S[] = [(string) $d, (string) ($V['od'] ?? ''), (string) ($V['do'] ?? ''), $prof];
     }
     foreach ($S as &$x) {
       $x[1] = kk_doch_hm_ok($x[1]); $x[2] = kk_doch_hm_ok($x[2]);
@@ -1287,7 +1288,7 @@ function kk_doch($A, $POST) {
     $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, profese, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     $je = $db->prepare("SELECT COUNT(*) FROM kk_dochazka_plan WHERE user_id = ? AND den = ? AND od = ?");
     $n = 0; $pres = 0;
-    foreach ($S as $x) { $je->execute([$uid, $x[0], $x[1]]); if ((int) $je->fetchColumn()) { $pres++; continue; } $ins->execute([$uid, $x[0], $x[1], $x[2], $pozn, $prof, $ja['id'], $ted, $ted]); $n++; }
+    foreach ($S as $x) { $je->execute([$uid, $x[0], $x[1]]); if ((int) $je->fetchColumn()) { $pres++; continue; } $ins->execute([$uid, $x[0], $x[1], $x[2], $pozn, $x[3], $ja['id'], $ted, $ted]); $n++; }
     if (!$n) kk_chyba(count($S) > 1 ? 'Tyto směny už v rozpisu jsou.' : 'Tuto směnu už v rozpisu má.');
     kk_out(['ok' => true, 'pocet' => $n, 'preskoceno' => $pres]);
 

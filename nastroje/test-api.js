@@ -252,6 +252,16 @@ function klient() {
     over(y.kod === 200 && y.d.sablony.length === S0.length, 'šablony vráceny zpět', y.d);
     /* přetahování a kopie týdne – daleko v budoucnu, ať nic neruší */
     const po = '2031-03-03', U1 = 'dhdemo1', U2 = 'dhdemo2';
+    /* Přidat směny: každý den si nese vlastní šablonu (čas + profese) */
+    y = await spr('doch_plan_uloz', { id: 0, uid: U1, smeny: [{ den: '2031-04-07', od: '6:00', do: '14:00', profese: 'recepce' }, { den: '2031-04-08', od: '14:00', do: '22:00', profese: '' }], profese: 'recepce' });
+    over(y.kod === 200 && y.d.pocet === 2, 'směny s různou šablonou v jednom uložení', y.d);
+    y = await spr('doch_plan&od=2031-04-07&dny=2');
+    const PS = (y.d.plan || []).filter(p => p.uid === U1);
+    const ps1 = PS.filter(p => p.den === '2031-04-07')[0], ps2 = PS.filter(p => p.den === '2031-04-08')[0];
+    over(ps1 && ps2 && ps1.od === '6:00' && (ps1.profese || '') === 'recepce' && ps2.od === '14:00' && !ps2.profese, 'každá směna má svůj čas a profesi (druhá den nepřepsal)', PS);
+    for (const x of PS) await spr('doch_plan_smaz', { id: x.id });
+    y = await spr('doch_plan_uloz', { id: 0, uid: U1, smeny: [{ den: '2031-04-07', od: '6:00', do: '14:00', profese: 'nic-takoveho' }] });
+    over(y.kod >= 400, 'neznámou profesi u jednotlivé směny server odmítne', y.d);
     y = await spr('doch_plan_uloz', { id: 0, uid: U1, smeny: [{ den: po, od: '14:00', do: '22:00' }, { den: '2031-03-04', od: '6:00', do: '14:00' }], profese: 'recepce' });
     over(y.kod === 200 && y.d.pocet === 2, 'směny pro test přetahování', y.d);
     y = await spr('doch_plan&od=' + po + '&dny=7');
