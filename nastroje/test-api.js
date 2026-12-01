@@ -87,6 +87,43 @@ function klient() {
     over(x.kod === 200, 's právem „Smí měnit cenu rezervace“ obsluha cenu změní', x.d);
   }
 
+  console.log('== Platby – stav platby vždy z jediného zdroje (spárované platby), přepočet po každé změně');
+  {
+    const pl = (co, b) => spr('platby&co=' + co, b);
+    const ef = async () => { const y = await spr('platby&co=vse'); return { e: (y.d.ef || {})[B.id] || null, d: y.d }; };
+    const fak = (d, id) => (d.faktury || []).filter(f => f.id === id)[0];
+    const spl = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+    const ted = async () => { const y = await spr('data'); let L = (y.d.data || y.d).rezervace; if (typeof L === 'string') L = JSON.parse(L); return (L || []).filter(r => r.id === B.id)[0]; };
+    let rB = await ted(), y, e; over(rB, 'rezervace B načtena ze serveru', rB);
+    const ulozB = async (zmena, popis) => { const n = Object.assign({}, rB, zmena); const z = await spr('rez', { upsert: [n], smaz: [], zaklad: { [B.id]: rB } }); over(z.kod === 200, popis, z.d); if (z.kod === 200) rB = n; };
+    await ulozB({ platba: { stav: 'ceka', zaloha: 500, splatnost: spl } }, 'rezervace se zálohou 500 Kč uložena');
+    e = (await ef()).e; over(e && e.stav === 'ceka' && e.zaplaceno === 0, 'bez platby: čeká na zálohu', e);
+    y = await pl('faktura', { rez: B.id, typ: 'zal', data: { odberatel: { jmeno: 'Test API' }, celkem: 500, polozky: [{ t: 'Záloha', c: 500 }] } });
+    const fId = y.d.faktura && y.d.faktura.id; over(y.kod === 200 && fId, 'zálohová faktura vystavena', y.d);
+    y = await ef(); over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === false, 'faktura bez platby: nezaplacena', fak(y.d, fId));
+    y = await pl('pridej', { castka: 500, rez: B.id, nazev: 'Test API' }); const p1 = y.d.id;
+    e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal' && e.zaplaceno === 500 && e.zbyva === B.cena - 500, 'ruční platba zálohy: záloha zaplacena, zbývá doplatek', e);
+    over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === true, 'zálohová faktura je po platbě zaplacená', fak(y.d, fId));
+    y = await pl('odparuj', { id: p1 }); e = (y.d.ef || {})[B.id];
+    over(e && e.stav === 'ceka' && e.zaplaceno === 0, 'zrušené spárování: zpět na „čeká na zálohu“, zaplaceno 0', e);
+    over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === false, 'zrušené spárování: faktura zase nezaplacená', fak(y.d, fId));
+    y = await pl('paruj', { id: p1, rez: B.id }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal', 'znovu spárováno: záloha zaplacena', e);
+    await ulozB({ platba: Object.assign({}, rB.platba, { zaloha: 800 }) }, 'záloha zvýšena na 800 Kč');
+    e = (await ef()).e; over(e && e.stav === 'ceka' && e.zaplaceno === 500, 'vyšší záloha: přišlo jen 500 → čeká', e);
+    await ulozB({ platba: Object.assign({}, rB.platba, { zaloha: 500 }), cena: B.cena + 1000 }, 'cena zvýšena o 1000 Kč');
+    e = (await ef()).e; over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'změna ceny: doplatek se přepočítá', e);
+    y = await pl('pridej', { castka: B.cena + 500, rez: B.id, nazev: 'Test API' }); const p2 = y.d.id; e = (y.d.ef || {})[B.id];
+    over(e && e.stav === 'vse' && e.zbyva === 0, 'doplatek: zaplaceno celé', e);
+    y = await pl('smaz', { id: p2 }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'smazaná platba: zpět na zálohu', e);
+    y = await pl('odparuj', { id: p1 }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'ceka', 'zrušené spárování zálohy: čeká', e);
+    await ulozB({ platba: Object.assign({}, rB.platba, { stav: 'vse', kdy: Date.now() }) }, 'obsluha označí „zaplaceno celé“');
+    y = await ef(); e = y.e; const hot = (y.d.platby || []).filter(p => p.rez === B.id && p.stav === 'sparovana' && p.nazev === 'Hotově na recepci');
+    over(e && e.stav === 'vse' && hot.length === 1 && hot[0].castka === B.cena + 1000, 'ruční označení se zapíše jako platba hotově a stav sedí', { e, hot });
+    await ulozB({ stav: 'zru' }, 'rezervace stornována');
+    e = (await ef()).e; over(e === null, 'stornovaná rezervace nemá stav platby', e);
+    y = await pl('demo', { smazat: 1 }); over(y.kod === 200, 'testovací platby a faktury smazány', y.d);
+  }
+
   console.log('== Docházka – úpravy z píchačky jen jako žádost, schvaluje správce');
   await dochazka(obs);
 
