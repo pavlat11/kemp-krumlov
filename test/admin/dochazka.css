@@ -312,3 +312,8 @@ main:has(#dhb[data-tab="mesic"]),main:has(#dhb[data-tab="smeny"]){max-width:none
 .dh-den .dh-jm2{display:flex;align-items:center;gap:10px}.dh-den .dh-jm2>span{display:flex;flex-direction:column;line-height:1.25}.dh-den .dh-jm2 small{color:var(--mut);font-size:12px}
 .dh-den td.n,.dh-den th.n{text-align:right;white-space:nowrap}
 .dh-den tr.dh-dg>th,.dh-den tfoot th{text-transform:none;letter-spacing:0;color:var(--deep);font-size:13px}
+/* limit DPP: úprava v Nastavení, odkaz z karty DPP */
+.dh-dpph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}.dh-dpph h2{margin:0}
+.dh-dppf{flex-direction:column;align-items:stretch;gap:10px}
+.dh-nr>.dh-dppi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}.dh-dppi .f{margin:0}.dh-dppi .inp{width:100%}
+.dh-dppi .btn{grid-column:1/-1;justify-self:end}

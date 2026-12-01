@@ -104,6 +104,27 @@ function klient() {
     over(y.kod === 200 && (y.d.profese || []).length === P0.length, 'seznam profesí vrácen zpět', y.d);
   }
 
+  console.log('== Docházka – limit DPP v nastavení');
+  {
+    let y = await spr('doch_nast');
+    const N0 = y.d.nast || {};
+    over(y.kod === 200 && N0.dppLimit > 0, 'nastavení obsahuje limit DPP', y.d);
+    y = await obs('doch_nast', { dppLimit: 100 });
+    over(y.kod === 403, 'obsluha nesmí měnit limit DPP', y.d);
+    y = await spr('doch_nast', { dppLimit: 250, dppVarovani: 220, dppMesic: 40 });
+    over(y.kod === 200 && y.d.nast.dppLimit === 250 && y.d.nast.dppVarovani === 220 && y.d.nast.dppMesic === 40, 'správce změní roční, varování i měsíční limit', y.d);
+    y = await spr('doch_nast');
+    over(y.d.nast.dppLimit === 250 && y.d.nast.dppMesic === 40, 'limit DPP zůstane uložený na serveru', y.d.nast);
+    y = await spr('doch_nast', { dppLimit: 100, dppVarovani: 150 });
+    over(y.kod >= 400, 'varování nad limitem server odmítne', y.d);
+    y = await spr('doch_nast', { dppLimit: 'abc' });
+    over(y.kod >= 400, 'nečíselný limit server odmítne', y.d);
+    y = await spr('doch_plan&od=2026-12-01&dny=7');
+    over(y.kod === 200 && y.d.mes === 12 && (y.d.dpp || []).every(x => typeof x.mes === 'number'), 'rozpis vrací i hodiny DPP za měsíc', y.d.dpp);
+    y = await spr('doch_nast', { dppLimit: N0.dppLimit, dppVarovani: N0.dppVarovani, dppMesic: N0.dppMesic || 0 });
+    over(y.kod === 200 && y.d.nast.dppLimit === N0.dppLimit, 'limit DPP vrácen zpět', y.d);
+  }
+
   console.log('== Platby – stav platby vždy z jediného zdroje (spárované platby), přepočet po každé změně');
   {
     const pl = (co, b) => spr('platby&co=' + co, b);
