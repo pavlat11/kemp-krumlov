@@ -140,9 +140,10 @@ function kresli(m){
 
 /* ---- Přehled: rezervace rozdělené podle plateb ---- */
 function prehled(body,m){
-  var dn=DNES(),rok=dn.slice(0,4),mes=dn.slice(0,7),q=bezD(FIL.q).trim();
+  var dn=DNES(),rok=dn.slice(0,4),mes=dn.slice(0,7),q=bezD(FIL.q).trim(),
+    t0=new Date(),po=new Date(t0.getFullYear(),t0.getMonth(),t0.getDate()-((t0.getDay()+6)%7)),tZ=I(po),tK=I(new Date(po.getFullYear(),po.getMonth(),po.getDate()+6));/* tento týden po–ne; den/týden = kdo je v kempu v tom období */
   var V=R().vse().filter(aktivni).map(function(r){return {r:r,s:stav(r)}}).filter(function(x){var r=x.r,dk=r.do||r.od||'';
-    if(FIL.obd==='akt'&&!(dk>=dn||x.s.g==='po'))return false;if(FIL.obd==='mes'&&!((r.od||'').slice(0,7)===mes||(r.do||'').slice(0,7)===mes))return false;if(FIL.obd==='rok'&&(r.od||'').slice(0,4)!==rok)return false;
+    if(FIL.obd==='akt'&&!(dk>=dn||x.s.g==='po'))return false;if((FIL.obd==='den'||FIL.obd==='tyd')&&!((r.od||dk)<=(FIL.obd==='den'?dn:tK)&&dk>=(FIL.obd==='den'?dn:tZ)))return false;if(FIL.obd==='mes'&&!((r.od||'').slice(0,7)===mes||(r.do||'').slice(0,7)===mes))return false;if(FIL.obd==='rok'&&(r.od||'').slice(0,4)!==rok)return false;
     if(q&&bezD([r.jmeno,r.cislo,VS(r),r.email,r.telefon].join(' ')).indexOf(q)<0)return false;return true});
   var G={};SKUP.forEach(function(g){G[g[0]]=[]});V.forEach(function(x){G[x.s.g].push(x)});
   var sum=function(L,k){return L.reduce(function(s,x){return s+Math.max(0,x.s[k])},0)};
@@ -157,7 +158,7 @@ function prehled(body,m){
     '<button type="button" class="kp-k k-nesp" data-tab="pohyby" data-pf="nesp" title="Zobrazit nespárované platby"><b>'+nesp.length+'</b><span>Nespárované platby<small>přijato tento měsíc '+kc(prijMes)+'</small></span></button>'+
   '</div>'+
   '<div class="card kp-fil"><label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, číslo rezervace, VS…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+
-    '<select class="inp" data-f="obd" aria-label="Období">'+[['akt','Aktuální a budoucí + dluhy'],['mes','Tento měsíc'],['rok','Letos ('+rok+')'],['vse','Vše']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===FIL.obd?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
+    '<select class="inp" data-f="obd" aria-label="Období">'+[['den','Dnes'],['tyd','Tento týden'],['mes','Tento měsíc'],['akt','Aktuální a budoucí + dluhy'],['rok','Letos ('+rok+')'],['vse','Vše']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===FIL.obd?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
   '<div class="kp-cols">'+SKUP.map(function(g){var L=G[g[0]];return '<section class="kp-col '+g[3]+'"><header><h2>'+g[1]+' <span>'+L.length+'</span></h2><small>'+g[2]+'</small></header>'+
     (L.length?'<ul>'+L.slice(0,60).map(function(x){return radekR(x.r,x.s)}).join('')+'</ul>'+(L.length>60?'<p class="mut kp-vic">a dalších '+(L.length-60)+' – zužte hledání nebo období</p>':''):'<p class="mut kp-0">Nic tu není.</p>')+'</section>'}).join('')+'</div>';
   var inp=$('.kp-q input',body),t;inp.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){FIL.q=inp.value;var pos=inp.selectionStart;prehled(body,m);var i2=$('.kp-q input',body);i2.focus();try{i2.setSelectionRange(pos,pos)}catch(e){}},200)});

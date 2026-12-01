@@ -211,3 +211,7 @@
 .kp-lk button{appearance:none;background:none;border:0;padding:2px 0;font:inherit;font-size:13px;font-weight:700;color:var(--deep2);cursor:pointer;display:inline-flex;gap:5px;align-items:center}
 .kp-lk button:hover{text-decoration:underline}
 .kp-box .kp-0{margin:2px 0 8px;padding:0;font-size:13.5px}
+/* Platby přes celou šířku okna (1. 12. 2026) – přehled, pohyby i faktury využijí celou obrazovku */
+main:has(.kp-ph){max-width:none}
+.kp-t td small{max-width:420px}
+@media (min-width:1700px){.kp-kpi{gap:16px}.kp-cols{gap:16px}}
