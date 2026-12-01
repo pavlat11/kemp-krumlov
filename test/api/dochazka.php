@@ -14,13 +14,14 @@
      kk_dochazka_zarizeni   zařízení, na kterých smí běžet píchačka
      kk_dochazka_plan       rozpis směn (kdo, den, od–do, poznámka)
      kk_dochazka_zadosti    žádosti obsluhy o úpravu docházky (píchačka po PINu) – platí až po schválení správcem
+     kk_dochazka_sdileni    odkazy na rozpis směn pro tým (bez přihlášení): vlastní směny jednoho člověka, nebo rozpis bez citlivých údajů
      kk_users + sloupce     pin_hash, uvazek, sazba, eviduje_dochazku, foto
    Nastavení: kk_meta 'dochazka_nast' (JSON). Verze: kk_meta 'schema_dochazka'.
    Časy se ukládají jako místní čas (Europe/Prague) – počítá je PHP, ne databáze.
    ===================================================================== */
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
-const KK_DOCH_SCHEMA = 7;
+const KK_DOCH_SCHEMA = 8;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
@@ -137,6 +138,16 @@ function kk_doch_instaluj() {
        KEY kk_dochzd_stav (stav),
        KEY kk_dochzd_user (user_id, created_at),
        KEY kk_dochzd_doch (dochazka_id)) $T",
+    "CREATE TABLE IF NOT EXISTS kk_dochazka_sdileni (
+       id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+       token CHAR(64) NOT NULL,
+       user_id VARCHAR(40) NULL,
+       vytvoril VARCHAR(40) NULL,
+       created_at DATETIME NULL,
+       zruseno_at DATETIME NULL,
+       posledni DATETIME NULL,
+       UNIQUE KEY kk_dochsd_token (token),
+       KEY kk_dochsd_user (user_id)) $T",
   ];
   foreach ($sql as $s) $a->exec($s);
   /* poznámka u směny, která je názvem profese („recepce“, „bar“…), se převede na profesi */
@@ -1282,6 +1293,50 @@ function kk_doch($A, $POST) {
     kk_doch_admin();
     $db->prepare("DELETE FROM kk_dochazka_plan WHERE id = ?")->execute([(int) ($V['id'] ?? 0)]);
     kk_out(['ok' => true]);
+
+  /* ---------- sdílení rozpisu: odkazy bez přihlášení ----------
+     user_id = jeden člověk (jen jeho směny), NULL = celý tým (jména, časy a profese – bez PINů, mezd, úvazků, poznámek a docházky) */
+  case 'doch_sdileni':
+    $ja = kk_doch_admin();
+    if ($POST) {
+      $akce = (string) ($V['akce'] ?? '');
+      if ($akce === 'zrus') { $db->prepare("UPDATE kk_dochazka_sdileni SET zruseno_at = ? WHERE id = ? AND zruseno_at IS NULL")->execute([kk_doch_ted(), (int) ($V['id'] ?? 0)]); }
+      elseif ($akce === 'novy') {
+        $uid = (string) ($V['uid'] ?? '');
+        if ($uid !== '') { $L = kk_doch_lide(false); if (!isset($L[$uid]) || !$L[$uid]['aktivni']) kk_chyba('Neznámý člověk.'); }
+        $s = $db->prepare("SELECT id FROM kk_dochazka_sdileni WHERE zruseno_at IS NULL AND " . ($uid !== '' ? "user_id = ?" : "user_id IS NULL")); $s->execute($uid !== '' ? [$uid] : []);
+        if (!$s->fetchColumn()) $db->prepare("INSERT INTO kk_dochazka_sdileni (token, user_id, vytvoril, created_at) VALUES (?, ?, ?, ?)")->execute([bin2hex(random_bytes(32)), $uid !== '' ? $uid : null, $ja['id'], kk_doch_ted()]);
+      } else kk_chyba('Neznámá akce.');
+    }
+    $jm = kk_doch_jmena(); $o = [];
+    foreach ($db->query("SELECT * FROM kk_dochazka_sdileni WHERE zruseno_at IS NULL ORDER BY user_id IS NOT NULL, id")->fetchAll() as $r)
+      $o[] = ['id' => (int) $r['id'], 'token' => $r['token'], 'uid' => $r['user_id'], 'jmeno' => $r['user_id'] ? ($jm[$r['user_id']] ?? $r['user_id']) : null,
+              'vytvoril' => $jm[$r['vytvoril']] ?? '', 'vytvoreno' => $r['created_at'], 'posledni' => $r['posledni']];
+    kk_out(['odkazy' => $o]);
+
+  case 'doch_rozpis_sdil':
+    /* veřejné: rozpis podle odkazu (bez přihlášení) – jen čtení */
+    kk_limit('dochsdil:' . kk_ip(), 120, 600);
+    $tok = (string) ($_GET['t'] ?? '');
+    if (!preg_match('/^[a-f0-9]{64}$/', $tok)) kk_chyba('Odkaz není platný.', 404);
+    $s = $db->prepare("SELECT * FROM kk_dochazka_sdileni WHERE token = ? AND zruseno_at IS NULL"); $s->execute([$tok]); $sd = $s->fetch();
+    if (!$sd) kk_chyba('Odkaz už neplatí. Požádejte vedoucího o nový.', 404);
+    $L = kk_doch_lide(false);
+    if ($sd['user_id'] && (!isset($L[$sd['user_id']]) || !$L[$sd['user_id']]['aktivni'])) kk_chyba('Odkaz už neplatí. Požádejte vedoucího o nový.', 404);
+    $db->prepare("UPDATE kk_dochazka_sdileni SET posledni = ? WHERE id = ?")->execute([kk_doch_ted(), (int) $sd['id']]);
+    $tyd = max(-4, min(8, (int) ($_GET['tyden'] ?? 0)));
+    $od = date('Y-m-d', strtotime(($tyd >= 0 ? '+' : '') . (7 * $tyd) . ' days', strtotime('monday this week')));
+    $do = date('Y-m-d', strtotime('+14 days', strtotime($od)));
+    $sm = [];
+    foreach (kk_doch_plan($od, $do, $sd['user_id'] ?: null) as $p) {
+      if (!isset($L[$p['uid']])) continue;
+      $x = ['den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'min' => $p['min'], 'profese' => $p['profeseNazev'], 'barva' => $p['barva']];
+      if ($sd['user_id']) $x['pozn'] = $p['pozn'];   /* poznámku vidí jen ten, komu směna patří */
+      else $x['kdo'] = trim(preg_replace('/\s*\(ukázka\)$/u', '', $L[$p['uid']]['jmeno']));
+      $sm[] = $x;
+    }
+    kk_out(['typ' => $sd['user_id'] ? 'osoba' : 'tym', 'jmeno' => $sd['user_id'] ? trim(preg_replace('/\s*\(ukázka\)$/u', '', $L[$sd['user_id']]['jmeno'])) : null,
+            'od' => $od, 'do' => $do, 'tyden' => $tyd, 'smeny' => $sm, 'dnes' => date('Y-m-d'), 'test' => true]);
 
   case 'doch_plan_presun':
     /* přetažení směny myší: přesun (nebo kopie) na jiného člověka / jiný den, čas a profese zůstávají */

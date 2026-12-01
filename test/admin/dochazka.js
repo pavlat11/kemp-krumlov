@@ -336,7 +336,7 @@ function smenyKresli(b,d,mes,zac,N,od){
       (OSY==='dny'?'':'<div class="seg" role="group" aria-label="Řazení lidí"><button type="button" data-raz="jmeno" aria-pressed="'+(RAZ!=='profese')+'">Podle jména</button><button type="button" data-raz="profese" aria-pressed="'+(RAZ==='profese')+'">Podle profese</button></div>')+
       '<button type="button" class="btn ic gh" data-pos="-1" aria-label="'+(mes?'Předchozí měsíc':'Předchozí týden')+'">‹</button><strong class="dh-mes">'+titul+'</strong><button type="button" class="btn ic gh" data-pos="1" aria-label="'+(mes?'Další měsíc':'Další týden')+'">›</button>'+
       (tedJe?'':'<button type="button" class="btn sm gh" data-pos="0">'+(mes?'Tento měsíc':'Tento týden')+'</button>')+'<span style="flex:1"></span>'+
-      (mes?'':'<button type="button" class="btn sm" data-kopv>Kopírovat týden…</button>')+'<button type="button" class="btn sm" data-ptisk>Tisk</button><button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></div>'+
+      (mes?'':'<button type="button" class="btn sm" data-kopv>Kopírovat týden…</button>')+'<button type="button" class="btn sm" data-ptisk>Tisk</button><button type="button" class="btn sm" data-sdil>Sdílet s týmem</button><button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></div>'+
       '<div class="dh-bar dh-bar2">'+filtrHtml({prf:PRF,lide:d.lide})+'<span style="flex:1"></span>'+stLeg+'</div>';
     if(!d.plan.length&&d.lide.length)h+='<div class="card dh-empty"><b>'+(mes?'Na tento měsíc':'Na tento týden')+' zatím není nic naplánováno.</b><span>Klikněte do buňky u člověka a dne, nebo přidejte víc směn najednou'+(mes?'':', případně zkopírujte minulý týden')+'.</span><span class="row">'+(mes?'':'<button type="button" class="btn sm" data-kopie>Zkopírovat minulý týden</button>')+'<button type="button" class="btn sm pri" data-padd>+ Přidat směny</button></span></div>';
     var prazdnyF=d.lide.length&&!Ls.length;
@@ -366,6 +366,7 @@ function smenyKresli(b,d,mes,zac,N,od){
       if(t.dataset.pos!=null){var n=+t.dataset.pos,dn2=new Date();
         if(mes)PMES=n?new Date(PMES.getFullYear(),PMES.getMonth()+n,1):new Date(dn2.getFullYear(),dn2.getMonth(),1);else PON=n?posun(PON,7*n):pondeli(dn2);return kresli()}
       if(t.hasAttribute('data-ptisk'))return tiskVolba(d,dny,mes,titul);
+      if(t.hasAttribute('data-sdil'))return sdilet(d,function(){tiskVolba(d,dny,mes,titul)});
       if(t.hasAttribute('data-padd')){var dd=dnesS();return planEditor(null,{den:dd>=od&&dd<=dS(kon)?dd:od,bezDne:true})}
       if(t.dataset.add){var a=t.dataset.add.split('|');return rychle(t,a[0],a[1],a[2]||'')}
       if(t.dataset.pl){var p=d.plan.filter(function(x){return x.id===+t.dataset.pl})[0];if(p)planEditor(p,{})}
@@ -423,6 +424,37 @@ function tiskDne(P,U,PM,G,raz,titul,skut,cel,nL){var tk=document.getElementById(
       g.L.map(function(p){return '<tr><td><b>'+jm(U[p.uid])+'</b></td><td>'+esc(p.poznamka||'')+'</td><td>'+p.od+' – '+p.do+'</td><td>'+hd(p.min)+'</td></tr>'}).join('')}).join('')+
     '</tbody></table><p class="tk-sum"><b>Celkem '+nL+' '+skl(nL,'člověk','lidé','lidí')+' · '+P.length+' '+skl(P.length,'směna','směny','směn')+' · '+hd(cel)+' h</b></p></section>';
   print()}
+
+/* ----- sdílení rozpisu s týmem: odkazy bez přihlášení (osobní = jen vlastní směny, týmový = bez citlivých údajů) ----- */
+function sdilet(d,tisk){var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-sd';dl.setAttribute('aria-labelledby','dhsd');
+  var L=d.lide.filter(function(u){return u.aktivni&&u.eviduje}),O=[],jm={};d.lide.forEach(function(u){jm[u.id]=u.jmeno});
+  var url=function(tk){return location.origin+location.pathname.replace(/admin\/.*$/,'dochazka/rozpis.html')+'?t='+tk};
+  var radek=function(o,nadpis,pod,uid){return '<li><span><b>'+nadpis+'</b><small>'+pod+'</small></span>'+(o?'<input class="inp dh-sdu" readonly value="'+esc(url(o.token))+'" aria-label="Odkaz: '+esc(nadpis)+'"><span class="dh-sdb"><button type="button" class="btn sm" data-kop="'+o.id+'">Kopírovat</button><a class="btn sm gh" href="'+esc(url(o.token))+'" target="_blank" rel="noopener">Otevřít</a><button type="button" class="btn sm gh dan" data-zrus="'+o.id+'">Zrušit</button></span>':'<span class="dh-sdb"><button type="button" class="btn sm" data-novy="'+esc(uid)+'">Vytvořit odkaz</button></span>')+'</li>'};
+  var kresli=function(){var T=O.filter(function(o){return !o.uid})[0],P={};O.forEach(function(o){if(o.uid)P[o.uid]=o});var bez=L.filter(function(u){return !P[u.id]}).length;
+    $('#dhsdb',dl).innerHTML='<h3>Rozpis celého týmu</h3><p class="mut">Kdo kdy slouží a na jaké profesi. Bez PINů, mezd, úvazků, poznámek a odpracované docházky.</p><ul class="dh-sdl">'+radek(T,'Celý tým','2 týdny dopředu, jde listovat','')+'</ul>'+
+      '<div class="dh-sdh"><h3>Osobní odkazy</h3>'+(bez?'<button type="button" class="btn sm" data-vsem>Vytvořit všem ('+bez+')</button>':'')+'</div><p class="mut">Každý vidí jen svoje směny (i s poznámkou). Pošlete mu odkaz třeba přes WhatsApp nebo SMS.</p>'+
+      '<ul class="dh-sdl">'+L.map(function(u){var o=P[u.id];return radek(o,esc(u.jmeno),o&&o.posledni?'naposledy otevřeno '+esc(den(o.posledni)+' '+cas(o.posledni)):o?'zatím neotevřeno':'bez odkazu',u.id)}).join('')+'</ul>'};
+  dl.innerHTML='<form method="dialog"><div class="dh-dh"><div><h2 id="dhsd">Sdílet rozpis s týmem</h2><p class="mut">Odkaz funguje bez přihlášení a jen pro čtení. Zrušený odkaz hned přestane fungovat. Rozpis jde z odkazu i vytisknout nebo uložit jako PDF.</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>'+
+    '<div id="dhsdb"><p class="mut">Načítám…</p></div><div class="dh-db"><button type="button" class="btn gh" data-tisk>Vytisknout / PDF z administrace</button><span style="flex:1"></span><button type="button" class="btn pri" data-x>Hotovo</button></div></form>';
+  document.body.appendChild(dl);var zav=function(){try{dl.close()}catch(e){}dl.remove()};
+  var nacti=function(r){O=r.odkazy||[];kresli()};
+  var akce=function(body){return post('doch_sdileni',body).then(function(r){nacti(r);return r})};
+  get('doch_sdileni').then(nacti).catch(function(x){$('#dhsdb',dl).innerHTML='<p class="err-msg">'+esc(x.message)+'</p>'});
+  dl.addEventListener('cancel',function(e){e.preventDefault();zav()});
+  dl.onclick=function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(!t)return;
+    if(t.hasAttribute('data-x'))return zav();
+    if(t.hasAttribute('data-tisk')){zav();return tisk()}
+    if(t.dataset.novy!=null){t.disabled=true;var u=t.dataset.novy;return akce({akce:'novy',uid:u}).then(function(){zaznamPlan('Vytvořen odkaz na rozpis směn: '+(u?jm[u]+' (jen vlastní směny)':'celý tým'));A.toast('Odkaz vytvořen – zkopírujte ho a pošlete.')}).catch(function(x){t.disabled=false;A.toast(x.message,1)})}
+    if(t.hasAttribute('data-vsem')){t.disabled=true;var P={};O.forEach(function(o){if(o.uid)P[o.uid]=1});var Z=L.filter(function(u){return !P[u.id]}),i=0;
+      var dal=function(){if(i>=Z.length){zaznamPlan('Vytvořeny osobní odkazy na rozpis směn ('+Z.length+' lidí)');return A.toast('Odkazy vytvořeny: '+Z.length+'.')}return akce({akce:'novy',uid:Z[i++].id}).then(dal)};
+      return dal().catch(function(x){A.toast(x.message,1)})}
+    if(t.dataset.kop){var o=O.filter(function(x){return x.id===+t.dataset.kop})[0];if(!o)return;var u2=url(o.token),inp=t.closest('li').querySelector('input');
+      var ok=function(){A.toast('Odkaz zkopírován'+(o.uid?' – pošlete ho: '+jm[o.uid]:'')+'.')};
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u2).then(ok,function(){inp.select();document.execCommand('copy');ok()});else{inp.select();document.execCommand('copy');ok()}return}
+    if(t.dataset.zrus){var oz=O.filter(function(x){return x.id===+t.dataset.zrus})[0];
+      return A.ptej('Zrušit odkaz'+(oz&&oz.uid?' pro '+jm[oz.uid]:' pro celý tým')+'?\n\nKdo ho má, už rozpis neotevře. Můžete pak vytvořit nový.',{ok:'Zrušit odkaz',nebezp:1}).then(function(ok){if(!ok)return;
+        akce({akce:'zrus',id:+t.dataset.zrus}).then(function(){zaznamPlan('Zrušen odkaz na rozpis směn: '+(oz&&oz.uid?jm[oz.uid]:'celý tým'));A.toast('Odkaz zrušen.')}).catch(function(x){A.toast(x.message,1)})})}};
+  dl.showModal()}
 
 /* ----- tisk rozpisu směn: celý rozpis (týden / měsíc) nebo každý člověk na vlastní stránku ----- */
 function tiskVolba(d,dny,mes,titul){var dl=document.createElement('dialog');dl.className='dlg dh-dlg';dl.setAttribute('aria-labelledby','dhtk');
