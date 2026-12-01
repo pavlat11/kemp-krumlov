@@ -4,7 +4,7 @@
    - pohyby na účtu (zatím ukázková data, připraveno na Komerční banku – api/platby.php)
    - automatické párování podle VS (server) + návrhy podle částky a jména (tady)
    - ruční párování, historie každé platby, faktura v PDF
-   Volá ho admin.js (sekce #platby a blok „Platby z účtu“ v detailu rezervace).
+   Volá ho admin.js (sekce #platby a blok „Přijaté platby“ v detailu rezervace).
    ===================================================================== */
 (function(){
 'use strict';
@@ -198,10 +198,10 @@ function rozdel(r){var s=stav(r),zbZ=s.zal,zbC=s.cena-s.zal,o={};
   s.L.forEach(function(p){var c=p.castka,naZ=Math.min(Math.max(zbZ,0),c),naD=Math.min(Math.max(zbC,0),c-naZ),pre=c-naZ-naD;zbZ-=naZ;zbC-=naD;
     o[p.id]=naZ>0&&naD<=0&&pre<=0?['zal','Záloha']:naZ<=0&&naD>0&&pre<=0?['dop',s.zal?'Doplatek':'Celá platba']:naZ>0&&naD>0?['zd','Záloha + doplatek']:naZ<=0&&naD<=0?['pre','Přeplatek']:['zd','Záloha + přeplatek']});return o}
 /* datum přijetí zálohy a doplatku z účtu (pro kartu Platba v detailu rezervace) */
-P.datyPlateb=function(r){var o=rozdel(r),x={};platbyRez(r).forEach(function(p){var k=(o[p.id]||[])[0];if((k==='zal'||k==='zd')&&!x.zal)x.zal=p.datum;if(k==='dop'||k==='zd')x.dop=p.datum});return x};
+P.datyPlateb=function(r){var o=rozdel(r),x={};platbyRez(r).forEach(function(p){var k=(o[p.id]||[])[0];if((k==='zal'||k==='zd')&&!x.zal)x.zal=p.datum;if(k==='dop'||k==='zd'){x.dop=p.datum;x.dopHot=(x.dopHot!==false)&&hotove(p)}});return x};
 var naCo=function(p){var r=p.rez&&p.stav==='sparovana'&&najdiR(p.rez);if(!r)return null;return rozdel(r)[p.id]||null};
 var naCoChip=function(x){return x?'<span class="kp-na '+x[0]+'">'+x[1]+'</span>':''};
-var hotove=function(p){return !p.vs&&/^Hotov/i.test(p.nazev||'')};/* zaplaceno na místě */
+var hotove=function(p){return p.hotove!=null?!!p.hotove:/^Hotov/i.test(p.nazev||'')};/* zaplaceno na místě (server: kk_platba_hotove) *//* zaplaceno na místě */
 /* ručně spárovaná platba s jiným / žádným VS: je spárovaná, jen to upozorní */
 function vsPozn(p){var r=p.rez&&p.stav==='sparovana'&&najdiR(p.rez);if(!r)return '';var vp=String(p.vs||'').replace(/^0+/,''),vr=VS(r).replace(/^0+/,'');
   if(vp&&vr&&vp!==vr)return '<small class="kp-vsx">'+SV(IK.info,13)+'Spárováno ručně – VS nesedí (platba '+esc(p.vs)+', rezervace '+esc(VS(r))+')</small>';
@@ -497,7 +497,7 @@ function demoVloz(){var je=D.platby.length||D.faktury.length;
 /* ---------------- blok v detailu rezervace ---------------- */
 P.detailBox=function(r){
   if(!server()||r.stav==='blk'||!(window.KK&&KK.auth.muze('platby')))return '';
-  if(!D.nacteno){P.nacti().then(rerender,function(){});return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Platby z účtu</h3></header><p class="mut">Načítám…</p></section>'}
+  if(!D.nacteno){P.nacti().then(rerender,function(){});return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Přijaté platby</h3></header><p class="mut">Načítám…</p></section>'}
   var s=stav(r),nv=D.platby.filter(function(p){return p.stav==='nova'&&p.castka>0&&skore(p,r,s).b>=60})[0],FL=fakturyRez(r);
   /* kompaktně: jeden řádek na platbu, jeden na fakturu; podrobnosti po kliknutí na řádek, vedlejší akce jako odkazy dole */
   var nahr=function(f){var n=D.faktury.filter(function(x){return x.data&&x.data.opravuje===f.cislo})[0];return n?n.cislo:''};
@@ -505,8 +505,8 @@ P.detailBox=function(r){
       return '<li><button type="button" data-pl="'+p.id+'" title="'+(ru?'Spárováno ručně':'Spárováno automaticky podle VS')+' – podrobnosti platby"><i class="kp-ri ok">'+SV(IK.ok,14)+'</i><span><b>'+(x?x[1]+' ':'')+kc(p.castka)+'</b> přijato '+KR(p.datum)+(p.vs?' · VS '+esc(p.vs):hotove(p)?' · hotově':'')+(ru&&!hotove(p)?' · ručně':'')+'</span></button>'+vsPozn(p)+'</li>'}).join(''),
     rF=FL.map(function(f){var fs=fStav(f),op=f.data&&f.data.opravuje,nh=nahr(f);
       return '<li><button type="button" data-kf="'+f.id+'" title="Stáhnout PDF"><i class="kp-ri'+(fs.zap?' ok':'')+'">'+SV(IK.pdf,14)+'</i><span><b>'+(op?'Opravný doklad':fs.typ==='zal'?'Zálohová faktura':'Faktura')+' '+esc(f.cislo)+'</b>'+(op?' · opravuje '+esc(op):'')+(nh?' · nahrazena '+esc(nh):'')+'</span><em class="'+(fs.zap?'ok':'ceka')+'">'+(fs.zap?'zaplacena':'čeká '+kc(fs.zb))+'</em></button></li>'}).join('');
-  return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Platby z účtu</h3>'+stavChip(s)+'</header>'+
-    (s.L.length?'':s.ozn>0?'<p class="kp-war">'+SV(IK.info,14)+'Označeno ručně ('+kc(s.ozn)+'), z účtu zatím nic nepřišlo'+(VS(r)?' s VS '+esc(VS(r)):'')+'.</p>':'<p class="mut kp-0">Na účet zatím nic nepřišlo'+(VS(r)?' (VS '+esc(VS(r))+')':'')+'.</p>')+
+  return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Přijaté platby</h3>'+stavChip(s)+'</header>'+
+    (s.L.length?'':s.ozn>0?'<p class="kp-war">'+SV(IK.info,14)+'Označeno ručně ('+kc(s.ozn)+'), zatím nic nepřišlo'+(VS(r)?' s VS '+esc(VS(r)):'')+'.</p>':'<p class="mut kp-0">Zatím nic nepřišlo'+(VS(r)?' (VS '+esc(VS(r))+')':'')+'.</p>')+
     (rP||rF?'<ul class="kp-ln">'+rP+rF+'</ul>':'')+
     (nv?'<button type="button" class="kp-nvb" data-kkp="ok" data-p="'+nv.id+'">'+SV(IK.hvezda,14)+'<span>Na účtu je platba <b>'+kc(nv.castka)+'</b> od '+esc(nv.nazev||'—')+' z '+KR(nv.datum)+', nejspíš k této rezervaci.</span><i>Spárovat</i></button>':'')+
     (!D.ukazka&&s.banka&&s.ozn<s.banka&&s.L.length?'<p class="kp-war">'+SV(IK.info,14)+'Platba zatím není propsaná do rezervace.</p>':'')+
