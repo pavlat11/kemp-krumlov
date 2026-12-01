@@ -488,12 +488,19 @@ function demoVloz(){var je=D.platby.length||D.faktury.length;
 P.detailBox=function(r){
   if(!server()||r.stav==='blk'||!(window.KK&&KK.auth.muze('platby')))return '';
   if(!D.nacteno){P.nacti().then(rerender,function(){});return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Platby z účtu</h3></header><p class="mut">Načítám…</p></section>'}
-  var s=stav(r),nv=D.platby.filter(function(p){return p.stav==='nova'&&p.castka>0&&skore(p,r,s).b>=60})[0];
+  var s=stav(r),nv=D.platby.filter(function(p){return p.stav==='nova'&&p.castka>0&&skore(p,r,s).b>=60})[0],FL=fakturyRez(r);
+  /* kompaktně: jeden řádek na platbu, jeden na fakturu; podrobnosti po kliknutí na řádek, vedlejší akce jako odkazy dole */
+  var nahr=function(f){var n=D.faktury.filter(function(x){return x.data&&x.data.opravuje===f.cislo})[0];return n?n.cislo:''};
+  var rP=s.L.map(function(p){var x=naCo(p),ru=p.parovani!=='auto';
+      return '<li><button type="button" data-pl="'+p.id+'" title="'+(ru?'Spárováno ručně':'Spárováno automaticky podle VS')+' – podrobnosti platby"><i class="kp-ri ok">'+SV(IK.ok,14)+'</i><span><b>'+(x?x[1]+' ':'')+kc(p.castka)+'</b> přijato '+KR(p.datum)+(p.vs?' · VS '+esc(p.vs):'')+(ru?' · ručně':'')+'</span></button>'+vsPozn(p)+'</li>'}).join(''),
+    rF=FL.map(function(f){var fs=fStav(f),op=f.data&&f.data.opravuje,nh=nahr(f);
+      return '<li><button type="button" data-kf="'+f.id+'" title="Stáhnout PDF"><i class="kp-ri'+(fs.zap?' ok':'')+'">'+SV(IK.pdf,14)+'</i><span><b>'+(op?'Opravný doklad':fs.typ==='zal'?'Zálohová faktura':'Faktura')+' '+esc(f.cislo)+'</b>'+(op?' · opravuje '+esc(op):'')+(nh?' · nahrazena '+esc(nh):'')+'</span><em class="'+(fs.zap?'ok':'ceka')+'">'+(fs.zap?'zaplacena':'čeká '+kc(fs.zb))+'</em></button></li>'}).join('');
   return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Platby z účtu</h3>'+stavChip(s)+'</header>'+
-    (s.L.length?seznamPlateb(s.L,true):s.ozn>0?'<p class="kp-war">'+SV(IK.info,14)+'V rezervaci je platba označená ručně ('+kc(s.ozn)+'), ale z účtu k ní zatím není spárovaná žádná platba'+(VS(r)?' (čeká se VS '+esc(VS(r))+')':'')+'. Přišla-li s jiným VS, spárujte ji tlačítkem níže.</p>':'<p class="mut kp-0">Zatím žádná platba z účtu'+(VS(r)?' s VS '+esc(VS(r)):'')+'. Přišla-li s jiným VS, spárujte ji tlačítkem níže.</p>')+
+    (s.L.length?'':s.ozn>0?'<p class="kp-war">'+SV(IK.info,14)+'Označeno ručně ('+kc(s.ozn)+'), z účtu zatím nic nepřišlo'+(VS(r)?' s VS '+esc(VS(r)):'')+'.</p>':'<p class="mut kp-0">Na účet zatím nic nepřišlo'+(VS(r)?' (VS '+esc(VS(r))+')':'')+'.</p>')+
+    (rP||rF?'<ul class="kp-ln">'+rP+rF+'</ul>':'')+
     (nv?'<button type="button" class="kp-nvb" data-kkp="ok" data-p="'+nv.id+'">'+SV(IK.hvezda,14)+'<span>Na účtu je platba <b>'+kc(nv.castka)+'</b> od '+esc(nv.nazev||'—')+' z '+KR(nv.datum)+', nejspíš k této rezervaci.</span><i>Spárovat</i></button>':'')+
-    (s.banka&&s.ozn<s.banka&&s.L.length?(D.ukazka?'<p class="kp-ok-n">'+SV(IK.ok,14)+'Propsáno do rezervace: '+(s.zb<=0?'„zaplaceno celé“':s.g==='cast'?'„záloha zaplacena“, doplatit '+kc(s.zb):'zaplaceno '+kc(s.zap)+', '+esc(s.pozn))+' (v testu jen zobrazení, ostrá rezervace se nemění).</p>':'<p class="kp-war">'+SV(IK.info,14)+'Platba zatím není propsaná do rezervace.</p>'):'')+
-    seznamFaktur(r)+'<div class="rp-pl"><button type="button" class="btn sm" data-kkp="par">'+SV(IK.link,15)+'Spárovat platbu</button><button type="button" class="btn sm" data-kkp="fak">'+SV(IK.pdf,15)+'Faktura PDF</button></div></section>'};
+    (!D.ukazka&&s.banka&&s.ozn<s.banka&&s.L.length?'<p class="kp-war">'+SV(IK.info,14)+'Platba zatím není propsaná do rezervace.</p>':'')+
+    '<p class="kp-lk"><button type="button" data-kkp="par">'+SV(IK.link,13)+(s.L.length?'Spárovat další platbu':'Spárovat platbu')+'</button><button type="button" data-kkp="fak">'+SV(IK.pdf,13)+(FL.length?'Opravit fakturu':'Vystavit fakturu')+'</button></p></section>'};
 document.addEventListener('click',function(e){var b=e.target.closest('[data-kkp],[data-kkp-box] [data-pl],[data-kkp-box] [data-kf]');if(!b)return;var box=b.closest('[data-kkp-box]');if(!box)return;var r=najdiR(box.dataset.kkpBox);if(!r)return;
   if(b.dataset.kf){stahniF(b.dataset.kf);return}
   if(b.dataset.pl){var p0=D.platby.filter(function(x){return x.id===b.dataset.pl})[0];if(p0)detailPlatby(p0);return}
