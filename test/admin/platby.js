@@ -191,6 +191,8 @@ function stahniF(id){var f=D.faktury.filter(function(x){return String(x.id)===St
 function rozdel(r){var s=stav(r),zbZ=s.zal,zbC=s.cena-s.zal,o={};
   s.L.forEach(function(p){var c=p.castka,naZ=Math.min(Math.max(zbZ,0),c),naD=Math.min(Math.max(zbC,0),c-naZ),pre=c-naZ-naD;zbZ-=naZ;zbC-=naD;
     o[p.id]=naZ>0&&naD<=0&&pre<=0?['zal','Záloha']:naZ<=0&&naD>0&&pre<=0?['dop',s.zal?'Doplatek':'Celá platba']:naZ>0&&naD>0?['zd','Záloha + doplatek']:naZ<=0&&naD<=0?['pre','Přeplatek']:['zd','Záloha + přeplatek']});return o}
+/* datum přijetí zálohy a doplatku z účtu (pro kartu Platba v detailu rezervace) */
+P.datyPlateb=function(r){var o=rozdel(r),x={};platbyRez(r).forEach(function(p){var k=(o[p.id]||[])[0];if((k==='zal'||k==='zd')&&!x.zal)x.zal=p.datum;if(k==='dop'||k==='zd')x.dop=p.datum});return x};
 var naCo=function(p){var r=p.rez&&p.stav==='sparovana'&&najdiR(p.rez);if(!r)return null;return rozdel(r)[p.id]||null};
 var naCoChip=function(x){return x?'<span class="kp-na '+x[0]+'">'+x[1]+'</span>':''};
 /* ručně spárovaná platba s jiným / žádným VS: je spárovaná, jen to upozorní */

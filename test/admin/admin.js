@@ -1345,7 +1345,11 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       h+=blk('pl','pl','Platba',p?'':'<span class="rpl">na místě</span>',oPl+'<dl class="rdn-u">'+
         (cL||cD?(cU?rad('','Ubytování',kc(cU)):'')+(cL?rad('','Lodě',kc(cL)):'')+(cD?rad('','Doprava',kc(cD)):''):'')+
         rad('cel','Celkem',kc(ce))+
-        (zp?rad('zap',p.zaplaceno!=null?(p.stav==='vse'?'Zaplaceno':'Zaplaceno z účtu'):p.stav==='vse'?'Zaplaceno':'Zaplacena záloha','− '+kc(zp),p.kdy?cas(p.kdy):''):'')+
+        (zp&&+p.zaloha>0&&+p.zaloha<ce?(function(){/* se zálohou: rozdělit Záloha + Doplatek, ať je vidět, kolik byla záloha */
+          var zl=+p.zaloha,zZ=Math.min(zl,zp),zD=Math.max(0,zp-zl),dt=window.KKP&&KKP.datyPlateb?KKP.datyPlateb(r):{},kd=p.kdy?cas(p.kdy).replace(/ \d+:\d+$/,''):'';
+          return rad('zap',zZ<zl?'Záloha (zatím '+kc(zZ)+' z '+kc(zl)+')':'Záloha','− '+kc(zZ),dt.zal?KR(dt.zal)+' '+dt.zal.slice(0,4):p.stav==='zal'?kd:'')+
+            (zD?rad('zap','Doplatek','− '+kc(zD),dt.dop?KR(dt.dop)+' '+dt.dop.slice(0,4):p.stav==='vse'?kd:''):'')})():
+         zp?rad('zap',p.zaplaceno!=null?(p.stav==='vse'?'Zaplaceno':'Zaplaceno z účtu'):p.stav==='vse'?'Zaplaceno':'Zaplacena záloha','− '+kc(zp),p.kdy?cas(p.kdy):''):'')+
         (ce?rad(dop?'dop':'hot',!dop?'Vše zaplaceno':zp?'Zbývá doplatit':'Zbývá zaplatit',dop?kc(dop):'✓',!dop?'':zp?'na místě':p&&p.stav==='ceka'&&+p.zaloha?(+p.zaloha>=ce?'převodem':'záloha '+kc(+p.zaloha))+(p.splatnost?' do '+KR(p.splatnost):'')+(+p.zaloha<ce?', zbytek na místě':''):'na místě'):'')+(function(){var nv=sLod(r)?R.cenaLodi(r.lode,r.doprava).navoz:0;return nv?rad('nav','+ Návoz lodí',kc(nv),'není v ceně – vybrat na místě'):''})()+'</dl>'+
         (ce&&p?'<div class="rdx-pay-b" role="img" aria-label="Zaplaceno '+pr+' %"><i style="width:'+pr+'%"></i></div>':'')+
         (p&&p.stav==='ceka'&&+p.zaloha?'<p class="rdx-pay-z">Záloha <b>'+kc(p.zaloha)+'</b> – zaplatit do '+KR(p.splatnost)+' '+p.splatnost.slice(0,4)+(p.splatnost<dnes?' – <b class="zle">po splatnosti</b>':'')+'</p>':'')+
