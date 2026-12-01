@@ -364,6 +364,7 @@ main:has(#dhb[data-tab="mesic"]),main:has(#dhb[data-tab="smeny"]){max-width:none
 .dh-stleg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-2px}
 .dh-stleg i.st-ok{background:#E3EFE7;border:1px solid #6aa880}.dh-stleg i.st-pozde{background:#FDECCF;border:1px solid #e39a2a}.dh-stleg i.st-ne{background:#FBE0DD;border:1px solid #d0675e}.dh-stleg i.st-plan{background:#EEF0F2;border:1px solid #b8bdc4}
 /* filtry */
+.dh-nr .dh-tol{flex:none;white-space:nowrap}.dh-nr .dh-tol .inp{width:84px;flex:none;display:inline-block}
 .dh-bar2{margin-top:-4px}
 .dh-flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dh-flt .inp{width:auto;min-height:38px;padding:6px 10px;font-size:14px}
