@@ -133,13 +133,16 @@ function kk_banka_kb_pohyby($od) {
 }
 
 /* ---------------- uložení pohybů + automatické párování ---------------- */
+/* platba hotově / kartou na recepci (ne přes účet): zapsaná jako „Hotově na recepci“, nebo ručně zadaná bez VS a protiúčtu */
+const KK_SQL_HOTOVE = "(nazev LIKE 'Hotov%' OR (zdroj = 'rucne' AND COALESCE(vs, '') = '' AND COALESCE(protiucet, '') = ''))";
+function kk_platba_hotove($r) { return (bool) preg_match('/^hotov/iu', (string) ($r['nazev'] ?? '')) || (($r['zdroj'] ?? '') === 'rucne' && (string) ($r['vs'] ?? '') === '' && (string) ($r['protiucet'] ?? '') === ''); }
 function kk_platba_ven($r) {
   $d = $r['data'] ? json_decode($r['data'], true) : [];
   return [
     'id' => $r['id'], 'zdroj' => $r['zdroj'], 'datum' => $r['datum'], 'castka' => (float) $r['castka'], 'mena' => $r['mena'],
     'vs' => $r['vs'] ?? '', 'ks' => $r['ks'] ?? '', 'ss' => $r['ss'] ?? '', 'protiucet' => $r['protiucet'] ?? '', 'nazev' => $r['nazev'] ?? '',
     'zprava' => $r['zprava'] ?? '', 'rez' => $r['rez_id'], 'stav' => $r['stav'], 'parovani' => $r['parovani'],
-    'pozn' => $d['pozn'] ?? '', 'hist' => $d['hist'] ?? [], 'pridano' => $r['created_at'],
+    'pozn' => $d['pozn'] ?? '', 'hist' => $d['hist'] ?? [], 'pridano' => $r['created_at'], 'hotove' => kk_platba_hotove($r),
   ];
 }
 function kk_platba($id) {
@@ -215,13 +218,14 @@ function kk_platby_prijato($rezId, $vcetneUkazky = false) {
    Ruční označení v rezervaci se nepočítá, takže po zrušení spárování, smazání nebo přesunu platby se vše přepočítá samo.
    Pravidlo zálohy: se zálohou se čeká jen na zálohu (pak „zal“), bez zálohy na celou částku; celé zaplaceno = „vse“.
    Vrací null, když rezervace žádnou platbu předem nečeká a nic nepřišlo (platí na místě). */
-function kk_platby_ef_rez($r, $prijato, $posledni = null) {
+function kk_platby_ef_rez($r, $prijato, $posledni = null, $hotove = 0.0) {
   $p = is_array($r['platba'] ?? null) ? $r['platba'] : []; $ce = round((float) ($r['cena'] ?? 0), 2);
   $zal = round(min($ce, (float) ($p['zaloha'] ?? 0)), 2); $zap = round((float) $prijato, 2);
   if (!$p && $zap <= 0) return null;
   $st = ($ce > 0 && $zap >= $ce - 0.5) ? 'vse' : (($zal > 0 && $zap >= $zal - 0.5) ? 'zal' : 'ceka');
   $kdy = $posledni ? strtotime($posledni . ' 12:00:00') * 1000 : (int) ($p['kdy'] ?? 0);
-  return ['stav' => $st, 'zaloha' => $zal, 'splatnost' => (string) ($p['splatnost'] ?? ''), 'zaplaceno' => $zap, 'zbyva' => max(0, round($ce - $zap, 2)), 'kdy' => $kdy];
+  return ['stav' => $st, 'zaloha' => $zal, 'splatnost' => (string) ($p['splatnost'] ?? ''), 'zaplaceno' => $zap, 'zbyva' => max(0, round($ce - $zap, 2)), 'kdy' => $kdy,
+    'z_uctu' => round($zap - (float) $hotove, 2), 'hotove' => round((float) $hotove, 2)]; /* zaplaceno = z účtu + hotově */
 }
 /* rezervace ručně označená jako zaplacená (záloha / celé) → chybějící částka se zapíše jako platba hotově na recepci, spárovaná s rezervací.
    Jen v testu (ukázkový režim): stav platby se tak i dál počítá jen ze spárovaných plateb. Rezervace se nemění. */
@@ -241,11 +245,11 @@ function kk_platby_z_oznaceni($r, $kdo) {
 /* přepočet pro všechny živé rezervace (posílá se s každou odpovědí Plateb, tj. po každém spárování, zrušení, ruční platbě i smazání) */
 function kk_platby_ef_vse() {
   $db = kk_db(); $S = [];
-  foreach ($db->query("SELECT rez_id, SUM(castka) s, MAX(datum) d FROM kk_platby WHERE stav = 'sparovana' AND castka > 0 AND rez_id IS NOT NULL GROUP BY rez_id")->fetchAll() as $x) $S[$x['rez_id']] = [(float) $x['s'], $x['d']];
+  foreach ($db->query("SELECT rez_id, SUM(castka) s, MAX(datum) d, SUM(CASE WHEN " . KK_SQL_HOTOVE . " THEN castka ELSE 0 END) h FROM kk_platby WHERE stav = 'sparovana' AND castka > 0 AND rez_id IS NOT NULL GROUP BY rez_id")->fetchAll() as $x) $S[$x['rez_id']] = [(float) $x['s'], $x['d'], (float) $x['h']];
   $E = [];
   foreach ($db->query("SELECT id, data FROM kk_rezervace WHERE smazano = 0 AND stav NOT IN ('zru','blk')")->fetchAll() as $x) {
-    $r = json_decode($x['data'], true); if (!$r) continue; $s = $S[$x['id']] ?? [0, null];
-    $e = kk_platby_ef_rez($r, $s[0], $s[1]); if ($e) $E[$x['id']] = $e;
+    $r = json_decode($x['data'], true); if (!$r) continue; $s = $S[$x['id']] ?? [0, null, 0];
+    $e = kk_platby_ef_rez($r, $s[0], $s[1], $s[2]); if ($e) $E[$x['id']] = $e;
   }
   return (object) $E;
 }

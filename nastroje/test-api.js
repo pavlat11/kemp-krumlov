@@ -101,9 +101,10 @@ function klient() {
     y = await pl('faktura', { rez: B.id, typ: 'zal', data: { odberatel: { jmeno: 'Test API' }, celkem: 500, polozky: [{ t: 'Záloha', c: 500 }] } });
     const fId = y.d.faktura && y.d.faktura.id; over(y.kod === 200 && fId, 'zálohová faktura vystavena', y.d);
     y = await ef(); over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === false, 'faktura bez platby: nezaplacena', fak(y.d, fId));
-    y = await pl('pridej', { castka: 500, rez: B.id, nazev: 'Test API' }); const p1 = y.d.id;
+    y = await pl('pridej', { castka: 500, rez: B.id, nazev: 'Test API', vs: '1234' }); const p1 = y.d.id;
     e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal' && e.zaplaceno === 500 && e.zbyva === B.cena - 500, 'ruční platba zálohy: záloha zaplacena, zbývá doplatek', e);
     over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === true, 'zálohová faktura je po platbě zaplacená', fak(y.d, fId));
+    over(e && e.z_uctu === 500 && e.hotove === 0 && (y.d.platby || []).some(p => p.id === p1 && p.hotove === false), 'převod s VS je platba z účtu, ne hotovost', e);
     y = await pl('odparuj', { id: p1 }); e = (y.d.ef || {})[B.id];
     over(e && e.stav === 'ceka' && e.zaplaceno === 0, 'zrušené spárování: zpět na „čeká na zálohu“, zaplaceno 0', e);
     over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === false, 'zrušené spárování: faktura zase nezaplacená', fak(y.d, fId));
@@ -119,6 +120,7 @@ function klient() {
     await ulozB({ platba: Object.assign({}, rB.platba, { stav: 'vse', kdy: Date.now() }) }, 'obsluha označí „zaplaceno celé“');
     y = await ef(); e = y.e; const hot = (y.d.platby || []).filter(p => p.rez === B.id && p.stav === 'sparovana' && p.nazev === 'Hotově na recepci');
     over(e && e.stav === 'vse' && hot.length === 1 && hot[0].castka === B.cena + 1000, 'ruční označení se zapíše jako platba hotově a stav sedí', { e, hot });
+    over(e && e.hotove === B.cena + 1000 && e.z_uctu === 0 && e.zaplaceno === e.hotove + e.z_uctu && hot[0] && hot[0].hotove === true, 'hotovost se nepočítá mezi platby z účtu, do zaplaceno ano', e);
     await ulozB({ stav: 'zru' }, 'rezervace stornována');
     e = (await ef()).e; over(e === null, 'stornovaná rezervace nemá stav platby', e);
     y = await pl('demo', { smazat: 1 }); over(y.kod === 200, 'testovací platby a faktury smazány', y.d);
