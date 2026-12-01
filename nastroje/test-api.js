@@ -56,6 +56,7 @@ function klient() {
   over(A && B, 'host z webu vytvoří rezervaci', x.d);
   if (!A || !B) { await uklid(); process.exit(1); }
   over(A.cena > 0 && A.zdroj === 'web', 'cenu a zdroj určí server', A);
+  over(/^\d{6,10}$/.test(A.cislo || '') && A.cislo !== B.cislo, 'číslo rezervace = variabilní symbol (jen číslice, různé)', [A.cislo, B.cislo]);
   x = await anon('rez_nova', { r: Object.assign({}, host, { od: D(1), do: D(3), mista: A.mista }) });
   over(x.kod === 409, 'obsazené místo nejde rezervovat podruhé', x.d);
 

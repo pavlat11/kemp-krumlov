@@ -498,7 +498,7 @@ var R=window.KKR={
  pridej:function(r){var k=R.kolize(r.mista,r.od,r.do);if(k.length)throw new Error('V tomto termínu je obsazeno: '+k.map(R.nazev).join(', ')+'.');
   var lc=R.lodeChybi(r.lode);if(lc.length)throw new Error('Na tento termín už není dost vybavení: '+lc.join(', ')+'.');
   if(window.KKS&&KKS.on&&!mem)return KKS.novaRez(r);/* server přidělí číslo a znovu ověří obsazenost */
-  var a=R.vse(),c=cti(KC,0)+1;r.id='r'+Date.now().toString(36)+c;r.cislo='R'+(R.nast().rada||String(new Date().getFullYear()).slice(2))+'-'+('000'+c).slice(-4);r.vytvoreno=Date.now();a.push(r);
+  var a=R.vse(),c=cti(KC,0)+1;r.id='r'+Date.now().toString(36)+c;r.cislo=(String(R.nast().rada||'').replace(/\D/g,'')||String(new Date().getFullYear()).slice(2))+('000'+c).slice(-4);/* číslo = variabilní symbol */r.vytvoreno=Date.now();a.push(r);
   if(!pis(K,a))throw new Error('Rezervaci se nepodařilo uložit.');pis(KC,c);return r},
  uprav:function(id,z){var a=R.vse(),r=a.filter(function(x){return x.id===id})[0];if(!r)throw new Error('Rezervace nenalezena.');var n=Object.assign({},r,z);
   if(n.stav!=='zru'){var k=R.kolize(n.mista,n.od,n.do,id);if(k.length)throw new Error('V tomto termínu je obsazeno: '+k.map(R.nazev).join(', ')+'.');
