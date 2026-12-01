@@ -269,3 +269,5 @@ table.dh-lt{width:100%;min-width:880px;border-collapse:collapse;table-layout:fix
 .dh-lt .dh-pc .btn{min-width:92px}
 .dh-lt .dh-pgen{font-size:13px;font-weight:600;color:var(--mut);text-decoration:underline dotted;text-underline-offset:3px}.dh-lt .dh-pgen:hover{color:var(--deep2)}
 .dh-lt .dh-lpin{display:inline-block;min-width:92px;font-size:17px;letter-spacing:.22em;font-variant-numeric:tabular-nums}
+/* měsíc: dnešní směna, která právě běží */
+.dh-t .dh-bezi,.dh-leg i.dh-bezi{font-style:normal;font-size:10px;font-weight:700;color:#1f5c35;background:#E3EFE7;padding:1px 4px;border-radius:5px;white-space:nowrap}
