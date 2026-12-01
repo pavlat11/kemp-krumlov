@@ -280,3 +280,35 @@ main:has(#dhb[data-tab="mesic"]),main:has(#dhb[data-tab="smeny"]){max-width:none
 /* zavírací křížek v oknech docházky: čtvercové tlačítko, ikona přesně uprostřed, v řadě s nadpisem */
 .dh-dh>[data-x]{flex:none;width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;display:inline-grid;place-items:center;margin-top:-2px}
 .dh-dh>[data-x] svg{display:block}
+/* ----- profese u směn ----- */
+.dh-prf{--pc:#6b7280;display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:12px;font-weight:700;color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,#fff);border:1px solid color-mix(in srgb,var(--pc) 35%,#fff);border-radius:999px;padding:1px 9px;white-space:nowrap}
+.dh-prf::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pc)}
+.dh-t .dh-ch.dh-chp{box-shadow:inset 3px 0 0 var(--pc)}
+.dh-t .dh-ch.dh-chp small{color:var(--pc);font-weight:700}
+.dh-t tr.dh-grp>th,.dh-t tr.dh-grp>td{background:#f6f2e9;padding:7px 10px;text-align:left;border-bottom:1px solid #e7dfcf}
+.dh-t tr.dh-grp>th{display:table-cell}.dh-t tr.dh-grp>th small{display:inline;margin-left:8px;color:var(--mut);font-weight:600;font-size:12px}
+/* výběr profese v okně směny */
+.dh-prfv{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dh-prfb{--pc:#6b7280;border:1.5px solid color-mix(in srgb,var(--pc) 40%,#fff);background:#fff;color:var(--pc);font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:5px 12px;cursor:pointer}
+.dh-prfb[aria-pressed=true]{background:var(--pc);border-color:var(--pc);color:#fff}
+.dh-prfb.dh-prf0{--pc:#6b7280;font-weight:600}
+/* přehled dne */
+.dh-dsum{margin:4px 0 10px}.dh-den{width:100%}
+.dh-den td,.dh-den th{vertical-align:middle}
+.dh-den tbody tr[data-pl]{cursor:pointer}.dh-den tbody tr[data-pl]:hover>td,.dh-den tbody tr[data-pl]:focus>td{background:#FBF3E6}
+.dh-den .dh-dpz{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.dh-den tr.dh-dg>th{background:#f6f2e9;text-align:left;font-size:13px;padding:8px 12px}.dh-den tr.dh-dg>th small{color:var(--mut);font-weight:600;margin-left:6px}
+.dh-den tr.dh-dg>th.n{text-align:right}
+.dh-den tfoot th{text-align:left}.dh-den tfoot th.n{text-align:right}
+/* nastavení: seznam profesí */
+.dh-prfh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}.dh-prfh h2{margin:0 0 4px}
+.dh-prfl{list-style:none;margin:0;padding:0}
+.dh-prfl li{display:grid;grid-template-columns:40px minmax(140px,280px) 1fr auto auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.dh-prfl .inp{min-height:38px}.dh-prfl .btn.ic{width:36px;height:36px;min-height:36px;padding:0}
+.dh-prfc{width:38px;height:38px;padding:2px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+@media(max-width:640px){.dh-prfl li{grid-template-columns:40px 1fr auto auto;}.dh-prfl li small{display:none}.dh-prfl li [data-pdel]{grid-column:1/-1}}
+@media print{#tisk .tk-os tr.tk-g th{background:#eee;text-align:left}}
+.dh-den td,.dh-den th{padding:9px 12px}.dh-den thead th{white-space:nowrap}
+.dh-den .dh-jm2{display:flex;align-items:center;gap:10px}.dh-den .dh-jm2>span{display:flex;flex-direction:column;line-height:1.25}.dh-den .dh-jm2 small{color:var(--mut);font-size:12px}
+.dh-den td.n,.dh-den th.n{text-align:right;white-space:nowrap}
+.dh-den tr.dh-dg>th,.dh-den tfoot th{text-transform:none;letter-spacing:0;color:var(--deep);font-size:13px}

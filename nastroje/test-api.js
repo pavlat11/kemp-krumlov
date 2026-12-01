@@ -88,6 +88,22 @@ function klient() {
     over(x.kod === 200, 's právem „Smí měnit cenu rezervace“ obsluha cenu změní', x.d);
   }
 
+  console.log('== Docházka – profese u směn');
+  {
+    let y = await spr('doch_profese');
+    const P0 = y.d.profese || [];
+    over(y.kod === 200 && P0.length > 0, 'seznam profesí (výchozí recepce, úklid, gril…)', y.d);
+    y = await obs('doch_profese', { profese: [{ id: '', nazev: 'CI', barva: '#000000' }] });
+    over(y.kod === 403, 'obsluha nesmí měnit seznam profesí', y.d);
+    y = await spr('doch_profese', { profese: P0.concat([{ id: '', nazev: 'CI plavčík', barva: '#123456' }]) });
+    const nova = (y.d.profese || []).filter(p => p.nazev === 'CI plavčík')[0];
+    over(y.kod === 200 && nova && nova.id === 'ci-plavcik', 'správce přidá profesi (id z názvu bez diakritiky)', y.d);
+    y = await spr('doch_plan_uloz', { id: 0, uid: 'neexistuje', smeny: [{ den: '2031-01-01', od: '08:00', do: '12:00' }], profese: 'nic-takoveho' });
+    over(y.kod >= 400 && /profese/i.test(y.d.chyba || ''), 'neznámou profesi server odmítne', y.d);
+    y = await spr('doch_profese', { profese: P0 });
+    over(y.kod === 200 && (y.d.profese || []).length === P0.length, 'seznam profesí vrácen zpět', y.d);
+  }
+
   console.log('== Platby – stav platby vždy z jediného zdroje (spárované platby), přepočet po každé změně');
   {
     const pl = (co, b) => spr('platby&co=' + co, b);
