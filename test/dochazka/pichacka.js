@@ -148,10 +148,10 @@ function brzy(u,d){casovac(20000);
 
 /* ---------- zapomenutý odchod ---------- */
 function zapomenuto(u,s){casovac(60000);
-  var p=s.prichod.split(':'),m0=(+p[0])*60+(+p[1]),m=Math.min(23*60,Math.ceil((m0+8*60)/15)*15);
+  var p=s.prichod.split(':'),m0=(+p[0])*60+(+p[1]),nv=s.navrh?s.navrh.split(':'):null,m=nv&&(+nv[0])*60+(+nv[1])>m0?(+nv[0])*60+(+nv[1]):Math.min(23*60,Math.ceil((m0+8*60)/15)*15);
   var kdy=s.vcera?'Včera':'Dne '+s.den.split('-').reverse().map(Number).slice(0,2).join('. ')+'.';
   var kresli=function(){$('#pkzc').textContent=Math.floor(m/60)+':'+pad(m%60)};
-  box.innerHTML='<div class="pk-msg"><span class="pk-stit">Neukončeno – ke kontrole</span><h1>'+kdy+' jsi nepíchl(a) odchod.<br>V kolik jsi odešel/odešla?</h1><p>Příchod '+esc(s.prichod)+' · směna se sama uzavřela</p>'+
+  box.innerHTML='<div class="pk-msg"><span class="pk-stit">Neukončeno – ke kontrole</span><h1>'+kdy+' jsi nepíchl(a) odchod.<br>V kolik jsi odešel/odešla?</h1><p>Příchod '+esc(s.prichod)+(s.navrh?' · podle rozpisu měla směna skončit v '+esc(s.navrh):' · směna se sama uzavřela')+'</p>'+
     '<div class="pk-step"><button type="button" data-d="-15" aria-label="O 15 minut dřív">−</button><b id="pkzc"></b><button type="button" data-d="15" aria-label="O 15 minut později">+</button></div>'+
     '<button type="button" class="pk-b pri" data-ok>Odeslat ke schválení a píchnout příchod</button><p class="pk-pozn">Čas schválí vedoucí. Dnešní příchod se zapíše hned.</p><button type="button" class="pk-b gh" data-zpet>Zrušit</button></div>';
   kresli();
