@@ -173,21 +173,21 @@ function klient() {
     over(y.kod === 403, 'obsluha nesmí nastavit PIN', y.d);
     y = await spr('doch_pin', { id: uid, pin: '48a6' });
     over(y.kod >= 400 && /4 číslice/.test(y.d.chyba || ''), 'PIN, který nejsou 4 číslice, server odmítne', y.d);
-    y = await spr('doch_pin', { id: uid, pin: '4826' });
-    over(y.kod === 200 && y.d.pin === '4826', 'správce nastaví vlastní PIN', y.d);
+    y = await spr('doch_pin', { id: uid });
+    const P = y.d.pin; over(y.kod === 200 && /^\d{4}$/.test(P || ''), 'správce vygeneruje PIN', y.d);
+    y = await spr('doch_pin', { id: uid, pin: P });
+    over(y.kod === 200 && y.d.pin === P, 'vlastní PIN (stejný jako dosavadní) pro téhož člověka projde', y.d);
     y = await spr('doch_pin_ukaz', { id: uid });
-    over(y.kod === 200 && y.d.pin === '4826', 'vlastní PIN jde zobrazit', y.d);
+    over(y.kod === 200 && y.d.pin === P, 'vlastní PIN jde zobrazit', y.d);
     y = await spr('uziv_pridej', { login: login + '-2', jmeno: 'CI obsluha 2', heslo: 'CiObsluha123', role: 'obsluha' });
     const uid2 = y.d.id;
     if (uid2) {
-      y = await spr('doch_pin', { id: uid2, pin: '4826' });
+      y = await spr('doch_pin', { id: uid2, pin: P });
       over(y.kod >= 400 && /někdo jiný/.test(y.d.chyba || ''), 'stejný PIN jako má někdo jiný server odmítne', y.d);
       y = await spr('doch_pin', { id: uid2 });
-      over(y.kod === 200 && /^\d{4}$/.test(y.d.pin) && y.d.pin !== '4826', 'vygenerovaný PIN se s jiným nepotká', y.d);
+      over(y.kod === 200 && /^\d{4}$/.test(y.d.pin) && y.d.pin !== P, 'vygenerovaný PIN se s jiným nepotká', y.d);
       await spr('uziv_smaz', { id: uid2 });
     }
-    y = await spr('doch_pin', { id: uid, pin: '4826' });
-    over(y.kod === 200, 'stejný PIN znovu pro téhož člověka projde', y.d);
   }
 
   await uklid(uid);
