@@ -57,8 +57,10 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
   var L=D.lide,P=D.plan||[],dn=D.dnes||'',U={};L.forEach(function(u){U[u.id]=u});
   var PD=D.planDnes||P;var dnesP=function(u){return PD.filter(function(p){return p.den===dn&&p.uid===u.id})};
   var tl=function(u){var i=L.indexOf(u),pp=dnesP(u),sm=pp.map(function(p){return p.od+'–'+p.do}).join(', ');
-    var st=u.blok?'zablokováno do '+u.blok:u.stav==='prace'?'od '+u.od+' · '+hm(u.min):u.stav==='pauza'?'pauza od '+u.pauzaOd:sm?'směna '+sm:'dnes bez směny';
-    return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(u.jmeno.replace(/\s*\(ukázka\)$/,''))+'</b>'+(/\(ukázka\)$/.test(u.jmeno)?'<em>ukázka</em>':'')+'<small><i></i>'+esc(st)+'</small>'+(u.stav==='prace'&&sm?'<small class="pk-sm">směna '+esc(sm)+'</small>':'')+'</span></button>'};
+    /* karta: jméno na jeden řádek, pod ním stav (v práci: od kdy + jak dlouho tučně), pod tím směna; štítek „ukázka“ malý v rohu */
+    var st=u.blok?esc('zablokováno do '+u.blok):u.stav==='prace'?'od '+esc(u.od)+' <span class="pk-dl">'+esc(hm(u.min))+'</span>':u.stav==='pauza'?esc('pauza od '+u.pauzaOd):sm?esc('směna '+sm):'dnes bez směny';
+    var jn=u.jmeno.replace(/\s*\(ukázka\)$/,''),uk=/\(ukázka\)$/.test(u.jmeno);
+    return '<button type="button" class="pk-t '+u.stav+(uk?' uk':'')+'" data-i="'+i+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')&&sm?'<small class="pk-sm">směna '+esc(sm)+'</small>':'')+'</span>'+(uk?'<em class="pk-uk">ukázka</em>':'')+'</button>'};
   var G=[['V práci','pr',L.filter(function(u){return u.stav==='prace'||u.stav==='pauza'})],['Dnes má směnu','sm',L.filter(function(u){return u.stav==='mimo'&&dnesP(u).length})],['Ostatní','ost',L.filter(function(u){return u.stav==='mimo'&&!dnesP(u).length})]];
   var skup=G.filter(function(g){return g[2].length||g[1]==='pr'}).map(function(g){return '<section class="pk-sk '+g[1]+'"><h2>'+g[0]+' <span>'+g[2].length+'</span></h2>'+(g[2].length?'<div class="pk-g">'+g[2].map(tl).join('')+'</div>':'<p class="pk-sk0">Zatím nikdo nepíchl příchod.</p>')+'</section>'}).join('');
   /* rozpis na 7 dní: tabulka lidé × dny jako „kříž“ – hlavička s dny i sloupec se jmény zůstávají při posouvání na místě.
