@@ -535,3 +535,24 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 /* vlastní PIN v okně Docházka – člověk */
 .dh-pinw{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:#faf7f0;border:1px solid #e6dfd0}
 .dh-pinw .f{flex:1;min-width:160px}.dh-pinw input{font-size:20px;letter-spacing:.3em;font-variant-numeric:tabular-nums;max-width:150px}
+
+/* ---- výplatní podklady a uzávěrka měsíce ---- */
+.dh-uzb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--mut);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.dh-uzb:hover{border-color:var(--deep2);color:var(--deep2)}
+.dh-uzb.on{border-style:solid;border-color:#1f5c35;background:var(--okBg);color:#1f5c35}
+.dh-uzi{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--okBg);color:#1f5c35;font-size:14px;line-height:1.4}
+.dh-uzi svg{flex:none;margin-top:2px}.dh-uzi.w{background:var(--warnBg);color:var(--warn)}
+.dh-uzv .dh-uzi{background:var(--warnBg);color:var(--warn)}
+.dlg.dh-dlg.dh-vy{width:min(820px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+.dh-vys{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;margin:0 0 14px;font-size:14px}
+.dh-vys.ok{background:var(--okBg);color:#1f5c35}.dh-vys.w{background:var(--warnBg);color:var(--warn);box-shadow:inset 4px 0 0 var(--warn)}
+.dh-vys b{font-size:15px}
+.dh-vyt{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.dh-vyt table{width:100%;margin:0}.dh-vyt thead th{position:sticky;top:0;background:#fff;z-index:1}
+.dh-vyt tfoot th,.dh-vyt tfoot td{border-top:2px solid var(--line);background:#fbfaf6;position:sticky;bottom:0}
+.dh-vyt .badge{font-size:11px;margin-left:4px}
+.dh-vyp{font-size:13px;margin:10px 0 0}
+.dlg.dh-dlg.dh-uz{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+.dh-uzp{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.dh-uzp li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.dh-uzp li>span:nth-child(2){flex:1;min-width:0}

@@ -254,8 +254,49 @@ function klient() {
     over(y.kod === 200 && y.d.zadost.zaznam, 'schválená žádost vytvoří novou směnu', y.d);
     if (y.d.zadost && y.d.zadost.zaznam) { y = await spr('doch_zaznam&id=' + y.d.zadost.zaznam); over(y.kod === 200 && y.d.zaznam.zdroj === 'zadost' && y.d.zaznam.pocita, 'nová směna se počítá do hodin', y.d.zaznam); }
     await rozpisNastroje(obs);
+    await uzaverka(obs);
     y = await spr('doch_demo', { akce: 'smaz' });
     over(y.kod === 200, 'ukázková data docházky smazána', y.d);
+  }
+
+  /* uzávěrka měsíce: zamkne hodiny, oprava jen s důvodem do historie; výplatní podklady z doch_mesic */
+  async function uzaverka(obs) {
+    console.log('== Docházka – uzávěrka měsíce');
+    const U = 'dhdemo2', M = '2020-03', M2 = '2020-04';
+    let y = await spr('doch_uloz', { id: 0, uid: U, prichod: M + '-10 08:00', odchod: M + '-10 16:30', pauzy: [], poznamka: 'CI uzávěrka' });
+    const id = y.d.id; over(y.kod === 200 && id, 'směna ve starém měsíci', y.d);
+    y = await spr('doch_uloz', { id: 0, uid: U, prichod: M2 + '-10 08:00', odchod: '', pauzy: [] });
+    const id2 = y.d.id;
+    y = await spr('doch_uzaverka', { mesic: M2, akce: 'uzavrit' });
+    over(y.kod === 409 && (y.d.prekazky || []).some(p => p.id === id2), 'neukončená směna brání uzávěrce (vrátí seznam)', y.d);
+    await spr('doch_smaz', { id: id2 });
+    y = await obs('doch_uzaverka', { mesic: M, akce: 'uzavrit' });
+    over(y.kod === 403, 'obsluha nesmí uzavřít měsíc', y.d);
+    const tm = new Date(); const ted = tm.getFullYear() + '-' + String(tm.getMonth() + 1).padStart(2, '0');
+    y = await spr('doch_uzaverka', { mesic: ted, akce: 'uzavrit' });
+    over(y.kod === 400, 'běžící měsíc nejde uzavřít', y.d);
+    y = await spr('doch_uzaverka', { mesic: M, akce: 'uzavrit' });
+    over(y.kod === 200 && y.d.uzaverka.stav === 'uzavreno' && (y.d.uzaverka.souhrn || []).some(x => x.uid === U && x.min === 510), 'správce uzavře měsíc, souhrn hodin se uloží', y.d);
+    y = await spr('doch_mesic&mesic=' + M);
+    over(y.kod === 200 && y.d.uzaverka && y.d.uzaverka.stav === 'uzavreno', 'Měsíc ukazuje uzávěrku', y.d.uzaverka);
+    y = await spr('doch_uloz', { id, prichod: M + '-10 07:30', odchod: M + '-10 16:30', pauzy: [] });
+    over(y.kod === 423, 'změna v uzavřeném měsíci bez důvodu se odmítne', y.d);
+    y = await spr('doch_smaz', { id });
+    over(y.kod === 423, 'smazání v uzavřeném měsíci bez důvodu se odmítne', y.d);
+    y = await spr('doch_uloz', { id: 0, uid: U, prichod: M + '-12 08:00', odchod: M + '-12 12:00', pauzy: [] });
+    over(y.kod === 423, 'nová směna do uzavřeného měsíce bez důvodu se odmítne', y.d);
+    y = await spr('doch_uloz', { id, prichod: M + '-10 07:30', odchod: M + '-10 16:30', pauzy: [], oprava: 'CI oprava' });
+    over(y.kod === 200, 'oprava s důvodem projde', y.d);
+    y = await spr('doch_zaznam&id=' + id);
+    over(y.d.zaznam && y.d.zaznam.uzavreno && (y.d.zaznam.historie || []).some(h => h.nove && /Oprava po uzávěrce.*CI oprava/.test(h.nove.uzaverka || '')), 'důvod opravy je v historii záznamu', y.d.zaznam);
+    y = await spr('doch_uzaverka&mesic=' + M);
+    over(y.kod === 200 && y.d.uzaverka.opravy === 1, 'uzávěrka počítá opravy', y.d.uzaverka);
+    y = await spr('doch_uzaverka', { mesic: M, akce: 'otevrit' });
+    over(y.kod === 400, 'otevřít měsíc jde jen s důvodem', y.d);
+    y = await spr('doch_uzaverka', { mesic: M, akce: 'otevrit', duvod: 'CI test' });
+    over(y.kod === 200 && y.d.uzaverka.stav === 'otevreno' && y.d.uzaverka.duvod === 'CI test', 'správce měsíc znovu otevře', y.d);
+    y = await spr('doch_smaz', { id });
+    over(y.kod === 200, 'v otevřeném měsíci jde měnit bez důvodu', y.d);
   }
 
   /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */
