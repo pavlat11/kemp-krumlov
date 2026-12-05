@@ -355,6 +355,18 @@ function kk_doch_novy_pin() {
   return $p;
 }
 
+/* má tenhle PIN už někdo jiný? Nejdřív přes šifrovanou kopii (rychlé), starší PINy bez kopie přes otisk */
+function kk_doch_pin_obsazeny($pin, $krome) {
+  $s = kk_doch_db()->prepare("SELECT pin_hash, pin_sifra FROM kk_users WHERE pin_hash IS NOT NULL AND pin_hash <> '' AND id <> ? AND id NOT LIKE 'dhdemo%'");   /* ukázkoví lidé se nepočítají */
+  $s->execute([(string) $krome]);
+  foreach ($s->fetchAll() as $x) {
+    $p = $x['pin_sifra'] ? kk_doch_pin_desifruj($x['pin_sifra']) : null;
+    if ($p !== null && $p !== false && $p !== '') { if (hash_equals((string) $p, $pin)) return true; }
+    elseif (password_verify($pin, $x['pin_hash'])) return true;
+  }
+  return false;
+}
+
 /* ---------------- souhrny ---------------- */
 function kk_doch_mesic_rozsah($m) {
   if (!preg_match('/^\d{4}-\d{2}$/', (string) $m)) $m = date('Y-m');
@@ -1423,7 +1435,15 @@ function kk_doch($A, $POST) {
     kk_spravce();
     $uid = (string) ($V['id'] ?? '');
     if (!kk_uzivatel($uid)) kk_chyba('Uživatel neexistuje.', 404);
-    $pin = kk_doch_novy_pin();
+    /* vlastní PIN od správce (4 číslice), jinak se vygeneruje; PIN nesmí mít nikdo jiný */
+    $vlastni = isset($V['pin']) && $V['pin'] !== '' && $V['pin'] !== null;
+    if ($vlastni) {
+      $pin = trim((string) $V['pin']);
+      if (!preg_match('/^\d{4}$/', $pin)) kk_chyba('PIN musí mít přesně 4 číslice.');
+      if (kk_doch_pin_obsazeny($pin, $uid)) kk_chyba('Tento PIN už má někdo jiný. Zvolte jiný.');
+    } else {
+      do { $pin = kk_doch_novy_pin(); } while (kk_doch_pin_obsazeny($pin, $uid));
+    }
     $db->prepare("UPDATE kk_users SET pin_hash = ?, pin_sifra = ? WHERE id = ?")->execute([password_hash($pin, PASSWORD_DEFAULT), kk_doch_pin_zasifruj($pin), $uid]);
     $db->prepare("DELETE FROM kk_limity WHERE klic = ?")->execute(['dochpin:' . $uid]);
     kk_out(['pin' => $pin]);

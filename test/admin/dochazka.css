@@ -532,3 +532,6 @@ body.dh-tah,body.dh-tah *{cursor:grabbing!important;user-select:none}
 @media(max-width:900px){.dh-kp i{display:none}.dh-kd{min-height:90px;padding:4px}}
 @media(max-width:600px){.dh-kalm{overflow-x:auto}.dh-kalh,.dh-kalg{min-width:640px}}
 .dh-kd li{margin:0;padding:0}.dh-kp,.dh-kdh{min-height:0!important;height:auto!important}
+/* vlastní PIN v okně Docházka – člověk */
+.dh-pinw{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:#faf7f0;border:1px solid #e6dfd0}
+.dh-pinw .f{flex:1;min-width:160px}.dh-pinw input{font-size:20px;letter-spacing:.3em;font-variant-numeric:tabular-nums;max-width:150px}
