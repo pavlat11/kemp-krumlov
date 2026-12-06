@@ -217,10 +217,13 @@ function mesicKresli(b,d){
       return '<td class="'+cls+'"><button type="button" data-u="'+esc(u.id)+'" data-d="'+x.i+'" aria-label="'+esc(u.jmeno)+', '+x.i+'. '+mo+'.'+(Z.length?' – '+(m?hd(m)+' h':bezi?'v práci':'ke kontrole'):' – přidat')+'">'+t+'</button></td>'}).join('');
     cel+=s;var castka=pen&&u.sazba?s/60*u.sazba:0;celKc+=castka;
     return '<tr><th class="dh-jm" scope="row">'+avatar(u,'dh-av sm')+'<span><b>'+esc(u.jmeno)+'</b><small>'+esc(u.uvazek||'')+(u.uvazek==='DPP'?' · rok '+hd(u.dppRok)+' h':'')+'</small></span></th>'+td+'<td class="dh-s">'+hd(s)+'</td>'+(pen?'<td class="dh-s mut">'+(u.sazba?esc(String(u.sazba).replace('.',','))+' Kč/h':'—')+'</td><td class="dh-s">'+(castka?kc(castka):'—')+'</td>':'')+'</tr>'}).join('');
-  var mx=new Date(y,mo-1,1);
+  var mx=new Date(y,mo-1,1),uz0=d.uzaverka&&d.uzaverka.stav==='uzavreno';
   var h='<div class="dh-bar"><button type="button" class="btn ic gh" data-mes="-1" aria-label="Předchozí měsíc">‹</button><strong class="dh-mes">'+MES[mo-1]+' '+y+'</strong><button type="button" class="btn ic gh" data-mes="1" aria-label="Další měsíc">›</button>'+
     '<label class="dh-os">Osoba <select class="inp" id="dhuid"><option value="">Všichni</option>'+d.lide.map(function(u){return '<option value="'+esc(u.id)+'"'+(u.id===stav.uid?' selected':'')+'>'+esc(u.jmeno)+'</option>'}).join('')+'</select></label><span style="flex:1"></span>'+
-    '<button type="button" class="btn sm" data-novy>+ Přidat záznam</button><button type="button" class="btn sm" data-tisk>Tisk / PDF</button><button type="button" class="btn sm" data-csv>Excel (CSV)</button><button type="button" class="btn sm" data-csvs title="Jeden řádek na člověka: hodiny, sazba, částka">Souhrn pro účetní</button></div>'+
+    (uz0?'<button type="button" class="dh-uzb on" data-uzav title="'+esc(uzStav(d.uzaverka))+'">'+ZAMEK+'Uzavřeno</button>':d.konec&&ja().role==='admin'?'<button type="button" class="dh-uzb" data-uzav title="Po vyřízení všeho ke schválení měsíc zamknete pro výplaty">'+ZAMEK+'Uzavřít měsíc</button>':'')+
+    '<button type="button" class="btn sm" data-novy>+ Přidat záznam</button><button type="button" class="btn sm" data-tisk>Tisk / PDF</button><button type="button" class="btn sm pri" data-vypl title="Hodiny a peníze po lidech – Excel, CSV, tisk">Výplatní podklady</button></div>'+
+    (d.uzaverka&&d.uzaverka.stav==='otevreno'?'<p class="dh-uzi w">Měsíc byl znovu otevřen: '+esc(uzStav(d.uzaverka))+'</p>':'')+
+    (uz0?'<p class="dh-uzi">'+ZAMEK+'<span><b>Měsíc je uzavřený</b> – '+esc(uzStav(d.uzaverka))+'. Změna směny jde jen s důvodem, který se zapíše do historie.</span></p>':'')+
     (stav.uid?'':'<div class="dh-bar dh-bar2">'+filtrHtml({lide:d.lide,bezPrf:1,bezJp:1})+'</div>');
   h+=L0.length&&!L.length?bezVysl:L.length?'<section class="card dh-tw"><div class="tw-wrap"><table class="dh-t"><thead><tr><th class="dh-jm" scope="col">Osoba</th>'+dny.map(function(x){return '<th scope="col" class="'+(x.we?'we':'')+(x.dnes?' dn':'')+'">'+x.i+'<small>'+DNK[x.w]+'</small></th>'}).join('')+'<th class="dh-s" scope="col">Hodin</th>'+(pen?'<th class="dh-s" scope="col">Sazba</th><th class="dh-s" scope="col">Částka</th>':'')+'</tr></thead><tbody>'+rows+
     '<tr class="dh-cel"><th class="dh-jm" scope="row">Celkem</th>'+dny.map(function(x){return '<td>'+(sumD[x.i]?hd(sumD[x.i]):'')+'</td>'}).join('')+'<td class="dh-s">'+hd(cel)+'</td>'+(pen?'<td class="dh-s"></td><td class="dh-s">'+kc(celKc)+'</td>':'')+'</tr></tbody></table></div></section>'+
@@ -234,6 +237,8 @@ function mesicKresli(b,d){
     if(t.hasAttribute('data-tisk'))return tisk(d,L);
     if(t.hasAttribute('data-csv'))return csv(d,L);
     if(t.hasAttribute('data-csvs'))return csvSouhrn(d,L);
+    if(t.hasAttribute('data-vypl'))return vyplaty(d,L);
+    if(t.hasAttribute('data-uzav'))return uzaverka(d.mesic);
     if(t.dataset.tabGo){var tb=$('[data-tab="'+t.dataset.tabGo+'"]',M);if(tb)tb.click();return}
     if(t.dataset.zaz)return editor(+t.dataset.zaz);
     if(t.dataset.u){var Z=C[t.dataset.u+'|'+t.dataset.d]||[];var ds=d.mesic+'-'+pad(+t.dataset.d);
@@ -275,6 +280,108 @@ function csv(d,L){var pen=!!d.nast.penize,V=vykazData(d,L);
   var blob=new Blob(['﻿'+r.map(function(x){return x.map(q).join(';')}).join('\r\n')],{type:'text/csv;charset=utf-8'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dochazka-'+d.mesic+(stav.uid&&L[0]?'-'+L[0].jmeno.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-'):'')+'.csv';
   document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);A.toast('Výkaz stažen (otevřete v Excelu).')}
+
+var ZAMEK='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+var XZAV='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+/* ----- Excel (.xlsx) bez knihoven: list = {nazev, radky:[[hodnota | {v, s}]], sirky:[…]}; s = styl (1 tučně, 2 hodiny 0,00, 3 tučně hodiny, 4 Kč, 5 tučně Kč, 6 nadpis) ----- */
+var CRC=null;
+function crc32(b){if(!CRC){CRC=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC[n]=c>>>0}}var x=0xFFFFFFFF;for(var i=0;i<b.length;i++)x=CRC[(x^b[i])&255]^(x>>>8);return (x^0xFFFFFFFF)>>>0}
+function zip(F){var enc=new TextEncoder(),P=[],C=[],off=0,u16=function(n){return [n&255,(n>>>8)&255]},u32=function(n){return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255]};
+  F.forEach(function(f){var nm=enc.encode(f[0]),d=enc.encode(f[1]),c=crc32(d);
+    var h=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(c),u32(d.length),u32(d.length),u16(nm.length),u16(0));
+    P.push(new Uint8Array(h),nm,d);
+    C.push(new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(c),u32(d.length),u32(d.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off))),nm);
+    off+=h.length+nm.length+d.length});
+  var cl=C.reduce(function(a,x){return a+x.length},0);
+  return new Blob(P.concat(C,[new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(F.length),u16(F.length),u32(cl),u32(off),u16(0)))]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsx(L){var x=function(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')};
+  var col=function(i){var s='';i++;while(i){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+  var jmena={},list=function(l,i){var n=String(l.nazev||'List').replace(/[\[\]:*?\/\\]/g,' ').slice(0,31).trim()||'List',z=n,k=2;while(jmena[z.toLowerCase()]){z=n.slice(0,27)+' ('+k+')';k++}jmena[z.toLowerCase()]=1;l._n=z;
+    var rows=l.radky.map(function(r,ri){return '<row r="'+(ri+1)+'">'+r.map(function(c,ci){if(c==null||c==='')return '';var v=c,st=0;if(typeof c==='object'){v=c.v;st=c.s||0}if(v==null||v==='')return st?'<c r="'+col(ci)+(ri+1)+'" s="'+st+'"/>':'';
+      var a=' r="'+col(ci)+(ri+1)+'"'+(st?' s="'+st+'"':'');return typeof v==='number'&&isFinite(v)?'<c'+a+'><v>'+v+'</v></c>':'<c'+a+' t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>'}).join('')+'</row>'}).join('');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+(l.zamrzni?'<sheetViews><sheetView workbookViewId="0"><pane ySplit="'+l.zamrzni+'" topLeftCell="A'+(l.zamrzni+1)+'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>':'')+
+      (l.sirky?'<cols>'+l.sirky.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join('')+'</cols>':'')+'<sheetData>'+rows+'</sheetData></worksheet>'};
+  var S=L.map(list);
+  var F=[['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+S.map(function(_,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join('')+'</Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+L.map(function(l,i){return '<sheet name="'+x(l._n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+L.map(function(_,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join('')+'<Relationship Id="rId'+(L.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.00"/><numFmt numFmtId="165" formatCode="#,##0 &quot;Kč&quot;"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+      '<cellXfs count="7">'+[[0,0],[0,1],[164,0],[164,1],[165,0],[165,1],[0,2]].map(function(x){return '<xf numFmtId="'+x[0]+'" fontId="'+x[1]+'" fillId="0" borderId="0" xfId="0"'+(x[0]?' applyNumberFormat="1"':'')+(x[1]?' applyFont="1"':'')+'/>'}).join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']];
+  S.forEach(function(t,i){F.push(['xl/worksheets/sheet'+(i+1)+'.xml',t])});
+  return zip(F)}
+function stahni(blob,jm){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=jm;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+
+/* ----- výplatní podklady: souhrn po lidech + směny + list za každého člověka ----- */
+var h2=function(m){return Math.round((m||0)/60*100)/100};
+var bezUk=function(j){return String(j||'').replace(/\s*\(ukázka\)$/,'')};
+function vyplatyData(d,L){var pen=!!d.nast.penize;return vykazData(d,L).map(function(v){
+  var Z=v.Z.filter(function(z){return z.stav!=='smazano'}),P=Z.filter(function(z){return z.pocita});
+  return {u:v.u,Z:Z,smen:P.length,min:v.min,kc:pen&&v.u.sazba?Math.round(v.min/60*v.u.sazba):null,kon:Z.filter(function(z){return !z.pocita}).length}}).filter(function(v){return v.Z.length||v.u.eviduje})}
+function uzStav(u){if(!u)return '';if(u.stav==='uzavreno')return 'Uzavřeno '+den(u.uzavreno)+' '+u.uzavreno.slice(0,4)+(u.uzavrel?' ('+u.uzavrel+')':'')+(u.opravy?' · oprav po uzávěrce: '+u.opravy:'');return 'Znovu otevřeno '+den(u.otevreno)+(u.otevrel?' ('+u.otevrel+')':'')+(u.duvod?': '+u.duvod:'')}
+function vyplatyXlsx(d,L){var pen=!!d.nast.penize,V=vyplatyData(d,L),y=d.mesic.slice(0,4),mo=+d.mesic.slice(5,7),nz='Výplatní podklady – '+MES[mo-1]+' '+y,u=d.uzaverka;
+  var stavT=u&&u.stav==='uzavreno'?uzStav(u):'NEUZAVŘENO – čísla se ještě můžou změnit',H=function(t){return {v:t,s:1}};
+  var r=[[{v:nz,s:6}],['Kemp Krumlov · '+stavT],['Vytvořeno '+new Date().toLocaleString('cs-CZ')+(d.nast.zaokrouhleni?' · zaokrouhleno na '+d.nast.zaokrouhleni+' min':'')],[],
+    ['Jméno','Úvazek','Směn','Hodin'].concat(pen?['Sazba (Kč/h)','Částka (Kč)']:[]).concat(['Ke kontrole (nezapočteno)','DPP za rok (h)']).map(H)];
+  var U={},cM=0,cK=0;V.forEach(function(v){var k=v.u.uvazek||'bez úvazku';U[k]=U[k]||{min:0,kc:0,n:0};U[k].min+=v.min;U[k].kc+=v.kc||0;U[k].n++;cM+=v.min;cK+=v.kc||0;
+    r.push([bezUk(v.u.jmeno),v.u.uvazek||'',v.smen,{v:h2(v.min),s:2}].concat(pen?[v.u.sazba||'',v.kc!=null?{v:v.kc,s:4}:'']:[]).concat([v.kon||'',v.u.uvazek==='DPP'?{v:h2(v.u.dppRok),s:2}:'']))});
+  r.push([H('Celkem'),'',V.reduce(function(a,v){return a+v.smen},0),{v:h2(cM),s:3}].concat(pen?['',{v:cK,s:5}]:[]));r.push([]);r.push([H('Podle úvazku'),H('Lidí'),'',H('Hodin')].concat(pen?['',H('Částka (Kč)')]:[]));
+  Object.keys(U).sort().forEach(function(k){r.push([k,U[k].n,'',{v:h2(U[k].min),s:2}].concat(pen?['',{v:U[k].kc,s:4}]:[]))});
+  var sm=[['Jméno','Úvazek','Datum','Den','Příchod','Odchod','Hodin'].concat(pen?['Částka (Kč)']:[]).concat(['Stav','Poznámka']).map(H)];
+  var dat=function(z){return new Date(+z.prichod.slice(0,4),+z.prichod.slice(5,7)-1,+z.prichod.slice(8,10))};
+  V.forEach(function(v){v.Z.forEach(function(z){sm.push([bezUk(v.u.jmeno),v.u.uvazek||'',z.prichod.slice(8,10)+'.'+z.prichod.slice(5,7)+'.'+y,DNK[dat(z).getDay()],cas(z.prichod),z.odchod?cas(z.odchod):'',z.pocita?{v:h2(z.min),s:2}:''].concat(pen?[z.pocita&&v.u.sazba?{v:Math.round(z.min/60*v.u.sazba),s:4}:'']:[]).concat([z.pocita?(STAV[z.stav]||['',z.stav])[1]:'ke kontrole – nezapočteno',z.poznamka||'']))})});
+  var listy=[{nazev:'Souhrn',radky:r,sirky:[30,10,8,10].concat(pen?[13,14]:[]).concat([16,14])},{nazev:'Směny',radky:sm,sirky:[30,10,12,6,9,9,9].concat(pen?[12]:[]).concat([22,40]),zamrzni:1}];
+  V.forEach(function(v){var q=[[{v:bezUk(v.u.jmeno),s:6}],[(v.u.uvazek||'')+(pen&&v.u.sazba?' · sazba '+String(v.u.sazba).replace('.',',')+' Kč/h':'')+' · '+MES[mo-1]+' '+y],[],['Datum','Den','Příchod','Odchod','Hodin'].concat(pen?['Částka (Kč)']:[]).concat(['Poznámka']).map(H)];
+    v.Z.forEach(function(z){q.push([z.prichod.slice(8,10)+'.'+z.prichod.slice(5,7)+'.',DNK[dat(z).getDay()],cas(z.prichod),z.odchod?cas(z.odchod):'',z.pocita?{v:h2(z.min),s:2}:'ke kontrole'].concat(pen?[z.pocita&&v.u.sazba?{v:Math.round(z.min/60*v.u.sazba),s:4}:'']:[]).concat([z.poznamka||'']))});
+    q.push([H('Celkem'),'','','',{v:h2(v.min),s:3}].concat(pen?[v.kc!=null?{v:v.kc,s:5}:'']:[]));
+    listy.push({nazev:bezUk(v.u.jmeno),radky:q,sirky:[10,6,9,9,9].concat(pen?[12]:[]).concat([40])})});
+  stahni(xlsx(listy),'vyplatni-podklady-'+d.mesic+'.xlsx');A.toast('Výplatní podklady staženy (Excel).')}
+function vyplaty(d,L){var pen=!!d.nast.penize,V=vyplatyData(d,L),y=d.mesic.slice(0,4),mo=+d.mesic.slice(5,7),u=d.uzaverka,zav0=u&&u.stav==='uzavreno';
+  var kon=V.reduce(function(a,v){return a+v.kon},0),cM=V.reduce(function(a,v){return a+v.min},0),cK=V.reduce(function(a,v){return a+(v.kc||0)},0);
+  var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-vy';dl.setAttribute('aria-labelledby','dhvyp');
+  dl.innerHTML='<div class="dh-dh"><div><h2 id="dhvyp">Výplatní podklady · '+MES[mo-1]+' '+y+'</h2><p class="mut">'+V.length+' '+skl(V.length,'člověk','lidé','lidí')+' · '+hd(cM)+' h'+(pen?' · '+kc(cK):'')+'</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít">'+XZAV+'</button></div>'+
+    (zav0?'<p class="dh-vys ok"><b>Měsíc je uzavřený</b><span>'+esc(uzStav(u))+'</span></p>':'<p class="dh-vys w"><b>Měsíc není uzavřený</b><span>'+(kon?kon+' '+skl(kon,'směna čeká','směny čekají','směn čeká')+' na schválení a do částek se nepočítá. ':'')+'Čísla se ještě můžou změnit – před výplatou měsíc uzavřete.</span></p>')+
+    '<div class="tw-wrap dh-vyt"><table class="ct"><thead><tr><th>Jméno</th><th>Úvazek</th><th class="n">Směn</th><th class="n">Hodin</th>'+(pen?'<th class="n">Sazba</th><th class="n">Částka</th>':'')+'</tr></thead><tbody>'+
+    V.map(function(v){return '<tr><td>'+esc(v.u.jmeno)+(v.kon?' <span class="badge warn" title="Nezapočteno – čeká na schválení">'+v.kon+' ke kontrole</span>':'')+'</td><td>'+esc(v.u.uvazek||'')+'</td><td class="n">'+v.smen+'</td><td class="n"><b>'+hd(v.min)+'</b></td>'+(pen?'<td class="n mut">'+(v.u.sazba?esc(String(v.u.sazba).replace('.',','))+' Kč/h':'—')+'</td><td class="n"><b>'+(v.kc!=null?kc(v.kc):'—')+'</b></td>':'')+'</tr>'}).join('')+
+    '</tbody><tfoot><tr><th>Celkem</th><td></td><td class="n">'+V.reduce(function(a,v){return a+v.smen},0)+'</td><td class="n"><b>'+hd(cM)+'</b></td>'+(pen?'<td></td><td class="n"><b>'+kc(cK)+'</b></td>':'')+'</tr></tfoot></table></div>'+
+    '<div class="dh-db"><button type="button" class="btn pri" data-xlsx>Stáhnout Excel</button><button type="button" class="btn" data-csvs>CSV souhrn</button><button type="button" class="btn" data-csv>CSV po směnách</button><button type="button" class="btn gh" data-tisk>Tisk / PDF</button><span style="flex:1"></span>'+(!zav0&&d.konec&&ja().role==='admin'?'<button type="button" class="btn gh" data-uzav>Uzavřít měsíc…</button>':'')+'</div>'+
+    '<p class="mut dh-vyp">Excel má list Souhrn (po lidech a po úvazcích), list Směny a list za každého člověka. Hodiny jsou desetinně (7,50 = 7 h 30 min).</p>';
+  document.body.appendChild(dl);var zav=function(){try{dl.close()}catch(e){}dl.remove()};
+  dl.addEventListener('click',function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(!t)return;
+    if(t.hasAttribute('data-x'))return zav();
+    if(t.hasAttribute('data-xlsx'))return vyplatyXlsx(d,L);
+    if(t.hasAttribute('data-csvs'))return csvSouhrn(d,L);
+    if(t.hasAttribute('data-csv'))return csv(d,L);
+    if(t.hasAttribute('data-tisk')){zav();return tisk(d,L)}
+    if(t.hasAttribute('data-uzav')){zav();return uzaverka(d.mesic)}});
+  dl.addEventListener('cancel',function(e){e.preventDefault();zav()});dl.showModal()}
+
+/* ----- uzávěrka měsíce: uzavřít (až je vše schválené) / znovu otevřít s důvodem ----- */
+function uzaverka(m){var mo=+m.slice(5,7),y=m.slice(0,4),nz=MES[mo-1]+' '+y;
+  get('doch_uzaverka','&mesic='+m).then(function(d){var u=d.uzaverka,zav0=u&&u.stav==='uzavreno',P=d.prekazky||[],S=d.souhrn||[],adm=ja().role==='admin';
+    var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-uz';dl.setAttribute('aria-labelledby','dhuz');
+    var TP={bezi:['err','stále v práci'],zaznam:['warn','ke schválení'],zadost:['warn','žádost o úpravu']};
+    var cM=S.reduce(function(a,x){return a+x.min},0),cK=S.reduce(function(a,x){return a+(x.kc||0)},0);
+    dl.innerHTML='<form method="dialog" novalidate><div class="dh-dh"><div><h2 id="dhuz">'+(zav0?'Uzavřený měsíc':'Uzavřít měsíc')+' · '+nz+'</h2><p class="mut">'+(zav0?esc(uzStav(u)):'Po uzávěrce už hodiny nejdou měnit bez důvodu, který se zapíše do historie. Obsluha už nemůže posílat žádosti o úpravu.')+'</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít">'+XZAV+'</button></div>'+
+      (zav0?'<p class="dh-vys ok"><b>Uzavřeno: '+S.length+' '+skl(S.length,'člověk','lidé','lidí')+' · '+hd(cM)+' h'+(cK?' · '+kc(cK):'')+'</b><span>Opravu jednotlivé směny uděláte i bez otevření – v okně směny napíšete důvod. Otevřít celý měsíc jde jen s důvodem.</span></p>'+
+        (adm?'<label class="f">Proč měsíc otevíráte<input class="inp" name="duv" maxlength="300" autocomplete="off" placeholder="např. chybí směny z 30. 11."></label>':''):
+       !d.konec?'<p class="dh-vys w"><b>Měsíc ještě neskončil</b><span>Uzavřít jde až po jeho konci.</span></p>':
+       P.length?'<p class="dh-vys w"><b>Nejdřív vyřiďte '+P.length+' '+skl(P.length,'věc','věci','věcí')+'</b><span>Dokud něco čeká na schválení, měsíc nejde uzavřít.</span></p><ul class="dh-uzp">'+P.map(function(x){var t=TP[x.typ]||['',''];return '<li><span class="badge '+t[0]+'">'+t[1]+'</span><span><b>'+esc(x.jmeno)+'</b> · '+den(x.prichod)+' '+usek(x.prichod,x.odchod)+'</span>'+(x.typ!=='zadost'?'<button type="button" class="btn sm gh" data-zaz="'+x.id+'">Otevřít</button>':'<button type="button" class="btn sm gh" data-kk>Ke schválení</button>')+'</li>'}).join('')+'</ul>':
+       '<p class="dh-vys ok"><b>Vše je schválené</b><span>'+S.length+' '+skl(S.length,'člověk','lidé','lidí')+' · '+hd(cM)+' h'+(cK?' · '+kc(cK):'')+'. Souhrn se uloží k uzávěrce.</span></p>')+
+      '<p class="err-msg" role="alert" hidden></p><div class="dh-db"><span style="flex:1"></span><button type="button" class="btn gh" data-x>Zavřít</button>'+
+      (adm&&zav0?'<button type="submit" class="btn dan2" data-otev>Otevřít měsíc</button>':adm&&d.konec&&!P.length?'<button type="submit" class="btn pri" data-uz>Uzavřít '+esc(nz)+'</button>':'')+'</div></form>';
+    document.body.appendChild(dl);var f=$('form',dl),er=$('.err-msg',dl),zav=function(){try{dl.close()}catch(e){}dl.remove()};
+    dl.addEventListener('click',function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(!t)return;
+      if(t.hasAttribute('data-x'))return zav();
+      if(t.dataset.zaz){zav();return editor(+t.dataset.zaz)}
+      if(t.hasAttribute('data-kk')){zav();var tb=$('[data-tab="kontrola"]',M);if(tb)tb.click()}});
+    f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;var otev=zav0,duv=f.duv?f.duv.value.trim():'';
+      if(otev&&!duv){er.textContent='Napište, proč měsíc otevíráte – uloží se do historie.';er.hidden=false;f.duv.focus();return}
+      $$('button',dl).forEach(function(b){b.disabled=true});
+      post('doch_uzaverka',{mesic:m,akce:otev?'otevrit':'uzavrit',duvod:duv}).then(function(){
+        try{KK.zaznam('Docházka',otev?'Otevřen uzavřený měsíc '+nz+' – '+duv:'Uzavřen měsíc '+nz+' ('+S.length+' lidí, '+hd(cM)+' h'+(cK?', '+kc(cK):'')+')')}catch(x){}
+        zav();A.toast(otev?'Měsíc '+nz+' je znovu otevřený.':'Měsíc '+nz+' je uzavřený.');kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})});
+    dl.addEventListener('cancel',function(e){e.preventDefault();zav()});dl.showModal()}).catch(function(x){A.toast(x.message,1)})}
 
 /* očekávaná práce z rezervací po dnech (data rezervací z prohlížeče, window.KKR):
    p = příjezdy ubytování, o = odjezdy, l = lodě k výdeji, j = jízdy dopravy (počet aut na odvoz i vyzvednutí) */
@@ -897,7 +1004,7 @@ function pridat(o){o=o||{};
 
 /* ----- úprava / přidání směny (vlastní okno, každá změna jde do historie) ----- */
 var HIST_P={prichod:'příchod',odchod:'odchod',pauza_min:'pauza',stav:'stav',ke_schvaleni:'ke schválení',poznamka:'poznámka'};
-function histTxt(h){var p=h.puvodni,n=h.nove;if(!p&&n&&n.zadost)return n.zadost;if(!p&&n&&n.pauza)return 'pauza – '+n.pauza;if(!p)return 'vytvořeno: '+(n?cas(n.prichod)+(n.odchod?'–'+cas(n.odchod):''):'');
+function histTxt(h){var p=h.puvodni,n=h.nove;if(!p&&n&&n.zadost)return n.zadost;if(!p&&n&&n.uzaverka)return n.uzaverka;if(!p&&n&&n.pauza)return 'pauza – '+n.pauza;if(!p)return 'vytvořeno: '+(n?cas(n.prichod)+(n.odchod?'–'+cas(n.odchod):''):'');
   var o=[];Object.keys(HIST_P).forEach(function(k){var a=p[k],b=n?n[k]:null;if(String(a==null?'':a)===String(b==null?'':b))return;
     var f=function(v){if(v==null||v==='')return '—';if(k==='prichod'||k==='odchod')return den(v)+' '+cas(v);if(k==='pauza_min')return v+' min';if(k==='ke_schvaleni')return +v?'ano':'ne';if(k==='stav')return (STAV[v]||['',v])[1];return String(v)};
     o.push(HIST_P[k]+': '+f(a)+' → '+f(b))});
@@ -914,6 +1021,7 @@ function editor(id,o){o=o||{};
       '<label class="f">Den příchodu<input class="inp" type="date" name="den" value="'+d0+'"></label>'+
       '<div class="dh-2c"><label class="f">Příchod<input class="inp" type="time" name="pri" value="'+(z.nova?'':casIn(z.prichod))+'"></label><label class="f">Odchod<input class="inp" type="time" name="odc" value="'+(z.odchod?casIn(z.odchod):'')+'"></label></div><p class="dh-hint">Prázdný odchod = ještě v práci. Odchod dřív než příchod = po půlnoci.</p>'+
       '<label class="f">Poznámka<textarea class="inp" name="pozn" rows="2">'+esc(z.poznamka||'')+'</textarea></label>'+
+      '<div class="dh-uzv"'+(z.uzavreno?'':' hidden')+'><p class="dh-uzi">'+ZAMEK+'<span><b>'+(z.uzavreno?'Měsíc '+esc(z.uzavreno)+' je uzavřený':'Měsíc je uzavřený')+'</b> – změnu uložíte jen s důvodem, zapíše se do historie záznamu.</span></p><label class="f">Důvod opravy<input class="inp" name="opr" maxlength="300" autocomplete="off" placeholder="např. chyběl odchod, opraveno podle vedoucího směny"></label></div>'+
       (z.historie&&z.historie.length?'<details class="dh-hist"><summary>Historie záznamu ('+z.historie.length+')</summary><ul>'+z.historie.map(function(h){return '<li><b>'+esc(h.cas.slice(8,10)+'. '+h.cas.slice(5,7)+'. '+cas(h.cas))+'</b> · '+esc(h.kdo)+' · '+esc(histTxt(h))+'</li>'}).join('')+'</ul></details>':'')+
       '<p class="err-msg" role="alert" hidden></p></div>'+
       '<div class="dh-db"><strong id="dhsum"></strong><span style="flex:1"></span>'+(z.nova?'':'<button type="button" class="btn sm gh dan" data-smaz>Smazat</button>')+'<button type="button" class="btn gh" data-x>Zrušit</button><button type="submit" class="btn'+(z.stav==='ke_kontrole'||z.rucne?'':' pri')+'">Uložit</button>'+(z.stav==='ke_kontrole'||z.rucne?'<button type="button" class="btn pri" data-schvalit>Uložit a schválit</button>':'')+'</div></form>';
@@ -928,14 +1036,19 @@ function editor(id,o){o=o||{};
       if(z.nova&&!f.uid.value){er.textContent='Vyberte, o koho jde.';er.hidden=false;return}
       if(!f.den.value||!f.pri.value){er.textContent='Vyplňte den a příchod.';er.hidden=false;return}
       if(!z.nova&&z.odchod&&!f.odc.value&&!f._bezOdchodu){return A.ptej('Smazat čas odchodu?\n\nSměna se znovu otevře, jako by člověk byl ještě v práci.',{ok:'Smazat odchod',nebezp:1}).then(function(ok){if(ok){f._bezOdchodu=1;uloz(schvalit)}})}
-      var body={id:z.nova?0:z.id,uid:z.nova?f.uid.value:undefined,prichod:f.den.value+' '+f.pri.value,odchod:f.odc.value?dt(f.odc.value):'',pauzy:[],poznamka:f.pozn.value,schvalit:!!schvalit};
+      if(!uzOk())return;
+      var body={id:z.nova?0:z.id,uid:z.nova?f.uid.value:undefined,prichod:f.den.value+' '+f.pri.value,odchod:f.odc.value?dt(f.odc.value):'',pauzy:[],poznamka:f.pozn.value,schvalit:!!schvalit,oprava:f.opr.value.trim()};
       $$('button',dl).forEach(function(b){b.disabled=true});
-      post('doch_uloz',body).then(function(){zav();A.toast(schvalit?'Uloženo a schváleno.':'Uloženo.');kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})};
+      post('doch_uloz',body).then(function(){if(body.oprava)uzZaznam(body.oprava);zav();A.toast(schvalit?'Uloženo a schváleno.':'Uloženo.');kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});uzChyba(x)})};
+    /* uzavřený měsíc: bez důvodu se neuloží (server vrátí 423 a okno ukáže pole Důvod opravy) */
+    var uzOk=function(){var w=$('.dh-uzv',dl);if(!w.hidden&&!f.opr.value.trim()){er.textContent='Napište důvod opravy – měsíc je uzavřený.';er.hidden=false;f.opr.focus();return false}return true};
+    var uzChyba=function(x){if(x.kod===423){var w=$('.dh-uzv',dl);if(w.hidden){w.hidden=false;f.opr.focus()}}er.textContent=x.message;er.hidden=false};
+    var uzZaznam=function(t){try{KK.zaznam('Docházka',(z.jmeno||'')+' – oprava v uzavřeném měsíci ('+den(z.nova?f.den.value:z.prichod)+'): '+t)}catch(e){}};
     f.addEventListener('submit',function(e){e.preventDefault();uloz(false)});
     dl.addEventListener('click',function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(!t)return;
       if(t.hasAttribute('data-x'))return zav();
       if(t.hasAttribute('data-schvalit'))return uloz(true);
-      if(t.hasAttribute('data-smaz'))A.ptej('Smazat tuto směnu?\n\nDo hodin se přestane počítat. V historii záznamu zůstane, kdo ji smazal.',{ok:'Smazat',nebezp:1}).then(function(ok){if(!ok)return;post('doch_smaz',{id:z.id}).then(function(){zav();A.toast('Směna smazána.');kresli()}).catch(function(x){er.textContent=x.message;er.hidden=false})})});
+      if(t.hasAttribute('data-smaz')){if(!uzOk())return;A.ptej('Smazat tuto směnu?\n\nDo hodin se přestane počítat. V historii záznamu zůstane, kdo ji smazal.',{ok:'Smazat',nebezp:1}).then(function(ok){if(!ok)return;var op=f.opr.value.trim();post('doch_smaz',{id:z.id,oprava:op}).then(function(){if(op)uzZaznam('smazána směna – '+op);zav();A.toast('Směna smazána.');kresli()}).catch(uzChyba)})}});
     dl.addEventListener('cancel',function(e){e.preventDefault();zav()});
     dl.showModal();(z.nova?(f.uid.value?f.pri:f.uid):f.pri).focus()}).catch(function(x){A.toast(x.message,1)})}
 

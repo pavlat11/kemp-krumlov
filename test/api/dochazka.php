@@ -15,13 +15,14 @@
      kk_dochazka_plan       rozpis směn (kdo, den, od–do, poznámka)
      kk_dochazka_zadosti    žádosti obsluhy o úpravu docházky (píchačka po PINu) – platí až po schválení správcem
      kk_dochazka_sdileni    odkazy na rozpis směn pro tým (bez přihlášení): vlastní směny jednoho člověka, nebo rozpis bez citlivých údajů
+     kk_dochazka_uzaverky   uzávěrka měsíce: uzavřený měsíc už nejde měnit bez důvodu, který se zapíše do historie
      kk_users + sloupce     pin_hash, uvazek, sazba, eviduje_dochazku, foto
    Nastavení: kk_meta 'dochazka_nast' (JSON). Verze: kk_meta 'schema_dochazka'.
    Časy se ukládají jako místní čas (Europe/Prague) – počítá je PHP, ne databáze.
    ===================================================================== */
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
-const KK_DOCH_SCHEMA = 8;
+const KK_DOCH_SCHEMA = 9;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
@@ -148,6 +149,16 @@ function kk_doch_instaluj() {
        posledni DATETIME NULL,
        UNIQUE KEY kk_dochsd_token (token),
        KEY kk_dochsd_user (user_id)) $T",
+    "CREATE TABLE IF NOT EXISTS kk_dochazka_uzaverky (
+       mesic CHAR(7) NOT NULL PRIMARY KEY,
+       stav VARCHAR(10) NOT NULL DEFAULT 'uzavreno',
+       uzavrel VARCHAR(40) NULL,
+       uzavreno_at DATETIME NULL,
+       otevrel VARCHAR(40) NULL,
+       otevreno_at DATETIME NULL,
+       duvod VARCHAR(500) NULL,
+       souhrn LONGTEXT NULL,
+       opravy INT NOT NULL DEFAULT 0) $T",
   ];
   foreach ($sql as $s) $a->exec($s);
   /* poznámka u směny, která je názvem profese („recepce“, „bar“…), se převede na profesi */
@@ -811,6 +822,7 @@ function kk_doch_zadost_podej($uid, $V, $zdroj) {
     if (!$r || $r['user_id'] !== $uid || $r['stav'] === 'smazano') kk_chyba('Záznam neexistuje.', 404);
   }
   list($pri, $odc) = kk_doch_zadost_casy($uid, $r, $V);
+  foreach ([$pri, $r ? $r['prichod'] : null] as $x) if ($u = kk_doch_uzavreno($x)) kk_chyba('Docházka za ' . kk_doch_mesic_txt($u['mesic']) . ' je uzavřená (výplaty). Opravu domluvte s vedoucím.', 423);
   $duvod = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['duvod'] ?? ''))), 0, 500);
   $ted = kk_doch_ted(); $kde = $zdroj === 'profil' ? 've svém profilu' : 'na píchačce';
   $db->beginTransaction();
@@ -850,6 +862,7 @@ function kk_doch_zadost_vyrid($id, $schvalit, $ja, $odpoved) {
   if ($z['stav'] !== 'ceka') { $db->rollBack(); kk_chyba('Žádost už je vyřízená.', 409); }
   $jm = kk_doch_jmena(); $kdo = $jm[$z['user_id']] ?? $z['user_id'];
   $ted = kk_doch_ted(); $zid = (int) $z['dochazka_id'];
+  if ($schvalit) foreach ([$z['prichod'], $z['puv_prichod']] as $x) if ($u = kk_doch_uzavreno($x)) { $db->rollBack(); kk_chyba('Měsíc ' . kk_doch_mesic_txt($u['mesic']) . ' je uzavřený. Žádost zamítněte, nebo záznam opravte ručně s důvodem.', 423); }
   if ($schvalit) {
     if ($zid) {
       $r = kk_doch_radek($zid);
@@ -894,6 +907,72 @@ function kk_doch_moje_zadosti($uid, $nast) {
             'bezi' => !$r['odchod'] && $r['stav'] === 'ok', 'zadost' => $ceka[$x['id']] ?? null];
   }
   return ['jmeno' => $jm[$uid] ?? $uid, 'zaznamy' => $R, 'zadosti' => $Z, 'dny' => KK_DOCH_ZADOST_DNY, 'dnes' => date('Y-m-d'), 'ted' => date('Y-m-d H:i')];
+}
+
+/* =====================================================================
+   UZÁVĚRKA MĚSÍCE
+   Po skončení měsíce a vyřízení všeho ke schválení ho správce uzavře.
+   Uzavřený měsíc: obsluha už nemůže žádat o úpravy, správce mění záznamy
+   jen s důvodem („oprava po uzávěrce“), který jde do historie záznamu.
+   Otevřít ho znovu smí správce, taky jen s důvodem.
+   ===================================================================== */
+function kk_doch_uzaverka($m, $obnov = false) {
+  static $C = [];
+  if (!preg_match('/^\d{4}-\d{2}$/', (string) $m)) return null;
+  if ($obnov || !array_key_exists($m, $C)) {
+    $s = kk_doch_db()->prepare("SELECT * FROM kk_dochazka_uzaverky WHERE mesic = ?"); $s->execute([$m]);
+    $C[$m] = $s->fetch() ?: null;
+  }
+  return $C[$m];
+}
+function kk_doch_uzavreno($dt) { $u = $dt ? kk_doch_uzaverka(substr((string) $dt, 0, 7)) : null; return $u && $u['stav'] === 'uzavreno' ? $u : null; }
+function kk_doch_mesic_txt($m) { $M = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']; return $M[(int) substr($m, 5, 2) - 1] . ' ' . substr($m, 0, 4); }
+/* zápis do společné historie administrace (Záznam akcí) – pro akce, které nejdou přes prohlížeč správce */
+function kk_doch_zaznam($popis, $kdo) {
+  try { kk_doch_db()->prepare("INSERT INTO kk_historie (kdy, data) VALUES (?, ?)")->execute([kk_ms(), json_encode(['kdy' => kk_ms(), 'co' => 'Docházka', 'popis' => $popis, 'kdo' => $kdo], JSON_UNESCAPED_UNICODE)]); } catch (Throwable $e) { }
+}
+/* hlídá změnu v uzavřeném měsíci: bez důvodu odmítne (423), s důvodem od správce ji pustí a zapíše do historie záznamu */
+function kk_doch_hlidej_uzaverku($casy, $V, $ja, $zaznamId = 0) {
+  $zamc = [];
+  foreach ((array) $casy as $dt) { $u = kk_doch_uzavreno($dt); if ($u) $zamc[$u['mesic']] = 1; }
+  if (!$zamc) return null;
+  $m = implode(', ', array_map('kk_doch_mesic_txt', array_keys($zamc)));
+  $duvod = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['oprava'] ?? ''))), 0, 300);
+  if (!$ja || $ja['role'] !== 'admin') kk_out(['chyba' => 'Měsíc ' . $m . ' je uzavřený. Změnu může udělat jen správce.', 'uzaverka' => array_keys($zamc)], 423);
+  if ($duvod === '') kk_out(['chyba' => 'Měsíc ' . $m . ' je uzavřený. Napište důvod opravy – uloží se do historie.', 'uzaverka' => array_keys($zamc)], 423);
+  kk_doch_db()->prepare("UPDATE kk_dochazka_uzaverky SET opravy = opravy + 1 WHERE mesic IN (" . implode(',', array_fill(0, count($zamc), '?')) . ")")->execute(array_keys($zamc));
+  return 'Oprava po uzávěrce (' . $m . '): ' . $duvod;
+}
+/* co v měsíci brání uzávěrce: neukončené směny, záznamy ke schválení, čekající žádosti */
+function kk_doch_uzaverka_prekazky($m) {
+  list($m, $od, $do) = kk_doch_mesic_rozsah($m);
+  $db = kk_doch_db(); $jm = kk_doch_jmena(); $o = [];
+  $s = $db->prepare("SELECT * FROM kk_dochazka WHERE prichod >= ? AND prichod < ? AND stav <> 'smazano' AND (odchod IS NULL OR " . KK_DOCH_KE_SCHV . ") ORDER BY prichod"); $s->execute([$od, $do]);
+  foreach ($s->fetchAll() as $r) $o[] = ['typ' => !$r['odchod'] && $r['stav'] === 'ok' ? 'bezi' : 'zaznam', 'id' => (int) $r['id'], 'jmeno' => $jm[$r['user_id']] ?? $r['user_id'], 'prichod' => $r['prichod'], 'odchod' => $r['odchod']];
+  $s = $db->prepare("SELECT * FROM kk_dochazka_zadosti WHERE stav = 'ceka' AND ((prichod >= ? AND prichod < ?) OR (puv_prichod >= ? AND puv_prichod < ?)) ORDER BY prichod"); $s->execute([$od, $do, $od, $do]);
+  foreach ($s->fetchAll() as $z) $o[] = ['typ' => 'zadost', 'id' => (int) $z['id'], 'zaznam' => $z['dochazka_id'] ? (int) $z['dochazka_id'] : null, 'jmeno' => $jm[$z['user_id']] ?? $z['user_id'], 'prichod' => $z['prichod'], 'odchod' => $z['odchod']];
+  return $o;
+}
+/* souhrn měsíce po lidech (hodiny, směny, částka) – uloží se k uzávěrce */
+function kk_doch_mesic_souhrn($m, $nast) {
+  list($m, $od, $do) = kk_doch_mesic_rozsah($m);
+  $L = kk_doch_lide(false); $o = [];
+  foreach (kk_doch_radky($od, $do) as $r) {
+    if (!kk_doch_pocita($r)) continue;
+    $u = $r['user_id'];
+    if (!isset($o[$u])) $o[$u] = ['uid' => $u, 'jmeno' => $L[$u]['jmeno'] ?? $u, 'uvazek' => $L[$u]['uvazek'] ?? '', 'sazba' => $L[$u]['sazba'] ?? null, 'smen' => 0, 'min' => 0];
+    $o[$u]['smen']++; $o[$u]['min'] += kk_doch_minuty($r, $nast);
+  }
+  foreach ($o as &$x) $x['kc'] = $nast['penize'] && $x['sazba'] ? round($x['min'] / 60 * $x['sazba']) : null;
+  unset($x);
+  return array_values($o);
+}
+function kk_doch_uzaverka_ven($m) {
+  $u = kk_doch_uzaverka($m); if (!$u) return null;
+  $jm = kk_doch_jmena();
+  return ['mesic' => $u['mesic'], 'stav' => $u['stav'], 'uzavrel' => $u['uzavrel'] ? ($jm[$u['uzavrel']] ?? $u['uzavrel']) : null, 'uzavreno' => $u['uzavreno_at'],
+          'otevrel' => $u['otevrel'] ? ($jm[$u['otevrel']] ?? $u['otevrel']) : null, 'otevreno' => $u['otevreno_at'], 'duvod' => (string) $u['duvod'], 'opravy' => (int) $u['opravy'],
+          'souhrn' => $u['souhrn'] ? json_decode($u['souhrn'], true) : null];
 }
 
 /* =====================================================================
@@ -1043,7 +1122,36 @@ function kk_doch($A, $POST) {
     $dpp = kk_doch_dpp((int) substr($m, 0, 4), $nast);
     foreach ($L as &$u) $u['dppRok'] = $dpp[$u['id']] ?? 0; unset($u);
     $kk = kk_doch_pocet_kontrol();
-    kk_out(['mesic' => $m, 'lide' => $L, 'zaznamy' => $R, 'nast' => $nast, 'kontrola' => $kk]);
+    kk_out(['mesic' => $m, 'lide' => $L, 'zaznamy' => $R, 'nast' => $nast, 'kontrola' => $kk, 'uzaverka' => kk_doch_uzaverka_ven($m), 'konec' => strtotime($do) <= time()]);
+
+  /* ---------- UZÁVĚRKA MĚSÍCE ---------- */
+  case 'doch_uzaverka':
+    if (!$POST) {
+      kk_doch_admin();
+      list($m, $od, $do) = kk_doch_mesic_rozsah($_GET['mesic'] ?? '');
+      kk_out(['mesic' => $m, 'uzaverka' => kk_doch_uzaverka_ven($m), 'prekazky' => kk_doch_uzaverka_prekazky($m), 'souhrn' => kk_doch_mesic_souhrn($m, $nast), 'konec' => strtotime($do) <= time()]);
+    }
+    $ja = kk_spravce();
+    $m = (string) ($V['mesic'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}$/', $m)) kk_chyba('Neplatný měsíc.');
+    list($m, $od, $do) = kk_doch_mesic_rozsah($m);
+    $akce = (string) ($V['akce'] ?? ''); $ted = kk_doch_ted(); $u = kk_doch_uzaverka($m);
+    if ($akce === 'uzavrit') {
+      if (strtotime($do) > time()) kk_chyba('Uzavřít jde až skončený měsíc.');
+      if ($u && $u['stav'] === 'uzavreno') kk_chyba('Měsíc už je uzavřený.', 409);
+      $P = kk_doch_uzaverka_prekazky($m);
+      if ($P) kk_out(['chyba' => 'Nejdřív vyřiďte, co čeká na schválení (' . count($P) . ').', 'prekazky' => $P], 409);
+      $sh = kk_doch_mesic_souhrn($m, $nast);
+      $db->prepare("INSERT INTO kk_dochazka_uzaverky (mesic, stav, uzavrel, uzavreno_at, souhrn) VALUES (?, 'uzavreno', ?, ?, ?) ON DUPLICATE KEY UPDATE stav = 'uzavreno', uzavrel = VALUES(uzavrel), uzavreno_at = VALUES(uzavreno_at), souhrn = VALUES(souhrn), opravy = 0")
+         ->execute([$m, $ja['id'], $ted, json_encode($sh, JSON_UNESCAPED_UNICODE)]);
+    } elseif ($akce === 'otevrit') {
+      if (!$u || $u['stav'] !== 'uzavreno') kk_chyba('Měsíc není uzavřený.', 409);
+      $duvod = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['duvod'] ?? ''))), 0, 500);
+      if ($duvod === '') kk_chyba('Napište, proč měsíc otevíráte.');
+      $db->prepare("UPDATE kk_dochazka_uzaverky SET stav = 'otevreno', otevrel = ?, otevreno_at = ?, duvod = ? WHERE mesic = ?")->execute([$ja['id'], $ted, $duvod, $m]);
+    } else kk_chyba('Neznámá akce.');
+    kk_doch_uzaverka($m, true);
+    kk_out(['ok' => true, 'uzaverka' => kk_doch_uzaverka_ven($m)]);
 
   case 'doch_kontrola':
     kk_doch_admin();
@@ -1082,6 +1190,7 @@ function kk_doch($A, $POST) {
     $o = kk_doch_ven($r, $nast); $o['pauzy'] = $r['pauzy']; $o['jmeno'] = $jm[$r['user_id']] ?? $r['user_id']; $o['historie'] = $h;
     $s = $db->prepare("SELECT * FROM kk_dochazka_zadosti WHERE dochazka_id = ? AND stav = 'ceka' ORDER BY id DESC LIMIT 1"); $s->execute([(int) $r['id']]);
     $zc = $s->fetch(); $o['zadost'] = $zc ? kk_doch_zadost_ven($zc, $jm, $nast) : null;
+    $uz = kk_doch_uzavreno($r['prichod']); $o['uzavreno'] = $uz ? kk_doch_mesic_txt($uz['mesic']) : null;
     kk_out(['zaznam' => $o]);
 
   case 'doch_uloz':
@@ -1105,6 +1214,8 @@ function kk_doch($A, $POST) {
     if (!empty($V['schvalit']) && !$odc) kk_chyba('Bez odchodu nejde schválit.');
     /* ručně zapsaný čas, který se liší od aktuálního → ke schválení */
     $keSchv = !empty($V['keSchvaleni']) && empty($V['schvalit']) ? 1 : 0;
+    $r0 = $id ? kk_doch_radek($id) : null;
+    $opr = kk_doch_hlidej_uzaverku([$pri, $r0 ? $r0['prichod'] : null], $V, $ja);
     $db->beginTransaction();
     if (!$id) {
       $uid = (string) ($V['uid'] ?? '');
@@ -1131,6 +1242,7 @@ function kk_doch($A, $POST) {
          ->execute([$pri, $odc, kk_doch_prepocti_pauzy($id), $novyStav, $pozn ?: null, $ks, kk_doch_ted(), $id]);
       kk_doch_hist($id, $ja['id'], $pred, kk_doch_snimek(kk_doch_radek($id)));
     }
+    if ($opr) kk_doch_hist($id, $ja['id'], null, ['uzaverka' => $opr]);
     $db->commit();
     kk_out(['ok' => true, 'id' => $id]);
 
@@ -1139,6 +1251,7 @@ function kk_doch($A, $POST) {
     $ja = kk_doch_admin();
     $r = kk_doch_radek((int) ($V['id'] ?? 0));
     if (!$r) kk_chyba('Záznam neexistuje.', 404);
+    if ($opr = kk_doch_hlidej_uzaverku([$r['prichod']], $V, $ja)) kk_doch_hist($r['id'], $ja['id'], null, ['uzaverka' => $opr]);
     /* ručně zapsaný příchod probíhající směny: jen potvrdit čas, směna běží dál */
     if (!$r['odchod'] && $r['stav'] === 'ok' && (int) $r['ke_schvaleni']) { kk_doch_zmen($r['id'], ['ke_schvaleni' => 0], $ja['id']); kk_out(['ok' => true]); }
     if (!$r['odchod']) kk_chyba('Směna nemá odchod – doplňte ho přes Upravit.');
@@ -1151,6 +1264,7 @@ function kk_doch($A, $POST) {
     $r = kk_doch_radek((int) ($V['id'] ?? 0));
     if (!$r) kk_chyba('Záznam neexistuje.', 404);
     /* záznam se nemaže úplně: zůstane v historii jako smazaný (stav „smazano“ se do hodin nepočítá a nezobrazuje) */
+    if ($opr = kk_doch_hlidej_uzaverku([$r['prichod']], $V, $ja)) kk_doch_hist($r['id'], $ja['id'], null, ['uzaverka' => $opr]);
     kk_doch_zmen($r['id'], ['stav' => 'smazano'], $ja['id']);
     kk_out(['ok' => true]);
 
