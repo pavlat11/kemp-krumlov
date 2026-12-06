@@ -187,7 +187,7 @@ var denNav=function(){var dz=den===DNES(),d=D(den);return '<div class="ob-den" r
 var hl=function(nad,sek,bezDne,filtr,akce){var M=moduly(),dz=den===DNES(),d=D(den);
   return '<header class="ob-top">'+(sek&&M.length>1?'<a class="ob-ic ob-zpet" href="#o" aria-label="Zpět na přehled">'+sv(IK.zpet,22)+'</a>':'')+
    '<div class="ob-tt">'+(sek?'':'<span class="ob-kick">Kemp Krumlov · obsluha</span>')+'<h1>'+nad+'</h1></div>'+
-   (akce?'<div class="ob-ha">'+akce+'</div>':'')+(sek?'<button type="button" class="ob-ic ob-pr" data-tisk aria-label="Vytisknout">'+sv(IK.tisk,22)+'</button>':'')+
+   (akce?'<div class="ob-ha">'+akce+'</div>':'')+(sek?KKTisk.btn({kde:'ob',ikona:1,cls:'ob-ic ob-pr'}):'')+
    ((KK.auth.meSync()||{}).dochazka&&window.KKD?'<a class="ob-cas" href="#o/dochazka" data-obcas hidden aria-label="V práci – otevřít docházku"><i></i><b></b></a>':'')+
    '<button type="button" class="ob-ic ob-av" data-ucet aria-label="Účet a odhlášení – '+esc(ja.jmeno)+'">'+esc(ja.jmeno.split(/\s+/).map(function(x){return x.charAt(0)}).join('').slice(0,2).toUpperCase())+'</button></header>'+
    (bezDne?'':denNav())};
@@ -337,7 +337,7 @@ function doprava(){var X=data(den),G=X.jiz.concat(X.vyz).sort(function(a,b){retu
   return h+'<ol class="ob-tl ob-tl-v">'+G.map(li).join('')+'</ol><div class="ob-2s ob-tl-2"><section><h2 class="ob-jz-sh od">'+sv(IK.sipven,18)+'Odvoz na start <span>'+od.length+'</span></h2><ol class="ob-tl">'+od.join('')+'</ol></section><section class="m-d"><h2 class="ob-jz-sh vy">'+sv(IK.dovnitr,18)+'Vyzvednutí v cíli <span>'+vz.length+'</span></h2><ol class="ob-tl">'+vz.join('')+'</ol></section></div>'}
 /* ranní přehled pro řidiče: jízdy dne podle času – kam, kolik lidí a aut, co naložit, komu zavolat; tiskne se na jeden list */
 function ridic(){var X=data(den),G=X.jiz.concat(X.vyz).sort(function(a,b){return (a.hot?1:0)-(b.hot?1:0)||cas(a.cas,b.cas)||poradiM(a.misto)-poradiM(b.misto)});GJ=G;
-  var dz=den===DNES(),h=hl('Pro řidiče',0,1,0,'<a class="ob-go ob-hb ob-hbz" href="#o/doprava" aria-label="Zpět na Dopravu">'+sv(IK.zpet,20)+'<span>Doprava</span></a><button type="button" class="ob-ic ob-pr" data-rtisk aria-label="Vytisknout přehled pro řidiče">'+sv(IK.tisk,22)+'</button>')+'<p class="ob-rid-d">'+(dz?'Dnes · ':'')+kr(den)+' '+den.slice(0,4)+'</p>'+denNav()+'<hr class="ob-sep">';
+  var dz=den===DNES(),h=hl('Pro řidiče',0,1,0,'<a class="ob-go ob-hb ob-hbz" href="#o/doprava" aria-label="Zpět na Dopravu">'+sv(IK.zpet,20)+'<span>Doprava</span></a>'+KKTisk.btn({kde:'rid',ikona:1,cls:'ob-ic ob-pr'}))+'<p class="ob-rid-d">'+(dz?'Dnes · ':'')+kr(den)+' '+den.slice(0,4)+'</p>'+denNav()+'<hr class="ob-sep">';
   if(!G.length)return h+prazdne('Na tento den žádné jízdy.');
   var nos=0,nau=0;G.forEach(function(g){if(!g.hot){nos+=g.osob;nau+=Math.max(1,g.aut||1)}});
   h+='<p class="ob-rid-s"><b>'+G.filter(function(g){return !g.hot}).length+'</b> '+pl(G.filter(function(g){return !g.hot}).length,'jízda','jízdy','jízd')+' · <b>'+nos+'</b> '+pl(nos,'osoba','osoby','osob')+' · <b>'+nau+'</b> '+pl(nau,'auto','auta','aut')+'</p><ol class="ob-rid">';
@@ -361,7 +361,16 @@ function kresli(){if(!box||!document.body.contains(box))return;var s=sekce(),sc=
   if(stejne)scrollTo(0,sc);else{scrollTo(0,0);var h1=$('h1',box),qi=$('#obq',box);if(qi)qi.focus();else if(h1){h1.tabIndex=-1;h1.focus({preventScroll:true})}}}
 /* nová rezervace / půjčení lodě: stejné okno jako v plné administraci (její obrazovka se připraví skrytě) */
 /* tiskové sestavy (stejné jako v plné administraci): Ubytování = příjezdy/odjezdy/úklid, Lodě = výdej a vrácení, Doprava = jízdy a svoz; vždy pro zobrazený den */
-function tiskni(){var sk=sekce(),sek=sk==='pujcovna'||sk==='doprava'?sk:'ubytovani',co=sk==='pujcovna'?'lod':sk==='doprava'?'dop':'uby',hid=$('#obskr');if(!hid){hid=document.createElement('div');hid.id='obskr';hid.className='ob-skr';hid.setAttribute('aria-hidden','true');box.appendChild(hid)}
+/* jedno tlačítko „Tisk“ – stejná nabídka jako v plné administraci */
+function tiskMenu(b){var sk=sekce(),P;
+  if(sk==='pujcovna')P=[{t:'Výdej a vrácení lodí',p:'Co připravit, komu co vydat, kdo vrací',akce:function(){tiskni('lod')}}];
+  else if(sk==='doprava')P=[{t:'Doprava dne',p:'Rozvoz na start, vyzvednutí v cíli, svoz lodí',akce:function(){tiskni('dop')}},
+    {t:'Přehled pro řidiče',p:'Jízdy podle času – kam, kolik lidí, komu zavolat',akce:function(){window.KKO.ridicTisk(den,A)}}];
+  else P=[{t:'Příjezdy a odjezdy',p:'Kdo přijede, kdo odjede, úklid a kdo zůstává',akce:function(){tiskni('uby')}},
+    {t:'Kdo je ubytován',p:'Všichni, kdo tu noc spí, a volná místa',akce:function(){tiskni('ubyt')}},
+    {t:'Chatky, stany a teepee',p:'Kdo kde bude a kdo odjíždí – na jeden list',akce:function(){tiskni('chat')}}];
+  KKTisk.otevri(b,{nadpis:'Tisk a export',pod:(den===DNES()?'Dnes · ':'')+kr(den)+' '+den.slice(0,4),polozky:P})}
+function tiskni(co0){var sk=sekce(),sek=sk==='pujcovna'||sk==='doprava'?sk:'ubytovani',co=co0||(sk==='pujcovna'?'lod':sk==='doprava'?'dop':'uby'),hid=$('#obskr');if(!hid){hid=document.createElement('div');hid.id='obskr';hid.className='ob-skr';hid.setAttribute('aria-hidden','true');box.appendChild(hid)}
   KK.LS.set('rez.tab.'+sek,sk==='pujcovna'?'lod':'uby');hid.innerHTML='';try{A.rezervace(hid,sek)}catch(x){return A.toast('Tisk se nepodařilo připravit.',1)}
   if(hid.tisk)hid.tisk(co,den)}
 function nova(sek,btn){var hid=$('#obskr');if(!hid){hid=document.createElement('div');hid.id='obskr';hid.className='ob-skr';hid.setAttribute('aria-hidden','true');box.appendChild(hid)}
@@ -410,7 +419,8 @@ function klik(e){var t=e.target.closest('button,a,input,label,summary,details');
   if(t.dataset.nova)return nova(t.dataset.nova,t.dataset.btn);
   if(t.dataset.det)return detail(t.dataset.det); /* plánek a kalendář si klikání obsluhují samy */
   if(t.hasAttribute('data-ucet'))return ucetMenu();
-  if(t.hasAttribute('data-tisk'))return tiskni();if(t.hasAttribute('data-rtisk')){var tk=document.getElementById('tisk');if(!tk){tk=document.createElement('div');tk.id='tisk';document.body.appendChild(tk)}var ol=$('.ob-rid',box);tk.innerHTML='<h1>Přehled pro řidiče · '+kr(den)+' '+den.slice(0,4)+'</h1>'+($('.ob-rid-s',box)?$('.ob-rid-s',box).outerHTML:'')+(ol?ol.outerHTML:'<p>Žádné jízdy.</p>');return print()}
+  if(t.dataset.tiskmenu==='ob')return tiskMenu(t);if(t.dataset.tiskmenu==='rid')return KKTisk.otevri(t,{nadpis:'Tisk a export',pod:kr(den)+' '+den.slice(0,4),polozky:[{t:'Přehled pro řidiče',p:'Jízdy podle času – kam, kolik lidí, komu zavolat',akce:ridicTiskni}]});
+  function ridicTiskni(){var tk=document.getElementById('tisk');if(!tk){tk=document.createElement('div');tk.id='tisk';document.body.appendChild(tk)}var ol=$('.ob-rid',box);tk.innerHTML='<h1>Přehled pro řidiče · '+kr(den)+' '+den.slice(0,4)+'</h1>'+($('.ob-rid-s',box)?$('.ob-rid-s',box).outerHTML:'')+(ol?ol.outerHTML:'<p>Žádné jízdy.</p>');return print()}
   if(t.dataset.den!=null){var n=+t.dataset.den;den=n?ADD(den,n):DNES();return kresli()}
   if(t.hasAttribute('data-qx')){var qi=$('.ob-qi',box);if(qi){qi.value='';filtruj();qi.focus()}return}
   if(t.dataset.seg){KK.LS.set('o.tab.'+t.dataset.seg,t.dataset.v);return kresli()}
