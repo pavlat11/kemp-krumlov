@@ -776,18 +776,23 @@ function rychle(btn,uid,dn,fk){var d=PLAN,SAB=(d&&d.sablony)||[];if(!SAB.length)
       zaznamPlan('Přidána směna do rozpisu: '+u.jmeno+' · '+den(dn)+' '+s.od+'–'+s.do+' (šablona '+s.nazev+')'+(PM[pr]?' · '+PM[pr].nazev:''));A.toast(s.nazev+' směna přidána: '+u.jmeno.split(' ')[0]+', '+den(dn)+'.');kresli()}).catch(function(x){A.toast(x.message,1)})};
   var f0=$('button',pop);if(f0)f0.focus()}
 /* kopírování týdne: minulý sem, tento do příštího, tento na další 4 týdny */
-function kopieVolba(){var od=dS(PON),tx=function(d){return d.getDate()+'. '+(d.getMonth()+1)+'.'},rng=function(d){return tx(d)+' – '+tx(posun(d,6))};
+function kopieVolba(){var od=dS(PON),LK=(PLAN&&PLAN.lide||[]),PC={};((PLAN&&PLAN.plan)||[]).forEach(function(p){PC[p.uid]=(PC[p.uid]||0)+1});
+  LK=LK.slice().sort(function(a,c){return (PC[c.id]?1:0)-(PC[a.id]?1:0)||String(a.jmeno).localeCompare(String(c.jmeno),'cs')});var SELK={};LK.forEach(function(u){SELK[u.id]=true});
+  var tx=function(d){return d.getDate()+'. '+(d.getMonth()+1)+'.'},rng=function(d){return tx(d)+' – '+tx(posun(d,6))};
   var dl=document.createElement('dialog');dl.className='dlg dh-dlg';dl.setAttribute('aria-labelledby','dhkv');
-  dl.innerHTML='<form method="dialog"><div class="dh-dh"><div><h2 id="dhkv">Kopírovat týden</h2><p class="mut">Směny, které v cílovém týdnu už jsou (stejný člověk, den a začátek), se nezdvojí.</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="dh-tkv">'+
+  dl.innerHTML='<form method="dialog"><div class="dh-dh"><div><h2 id="dhkv">Kopírovat týden</h2><p class="mut">Zaškrtněte, koho kopírovat, a pak vyberte, kam. Směny, které v cílovém týdnu už jsou (stejný člověk, den a začátek), se nezdvojí.</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>'+(LK.length?'<div class="dh-kl"><label class="dh-ozv"><input type="checkbox" data-kall checked> Koho kopírovat (<span data-kn>'+LK.length+'</span>)</label><ul class="dh-ozl dh-sml">'+LK.map(function(u){return '<li><label><input type="checkbox" data-ku="'+esc(u.id)+'" checked><span><b>'+esc(u.jmeno)+'</b><small>'+(PC[u.id]?PC[u.id]+' '+skl(PC[u.id],'směna','směny','směn')+' tento týden':'tento týden bez směny')+'</small></span></label></li>'}).join('')+'</ul></div>':'')+'<p class="err-msg" role="alert" hidden></p><div class="dh-tkv">'+
     '<button type="button" class="dh-tko" data-k="1"><b>Tento týden do příštího</b><small>'+rng(PON)+' → '+rng(posun(PON,7))+'</small></button>'+
     '<button type="button" class="dh-tko" data-k="4"><b>Tento týden na další 4 týdny</b><small>'+rng(PON)+' → do '+tx(posun(PON,34))+'</small></button>'+
     '<button type="button" class="dh-tko" data-k="-1"><b>Minulý týden sem</b><small>'+rng(posun(PON,-7))+' → '+rng(PON)+'</small></button></div></form>';
   document.body.appendChild(dl);var zav=function(){try{dl.close()}catch(e){}dl.remove()};
   dl.addEventListener('cancel',function(e){e.preventDefault();zav()});
+  var pocK=function(){var n=Object.keys(SELK).filter(function(i){return SELK[i]}).length,c=$('[data-kn]',dl),a=$('[data-kall]',dl);if(c)c.textContent=n;if(a){a.checked=n===LK.length;a.indeterminate=n>0&&n<LK.length}return n};
+  dl.addEventListener('change',function(e){var t=e.target;if(t.hasAttribute('data-kall')){LK.forEach(function(u){SELK[u.id]=t.checked});$$('[data-ku]',dl).forEach(function(c){c.checked=t.checked})}else if(t.dataset.ku)SELK[t.dataset.ku]=t.checked;pocK()});
   dl.onclick=function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-x'))return zav();if(!t.dataset.k)return;
+    var vyb=Object.keys(SELK).filter(function(i){return SELK[i]});if(LK.length&&!vyb.length){var er=$('.err-msg',dl);er.textContent='Zaškrtněte aspoň jednoho člověka.';er.hidden=false;return}
     var k=+t.dataset.k,z=k<0?posun(PON,-7):PON,na=k<0?PON:posun(PON,7),n=Math.abs(k);$$('button',dl).forEach(function(x){x.disabled=true});
-    post('doch_plan_kopie',{z:dS(z),na:dS(na),tydnu:n}).then(function(r){zav();
-      if(r.pocet)zaznamPlan('Zkopírován rozpis směn z týdne '+rng(z)+' do '+(n>1?n+' týdnů od '+tx(na):'týdne '+rng(na))+' ('+r.pocet+' směn)');
+    post('doch_plan_kopie',LK.length&&vyb.length<LK.length?{z:dS(z),na:dS(na),tydnu:n,lide:vyb}:{z:dS(z),na:dS(na),tydnu:n}).then(function(r){zav();
+      if(r.pocet)zaznamPlan('Zkopírován rozpis směn z týdne '+rng(z)+' do '+(n>1?n+' týdnů od '+tx(na):'týdne '+rng(na))+' ('+r.pocet+' směn'+(vyb.length<LK.length?', jen '+vyb.map(function(i){return (LK.filter(function(u){return u.id===i})[0]||{jmeno:i}).jmeno}).slice(0,10).join(', '):'')+')');
       var ex=[];if(r.uzBylo)ex.push(r.uzBylo+' '+skl(r.uzBylo,'už tam byla','už tam byly','už tam bylo'));if(r.volno)ex.push(r.volno+' '+skl(r.volno,'přeskočena kvůli volnu','přeskočeny kvůli volnu','přeskočeno kvůli volnu'));
       /* po kopírování do dalších týdnů se zobrazí první cílový týden, ať je výsledek vidět */
       if(k>0){PON=na;PREZ='tyden'}
