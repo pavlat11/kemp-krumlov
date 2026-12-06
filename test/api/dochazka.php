@@ -203,7 +203,6 @@ function kk_doch_instaluj() {
        snimek LONGTEXT NULL,
        odeslano_at DATETIME NULL,
        kanal VARCHAR(20) NULL) $T",
-    "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS telefon VARCHAR(30) NULL",
     "ALTER TABLE kk_users ADD COLUMN IF NOT EXISTS upozorneni VARCHAR(10) NULL",
   ];
   foreach ($sql as $s) $a->exec($s);
@@ -340,13 +339,13 @@ function kk_doch_pin_desifruj($s) {
 /* ---------------- uživatelé docházky ---------------- */
 function kk_doch_lide($jenEvid = true) {
   $o = [];
-  foreach (kk_doch_db()->query("SELECT id, jmeno, role, data, email, telefon, upozorneni, pin_hash, pin_sifra, uvazek, sazba, eviduje_dochazku, pichani_profil, foto FROM kk_users ORDER BY jmeno")->fetchAll() as $u) {
+  foreach (kk_doch_db()->query("SELECT id, jmeno, role, data, email, upozorneni, pin_hash, pin_sifra, uvazek, sazba, eviduje_dochazku, pichani_profil, foto FROM kk_users ORDER BY jmeno")->fetchAll() as $u) {
     $d = json_decode($u['data'] ?: '{}', true) ?: [];
     $akt = !isset($d['aktivni']) || $d['aktivni'] !== false;
     if ($jenEvid && (!(int) $u['eviduje_dochazku'] || !$akt)) continue;
     $o[$u['id']] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'aktivni' => $akt, 'eviduje' => (bool) (int) $u['eviduje_dochazku'],
       'uvazek' => $u['uvazek'] ?: '', 'sazba' => $u['sazba'] !== null ? (float) $u['sazba'] : null, 'foto' => $u['foto'] ?: '', 'maPin' => (bool) $u['pin_hash'], 'pinVidet' => (bool) $u['pin_hash'] && (bool) $u['pin_sifra'], 'profil' => (bool) (int) $u['pichani_profil'],
-      'email' => (string) $u['email'], 'telefon' => (string) $u['telefon'], 'upozorneni' => $u['upozorneni'] ?: 'email'];
+      'email' => (string) $u['email'], 'upozorneni' => $u['upozorneni'] ?: 'email'];
   }
   return $o;
 }
@@ -1165,31 +1164,14 @@ function kk_doch_vymena_vyrid($id, $schvalit, $odpoved, $ja) {
 }
 
 /* =====================================================================
-   UPOZORNĚNÍ NA ZMĚNU ROZPISU (e-mail, SMS)
+   UPOZORNĚNÍ NA ZMĚNU ROZPISU (e-mail)
    U každého člověka si pamatujeme, jaký rozpis (budoucí směny) mu byl
    naposledy oznámen (kk_dochazka_oznameni.snimek). Rozdíl proti
    dnešnímu rozpisu = změny k oznámení. Správce je pošle tlačítkem
    ve Směnách, nebo automaticky (nast.oznamovat = 'auto'): 30 minut
    poté, co se rozpis přestal měnit, ať nechodí zpráva po každém kliku.
-   SMS přes BulkGate (.env SMS_BULKGATE_ID + SMS_BULKGATE_TOKEN);
-   v testu jen na SMS_TEST_CISLO.
    ===================================================================== */
-const KK_DOCH_KANALY = ['email' => 'E-mail', 'sms' => 'SMS', 'oboji' => 'E-mail i SMS', 'ne' => 'Neposílat'];
-function kk_doch_sms_nastavena() { return (bool) (kk_env('SMS_BULKGATE_ID') && kk_env('SMS_BULKGATE_TOKEN')); }
-function kk_doch_tel($t) { $t = preg_replace('/[^\d+]/', '', (string) $t); if ($t === '') return ''; if ($t[0] !== '+') $t = (strlen($t) === 9 ? '+420' : '+') . ltrim($t, '0'); return preg_match('/^\+\d{9,15}$/', $t) ? $t : null; }
-function kk_doch_sms($cislo, $text) {
-  if (!kk_doch_sms_nastavena()) return 'SMS brána není nastavená.';
-  if (defined('KK_TEST') && KK_TEST) { $cislo = kk_env('SMS_TEST_CISLO'); if (!$cislo) return 'V testu se SMS posílá jen na SMS_TEST_CISLO.'; }
-  $text = mb_substr(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text) ?: $text, 0, 600);
-  $P = ['application_id' => kk_env('SMS_BULKGATE_ID'), 'application_token' => kk_env('SMS_BULKGATE_TOKEN'), 'number' => ltrim($cislo, '+'), 'text' => $text, 'country' => 'CZ'];
-  if (kk_env('SMS_ODESILATEL')) { $P['sender_id'] = 'gText'; $P['sender_id_value'] = kk_env('SMS_ODESILATEL'); }
-  $url = kk_env('SMS_BULKGATE_URL') ?: 'https://portal.bulkgate.com/api/1.0/simple/transactional';
-  $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\n", 'content' => json_encode($P), 'timeout' => 10, 'ignore_errors' => true]]);
-  $o = @file_get_contents($url, false, $ctx);
-  $j = $o ? json_decode($o, true) : null;
-  if (!empty($j['data']['status'])) return null;
-  return 'SMS se nepodařilo poslat' . (!empty($j['error']) ? ': ' . $j['error'] : '.');
-}
+const KK_DOCH_KANALY = ['email' => 'E-mail', 'ne' => 'Neposílat'];
 /* budoucí směny člověka (od dneška) jako mapa 'den|od|do' => popis */
 function kk_doch_rozpis_snimek($P) { $o = []; foreach ($P as $p) $o[$p['den'] . '|' . $p['od'] . '|' . $p['do']] = (string) ($p['profeseNazev'] ?? ''); ksort($o); return $o; }
 function kk_doch_oznam_zaklad() {
@@ -1204,7 +1186,7 @@ function kk_doch_oznam_zmeny() {
   $db = kk_doch_db(); $dnes = date('Y-m-d'); $P = []; $S = []; $o = [];
   foreach (kk_doch_plan($dnes, '2999-01-01') as $p) $P[$p['uid']][] = $p;
   foreach ($db->query("SELECT user_id, snimek FROM kk_dochazka_oznameni")->fetchAll() as $r) $S[$r['user_id']] = json_decode($r['snimek'] ?: '{}', true) ?: [];
-  $K = []; foreach ($db->query("SELECT id, email, telefon, upozorneni FROM kk_users")->fetchAll() as $r) $K[$r['id']] = $r;
+  $K = []; foreach ($db->query("SELECT id, email, upozorneni FROM kk_users")->fetchAll() as $r) $K[$r['id']] = $r;
   foreach (kk_doch_lide(true) as $uid => $u) {
     if (strpos($uid, 'dhdemo') === 0) continue;
     $ted = kk_doch_rozpis_snimek($P[$uid] ?? []);
@@ -1214,9 +1196,9 @@ function kk_doch_oznam_zmeny() {
     foreach ($prid as $k => $pr) { $d = substr($k, 0, 10);
       foreach ($zrus as $k2 => $pr2) if (substr($k2, 0, 10) === $d) { $x = explode('|', $k); $zm[] = kk_doch_oznam_dtxt($k2, $pr2) . ' → ' . $x[1] . '–' . $x[2] . ($pr !== '' ? ' (' . $pr . ')' : ''); unset($prid[$k], $zrus[$k2]); break; } }
     foreach ($ted as $k => $pr) if (isset($byl[$k]) && $byl[$k] !== $pr) $zm[] = kk_doch_oznam_dtxt($k, $byl[$k]) . ' → ' . ($pr !== '' ? $pr : 'bez profese');
-    $k = $K[$uid] ?? []; $kan = $k['upozorneni'] ?: 'email';
-    $em = filter_var((string) ($k['email'] ?? ''), FILTER_VALIDATE_EMAIL) ? $k['email'] : ''; $tel = kk_doch_tel($k['telefon'] ?? '') ?: '';
-    $o[$uid] = ['uid' => $uid, 'jmeno' => $u['jmeno'], 'kanal' => $kan, 'email' => in_array($kan, ['email', 'oboji'], true) ? $em : '', 'sms' => in_array($kan, ['sms', 'oboji'], true) ? $tel : '',
+    $k = $K[$uid] ?? []; $kan = ($k['upozorneni'] ?? '') === 'ne' ? 'ne' : 'email';   /* staré hodnoty sms / oboji se berou jako e-mail */
+    $em = filter_var((string) ($k['email'] ?? ''), FILTER_VALIDATE_EMAIL) ? $k['email'] : '';
+    $o[$uid] = ['uid' => $uid, 'jmeno' => $u['jmeno'], 'kanal' => $kan, 'email' => $kan === 'email' ? $em : '',
       'pridano' => array_values(array_map('kk_doch_oznam_dtxt', array_keys($prid), $prid)), 'zruseno' => array_values(array_map('kk_doch_oznam_dtxt', array_keys($zrus), $zrus)), 'zmeneno' => $zm,
       '_snimek' => $ted, '_plan' => $P[$uid] ?? []];
   }
@@ -1225,7 +1207,7 @@ function kk_doch_oznam_zmeny() {
 function kk_doch_oznam_ven($Z) { $o = []; foreach ($Z as $z) { unset($z['_snimek'], $z['_plan']); $o[] = $z; } return $o; }
 /* pošle oznámení vybraným lidem (null = všem se změnou) a uloží jim nový snímek; $poslat=false jen označí jako oznámené */
 function kk_doch_oznam_posli($uids, $poslat, $kdo) {
-  $db = kk_doch_db(); $Z = kk_doch_oznam_zmeny(); $vys = ['email' => 0, 'sms' => 0, 'bez' => [], 'chyby' => [], 'lide' => 0];
+  $db = kk_doch_db(); $Z = kk_doch_oznam_zmeny(); $vys = ['email' => 0, 'bez' => [], 'chyby' => [], 'lide' => 0];
   $up = $db->prepare("REPLACE INTO kk_dochazka_oznameni (user_id, snimek, odeslano_at, kanal) VALUES (?, ?, ?, ?)");
   $D = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
   foreach ($Z as $uid => $z) {
@@ -1242,18 +1224,12 @@ function kk_doch_oznam_posli($uids, $poslat, $kdo) {
                 '<p><b>Vaše směny na 14 dní:</b></p>' . ($dal ? '<ul>' . implode('', array_map(function ($p) use ($dtx) { return '<li>' . htmlspecialchars($dtx($p)) . '</li>'; }, $dal)) . '</ul>' : '<p>(žádné)</p>') . '<p>Rozpis najdete i na píchačce a v aplikaci.<br>Kemp Krumlov</p>';
         try { kk_mail($z['email'], 'Změna v rozpisu směn', $html, $txt); $vys['email']++; $kan[] = 'email'; } catch (Throwable $e) { $vys['chyby'][] = $z['jmeno'] . ': e-mail se nepodařilo poslat'; }
       }
-      if ($z['sms']) {
-        $t = 'Kemp Krumlov - zmena rozpisu: ' . implode('; ', array_map(function ($r) { return ($r[0] === 'Zrušeno' ? 'ZRUSENO ' : ($r[0] === 'Nová směna' ? 'NOVA ' : '')) . $r[1]; }, $R));
-        if (mb_strlen($t) > 300) $t = mb_substr($t, 0, 280) . '… (vic na pichacce)';
-        $ch = kk_doch_sms($z['sms'], $t);
-        if ($ch === null) { $vys['sms']++; $kan[] = 'sms'; } else $vys['chyby'][] = $z['jmeno'] . ': ' . $ch;
-      }
       if (!$kan) $vys['bez'][] = $z['jmeno'];
     }
     $up->execute([$uid, json_encode($z['_snimek']), kk_doch_ted(), $poslat ? (implode(',', $kan) ?: 'nic') : 'oznaceno']);
     $vys['lide']++;
   }
-  if ($vys['lide']) kk_doch_zaznam($poslat ? 'Rozpis směn – oznámeny změny (' . $vys['lide'] . ' lidí: e-mailů ' . $vys['email'] . ', SMS ' . $vys['sms'] . ')' : 'Rozpis směn – změny označeny jako oznámené bez posílání (' . $vys['lide'] . ' lidí)', $kdo);
+  if ($vys['lide']) kk_doch_zaznam($poslat ? 'Rozpis směn – oznámeny změny (' . $vys['lide'] . ' lidí: e-mailů ' . $vys['email'] . ')' : 'Rozpis směn – změny označeny jako oznámené bez posílání (' . $vys['lide'] . ' lidí)', $kdo);
   return $vys;
 }
 /* automatické oznamování: jednou za 5 min; pošle, když se změny 30 min nehnuly */
@@ -1609,7 +1585,7 @@ function kk_doch($A, $POST) {
       $vys = kk_doch_oznam_posli($uids, ($V['akce'] ?? 'poslat') === 'poslat', $ja['jmeno']);
       kk_out(['ok' => true, 'vysledek' => $vys, 'zmeny' => kk_doch_oznam_ven(kk_doch_oznam_zmeny())]);
     }
-    kk_out(['zmeny' => kk_doch_oznam_ven(kk_doch_oznam_zmeny()), 'sms' => kk_doch_sms_nastavena(), 'auto' => ($nast['oznamovat'] ?? 'rucne') === 'auto', 'test' => defined('KK_TEST') && KK_TEST]);
+    kk_out(['zmeny' => kk_doch_oznam_ven(kk_doch_oznam_zmeny()), 'auto' => ($nast['oznamovat'] ?? 'rucne') === 'auto', 'test' => defined('KK_TEST') && KK_TEST]);
 
   /* správce: přehled volna, zadání za někoho, schválení / zamítnutí, zrušení */
   case 'doch_volno':
@@ -2124,11 +2100,9 @@ function kk_doch($A, $POST) {
     $uv = in_array($V['uvazek'] ?? '', KK_DOCH_UVAZKY, true) ? $V['uvazek'] : null;
     $sz = ($V['sazba'] ?? '') === '' || ($V['sazba'] ?? null) === null ? null : round((float) str_replace(',', '.', (string) $V['sazba']), 2);
     if ($sz !== null && ($sz < 0 || $sz > 100000)) kk_chyba('Neplatná sazba.');
-    $tel = kk_doch_tel($V['telefon'] ?? '');
-    if ($tel === null) kk_chyba('Telefon zadejte jako 9 číslic, případně s předvolbou (+420…).');
     $upo = isset(KK_DOCH_KANALY[$V['upozorneni'] ?? '']) ? $V['upozorneni'] : 'email';
-    $db->prepare("UPDATE kk_users SET uvazek = ?, sazba = ?, eviduje_dochazku = ?, pichani_profil = ?, telefon = ?, upozorneni = ?, rev = ?, updated_at = NOW() WHERE id = ?")
-       ->execute([$uv, $sz, !empty($V['eviduje']) ? 1 : 0, !empty($V['profil']) ? 1 : 0, $tel ?: null, $upo, kk_rev(), $uid]);
+    $db->prepare("UPDATE kk_users SET uvazek = ?, sazba = ?, eviduje_dochazku = ?, pichani_profil = ?, upozorneni = ?, rev = ?, updated_at = NOW() WHERE id = ?")
+       ->execute([$uv, $sz, !empty($V['eviduje']) ? 1 : 0, !empty($V['profil']) ? 1 : 0, $upo, kk_rev(), $uid]);
     kk_out(['lide' => array_values(kk_doch_lide(false))]);
 
   /* oprávnění z dialogu Uživatelé: eviduje docházku / smí píchat ze svého účtu (to zapne i evidenci) */
