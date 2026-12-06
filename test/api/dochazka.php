@@ -2013,7 +2013,13 @@ function kk_doch($A, $POST) {
       $ids = array_values(array_unique(array_filter(array_map('strval', (array) $V['lide']))));
       if (!$ids) kk_chyba('Vyberte aspoň jednoho člověka.');
       $in = implode(',', array_fill(0, count($ids), '?'));
-      $st = $db->prepare("DELETE FROM kk_dochazka_plan WHERE den >= ? AND den <= ? AND user_id IN ($in)"); $st->execute(array_merge([$od, $do], $ids));
+      $dnyQ = ''; $par = [$od, $do];
+      if (isset($V['dny'])) {   /* jen vybrané dny (data v rozsahu od–do) */
+        $dd = array_values(array_unique(array_filter(array_map('kk_doch_d', (array) $V['dny']), function ($x) use ($od, $do) { return $x && $x >= $od && $x <= $do; })));
+        if (!$dd) kk_chyba('Vyberte aspoň jeden den.');
+        $dnyQ = ' AND den IN (' . implode(',', array_fill(0, count($dd), '?')) . ')'; $par = array_merge($par, $dd);
+      }
+      $st = $db->prepare("DELETE FROM kk_dochazka_plan WHERE den >= ? AND den <= ? AND user_id IN ($in)$dnyQ"); $st->execute(array_merge($par, $ids));
       kk_out(['ok' => true, 'pocet' => $st->rowCount()]);
     }
     $db->prepare("DELETE FROM kk_dochazka_plan WHERE id = ?")->execute([(int) ($V['id'] ?? 0)]);
@@ -2126,6 +2132,12 @@ function kk_doch($A, $POST) {
       $vyb = array_flip(array_filter(array_map('strval', (array) $V['lide'])));
       if (!$vyb) kk_chyba('Vyberte aspoň jednoho člověka.');
       $zdroj = array_values(array_filter($zdroj, function ($r) use ($vyb) { return isset($vyb[$r['user_id']]); }));
+    }
+    /* volitelně jen vybrané dny zdrojového týdne (0 = den, kterým týden začíná … 6) */
+    if (isset($V['dnyTydne'])) {
+      $dt = array_flip(array_filter(array_map('intval', (array) $V['dnyTydne']), function ($x) { return $x >= 0 && $x <= 6; }));
+      if (!$dt) kk_chyba('Vyberte aspoň jeden den.');
+      $zdroj = array_values(array_filter($zdroj, function ($r) use ($dt, $z) { return isset($dt[(int) round((strtotime($r['den']) - strtotime($z)) / 86400)]); }));
     }
     for ($w = 0; $w < $tydnu; $w++) {
       $na1 = date('Y-m-d', strtotime('+' . (7 * $w) . ' days', strtotime($na)));

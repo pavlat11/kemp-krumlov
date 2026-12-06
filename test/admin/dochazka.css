@@ -747,3 +747,11 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 
 /* Kopírovat týden: výběr lidí */
 .dh-kl{margin:10px 0 4px}.dh-kl .dh-sml{max-height:240px;overflow:auto;margin-top:6px}
+
+/* výběr dnů v oknech Kopírovat týden / Smazat směny */
+.dh-kd{margin:12px 0 4px}.dh-kdl{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+.dh-kdl label{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font-size:13px}
+.dh-kdl label.we{background:#fbf6ec}.dh-kdl label:has(input:checked){border-color:var(--tk,#1d4f7a);box-shadow:0 0 0 1px var(--tk,#1d4f7a)}
+.dh-kdl input{margin:0 0 2px}.dh-kdl b{font-size:14px}.dh-kdl small{color:var(--mut);font-size:11px}
+.dh-sml li.bez{opacity:.5}
+@media(max-width:520px){.dh-kdl{gap:3px}.dh-kdl small{display:none}}
