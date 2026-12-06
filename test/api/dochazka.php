@@ -1187,8 +1187,9 @@ function kk_doch_oznam_zmeny() {
   foreach (kk_doch_plan($dnes, '2999-01-01') as $p) $P[$p['uid']][] = $p;
   foreach ($db->query("SELECT user_id, snimek FROM kk_dochazka_oznameni")->fetchAll() as $r) $S[$r['user_id']] = json_decode($r['snimek'] ?: '{}', true) ?: [];
   $K = []; foreach ($db->query("SELECT id, email, upozorneni FROM kk_users")->fetchAll() as $r) $K[$r['id']] = $r;
-  foreach (kk_doch_lide(true) as $uid => $u) {
-    if (strpos($uid, 'dhdemo') === 0) continue;
+  /* lidé s rozpisem i bez evidence docházky (ten je v rozpisu taky), ne jen evidovaní */
+  foreach (kk_doch_lide(false) as $uid => $u) {
+    if (!$u['aktivni'] || (!$u['eviduje'] && empty($P[$uid]) && empty($S[$uid]))) continue;
     $ted = kk_doch_rozpis_snimek($P[$uid] ?? []);
     $byl = array_filter($S[$uid] ?? [], function ($k) use ($dnes) { return substr($k, 0, 10) >= $dnes; }, ARRAY_FILTER_USE_KEY);
     if ($ted == $byl) continue;
