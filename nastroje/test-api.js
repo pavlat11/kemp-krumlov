@@ -494,6 +494,19 @@ function klient() {
     for (const p of (y.d.plan || []).filter(p => p.uid === uid)) await spr('doch_plan_smaz', { id: p.id });
     await spr('doch_oznameni', { akce: 'oznacit', uids: [uid] });
     await spr('doch_uziv_prava', { id: uid, eviduje: true, profil: false });
+    /* přesun směny na jiný den se hlásí jako změna – i v nedávných (už proběhlých) dnech */
+    await spr('doch_plan_uloz', { id: 0, uid, smeny: [{ den: dd(-3), od: '8:00', do: '14:00', profese: 'recepce' }] });
+    await spr('doch_oznameni', { akce: 'oznacit', uids: [uid] });
+    y = await spr('doch_plan&od=' + dd(-3) + '&dny=1');
+    const pm = (y.d.plan || []).find(p => p.uid === uid);
+    y = pm ? await spr('doch_plan_presun', { id: pm.id, uid, den: dd(-2) }) : { kod: 0 };
+    over(y.kod === 200, 'směna se přesune na jiný den', y.d);
+    y = await spr('doch_oznameni');
+    z = (y.d.zmeny || []).find(z => z.uid === uid);
+    over(z && z.pridano.length === 1 && z.zruseno.length === 1, 'přesun na jiný den je ve změnách (nová + zrušená směna)', z);
+    y = await spr('doch_plan&od=' + dd(-2) + '&dny=1');
+    for (const p of (y.d.plan || []).filter(p => p.uid === uid)) await spr('doch_plan_smaz', { id: p.id });
+    await spr('doch_oznameni', { akce: 'oznacit', uids: [uid] });
   }
 
   /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */
