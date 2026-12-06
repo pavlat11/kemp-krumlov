@@ -1172,26 +1172,36 @@ function kk_doch_vymena_vyrid($id, $schvalit, $odpoved, $ja) {
    poté, co se rozpis přestal měnit, ať nechodí zpráva po každém kliku.
    ===================================================================== */
 const KK_DOCH_KANALY = ['email' => 'E-mail', 'ne' => 'Neposílat'];
-/* budoucí směny člověka (od dneška) jako mapa 'den|od|do' => popis */
-function kk_doch_rozpis_snimek($P) { $o = []; foreach ($P as $p) $o[$p['den'] . '|' . $p['od'] . '|' . $p['do']] = (string) ($p['profeseNazev'] ?? ''); ksort($o); return $o; }
+/* Sleduje se rozpis od Dnes − 14 dní (úprava včerejší nebo letošního týdne se tedy taky ozve).
+   Snímek je mapa 'den|od|do' => profese + klíč '_od' (odkdy snímek platí). */
+const KK_DOCH_OZNAM_ZPET = 14;
+function kk_doch_oznam_okno() { return date('Y-m-d', strtotime('-' . KK_DOCH_OZNAM_ZPET . ' days')); }
+function kk_doch_rozpis_snimek($P, $od) { $o = []; foreach ($P as $p) if ($p['den'] >= $od) $o[$p['den'] . '|' . $p['od'] . '|' . $p['do']] = (string) ($p['profeseNazev'] ?? ''); ksort($o); return $o + ['_od' => $od]; }
+/* ze snímku jen směny od dne $od (bez klíče _od) */
+function kk_doch_snimek_od($S, $od) { $o = []; foreach ((array) $S as $k => $v) if ($k !== '_od' && substr($k, 0, 10) >= $od) $o[$k] = $v; return $o; }
 function kk_doch_oznam_zaklad() {
-  $db = kk_doch_db(); $P = [];
-  foreach (kk_doch_plan(date('Y-m-d'), '2999-01-01') as $p) $P[$p['uid']][] = $p;
+  $db = kk_doch_db(); $P = []; $okno = kk_doch_oznam_okno();
+  foreach (kk_doch_plan($okno, '2999-01-01') as $p) $P[$p['uid']][] = $p;
   $ins = $db->prepare("INSERT IGNORE INTO kk_dochazka_oznameni (user_id, snimek, odeslano_at, kanal) VALUES (?, ?, ?, 'zaklad')");
-  foreach (kk_doch_lide(true) as $uid => $u) $ins->execute([$uid, json_encode(kk_doch_rozpis_snimek($P[$uid] ?? [])), kk_doch_ted()]);
+  foreach (kk_doch_lide(true) as $uid => $u) $ins->execute([$uid, json_encode(kk_doch_rozpis_snimek($P[$uid] ?? [], $okno)), kk_doch_ted()]);
 }
 function kk_doch_oznam_dtxt($k, $pr) { list($d, $a, $b) = explode('|', $k); $D = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so']; $t = strtotime($d); return $D[(int) date('w', $t)] . ' ' . date('j. n.', $t) . ' ' . $a . '–' . $b . ($pr !== '' ? ' (' . $pr . ')' : ''); }
 /* změny k oznámení: [uid => {jmeno, kontakt, pridano[], zruseno[], zmeneno[], snimek}] */
 function kk_doch_oznam_zmeny() {
-  $db = kk_doch_db(); $dnes = date('Y-m-d'); $P = []; $S = []; $o = [];
-  foreach (kk_doch_plan($dnes, '2999-01-01') as $p) $P[$p['uid']][] = $p;
-  foreach ($db->query("SELECT user_id, snimek FROM kk_dochazka_oznameni")->fetchAll() as $r) $S[$r['user_id']] = json_decode($r['snimek'] ?: '{}', true) ?: [];
+  $db = kk_doch_db(); $dnes = date('Y-m-d'); $okno = kk_doch_oznam_okno(); $P = []; $S = []; $SOD = []; $o = [];
+  foreach (kk_doch_plan($okno, '2999-01-01') as $p) $P[$p['uid']][] = $p;
+  /* snímek platí od dne, který si pamatuje (_od); starší snímky bez něj od dne odeslání */
+  foreach ($db->query("SELECT user_id, snimek, odeslano_at FROM kk_dochazka_oznameni")->fetchAll() as $r) {
+    $S[$r['user_id']] = json_decode($r['snimek'] ?: '{}', true) ?: [];
+    $SOD[$r['user_id']] = $S[$r['user_id']]['_od'] ?? substr((string) $r['odeslano_at'], 0, 10);
+  }
   $K = []; foreach ($db->query("SELECT id, email, upozorneni FROM kk_users")->fetchAll() as $r) $K[$r['id']] = $r;
   /* lidé s rozpisem i bez evidence docházky (ten je v rozpisu taky), ne jen evidovaní */
   foreach (kk_doch_lide(false) as $uid => $u) {
     if (!$u['aktivni'] || (!$u['eviduje'] && empty($P[$uid]) && empty($S[$uid]))) continue;
-    $ted = kk_doch_rozpis_snimek($P[$uid] ?? []);
-    $byl = array_filter($S[$uid] ?? [], function ($k) use ($dnes) { return substr($k, 0, 10) >= $dnes; }, ARRAY_FILTER_USE_KEY);
+    $od = max($okno, $SOD[$uid] ?? $dnes);   /* porovnává se jen to, co snímek pokrývá */
+    $ted = kk_doch_snimek_od(kk_doch_rozpis_snimek($P[$uid] ?? [], $od), $od);
+    $byl = kk_doch_snimek_od($S[$uid] ?? [], $od);
     if ($ted == $byl) continue;
     $prid = array_diff_key($ted, $byl); $zrus = array_diff_key($byl, $ted); $zm = [];
     foreach ($prid as $k => $pr) { $d = substr($k, 0, 10);
@@ -1201,7 +1211,7 @@ function kk_doch_oznam_zmeny() {
     $em = filter_var((string) ($k['email'] ?? ''), FILTER_VALIDATE_EMAIL) ? $k['email'] : '';
     $o[$uid] = ['uid' => $uid, 'jmeno' => $u['jmeno'], 'kanal' => $kan, 'email' => $kan === 'email' ? $em : '',
       'pridano' => array_values(array_map('kk_doch_oznam_dtxt', array_keys($prid), $prid)), 'zruseno' => array_values(array_map('kk_doch_oznam_dtxt', array_keys($zrus), $zrus)), 'zmeneno' => $zm,
-      '_snimek' => $ted, '_plan' => $P[$uid] ?? []];
+      '_snimek' => kk_doch_rozpis_snimek($P[$uid] ?? [], $okno), '_plan' => array_values(array_filter($P[$uid] ?? [], function ($p) use ($dnes) { return $p['den'] >= $dnes; }))];
   }
   return $o;
 }
