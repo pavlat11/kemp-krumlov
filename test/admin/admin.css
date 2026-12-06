@@ -1880,5 +1880,7 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .tk-menu.tk-mob{left:0!important;right:0;bottom:0;top:auto!important;width:auto;max-width:none;max-height:85vh;border-radius:18px 18px 0 0;padding:8px 8px calc(12px + env(safe-area-inset-bottom));animation:tkUp .16s ease-out}
 .tk-mob .tk-it{padding:11px 10px}.tk-mob .tk-zr{width:100%;margin-top:8px}
 @keyframes tkUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+/* Tisk je vždy poslední prvek lišty a drží se pravého okraje (i když se lišta zalomí) */
+.btn.tk-btn{margin-left:auto;order:99}
 .rlb-ex .btn.tk-btn{gap:6px}.rlb-ex .btn.tk-btn>span{display:inline}
 @media print{.tk-menu,.tk-za{display:none!important}}
