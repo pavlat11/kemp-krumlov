@@ -255,6 +255,7 @@ function klient() {
     if (y.d.zadost && y.d.zadost.zaznam) { y = await spr('doch_zaznam&id=' + y.d.zadost.zaznam); over(y.kod === 200 && y.d.zaznam.zdroj === 'zadost' && y.d.zaznam.pocita, 'nová směna se počítá do hodin', y.d.zaznam); }
     await rozpisNastroje(obs);
     await uzaverka(obs);
+    await zapomenutyAPlan(obs);
     y = await spr('doch_demo', { akce: 'smaz' });
     over(y.kod === 200, 'ukázková data docházky smazána', y.d);
   }
@@ -297,6 +298,54 @@ function klient() {
     over(y.kod === 200 && y.d.uzaverka.stav === 'otevreno' && y.d.uzaverka.duvod === 'CI test', 'správce měsíc znovu otevře', y.d);
     y = await spr('doch_smaz', { id });
     over(y.kod === 200, 'v otevřeném měsíci jde měnit bez důvodu', y.d);
+  }
+
+  /* zapomenutý odchod (návrh podle rozpisu, doplnění jedním klikem) a plán vs. skutečnost */
+  async function zapomenutyAPlan(obs) {
+    console.log('== Docházka – zapomenutý odchod, plán vs. skutečnost');
+    const U = 'dhdemo3', loc = t => new Date(t).toLocaleString('sv-SE', { timeZone: 'Europe/Prague' }).slice(0, 16);   /* server počítá v pražském čase */
+    let y = await spr('doch_nast', { zapomenutyPo: 60, zapomenutyMail: false });
+    over(y.kod === 200 && y.d.nast.zapomenutyPo === 60 && y.d.nast.zapomenutyMail === false, 'nastavení zapomenutého odchodu', y.d.nast);
+    const a = loc(Date.now() - 4 * 3600e3), b = loc(Date.now() - 100 * 60e3);
+    y = await spr('doch_plan_uloz', { id: 0, uid: U, smeny: [{ den: a.slice(0, 10), od: a.slice(11), do: b.slice(11) }] });
+    over(y.kod === 200, 'směna v rozpisu, která už skončila', y.d);
+    y = await spr('doch_uloz', { id: 0, uid: U, prichod: a, odchod: '', pauzy: [] });
+    const id = y.d.id;
+    y = await spr('doch_dnes');
+    const zp = (y.d.zapomenute || []).filter(x => x.id === id)[0];
+    let navrh = zp && zp.navrh;
+    if (!zp) { const k = await spr('doch_kontrola'); const kz = (k.d.zaznamy || []).filter(x => x.id === id)[0]; navrh = kz && kz.navrh; }
+    over(navrh && navrh.slice(0, 16) === b, 'zapomenutý odchod se ukáže s návrhem = konec směny', { zp, navrh, b });
+    y = await obs('doch_ukoncit', { id, odchod: b });
+    over(y.kod === 403, 'obsluha nesmí doplnit odchod za jiné', y.d);
+    y = await spr('doch_ukoncit', { id, odchod: loc(Date.now() + 3600e3) });
+    over(y.kod === 400, 'odchod v budoucnosti server odmítne', y.d);
+    y = await spr('doch_ukoncit', { id, odchod: b, podlePlanu: 1 });
+    over(y.kod === 200 && y.d.min > 0, 'správce doplní odchod jedním klikem', y.d);
+    y = await spr('doch_zaznam&id=' + id);
+    over(y.d.zaznam && y.d.zaznam.odchod.slice(0, 16) === b && y.d.zaznam.pocita && /Zapomenutý odchod/.test(y.d.zaznam.poznamka), 'odchod zapsán, počítá se, poznámka v záznamu', y.d.zaznam);
+    y = await spr('doch_dnes');
+    over(!(y.d.zapomenute || []).some(x => x.id === id), 'po doplnění upozornění zmizí', y.d.zapomenute);
+    await spr('doch_smaz', { id });
+    /* plán vs. skutečnost ve starém měsíci */
+    const M = '2020-05';
+    y = await spr('doch_plan_uloz', { id: 0, uid: U, smeny: [{ den: M + '-04', od: '8:00', do: '16:00' }, { den: M + '-05', od: '8:00', do: '16:00' }] });
+    over(y.kod === 200 && y.d.pocet === 2, 'dvě směny v rozpisu', y.d);
+    y = await spr('doch_uloz', { id: 0, uid: U, prichod: M + '-04 08:20', odchod: M + '-04 17:00', pauzy: [] }); const r1 = y.d.id;
+    y = await spr('doch_uloz', { id: 0, uid: U, prichod: M + '-06 10:00', odchod: M + '-06 12:00', pauzy: [] }); const r2 = y.d.id;
+    y = await spr('doch_plan_vs&mesic=' + M);
+    const x = (y.d.lide || []).filter(l => l.uid === U)[0];
+    over(x && x.planMin === 960 && x.pozde === 1 && x.pozdeMin === 20 && x.dele === 1 && x.deleMin === 60 && x.ne === 1 && x.bez === 1 && x.bezMin === 120,
+      'plán vs. skutečnost: pozdě, déle, nedorazil(a), bez rozpisu', x);
+    over(x && x.skutMin === 520 + 120 && x.detail.length === 3, 'skutečné hodiny a rozpis po směnách', x);
+    y = await obs('doch_plan_vs&mesic=' + M);
+    over(y.kod === 403, 'obsluha přehled nevidí', y.d);
+    await spr('doch_smaz', { id: r1 }); await spr('doch_smaz', { id: r2 });
+    y = await spr('doch_plan&od=' + M + '-04&dny=2');
+    for (const p of (y.d.plan || []).filter(p => p.uid === U)) await spr('doch_plan_smaz', { id: p.id });
+    y = await spr('doch_plan&od=' + a.slice(0, 10) + '&dny=1');
+    for (const p of (y.d.plan || []).filter(p => p.uid === U && p.od === String(+a.slice(11, 13)) + a.slice(13, 16))) await spr('doch_plan_smaz', { id: p.id });
+    await spr('doch_nast', { zapomenutyMail: true });
   }
 
   /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */
