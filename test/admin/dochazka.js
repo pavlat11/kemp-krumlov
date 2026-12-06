@@ -774,11 +774,15 @@ function tahni(b){
       if(zrus||!cil)return;var a=$('.dh-pl[data-add]',cil).dataset.add.split('|');presun(+ch.dataset.pl,a[0],a[1],ev.ctrlKey||ev.altKey||ev.metaKey)};
     var up=function(ev){konec(ev,false)},esc0=function(ev){if(ev.key==='Escape')konec(ev,true)};
     document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('keydown',esc0,true)}}
+/* přesun / kopie směny přetažením: nejdřív vlastní potvrzovací okno, změna se provede až po potvrzení */
 function presun(id,uid,dn,kop){var d=PLAN,p=d.plan.filter(function(x){return x.id===id})[0];if(!p)return;if(!kop&&p.uid===uid&&p.den===dn)return;
   var jm=function(i){return (d.lide.filter(function(x){return x.id===i})[0]||{jmeno:i}).jmeno};
-  post('doch_plan_presun',{id:id,uid:uid,den:dn,kopie:!!kop}).then(function(){
-    zaznamPlan((kop?'Zkopírována':'Přesunuta')+' směna v rozpisu: '+jm(p.uid)+' · '+den(p.den)+' '+p.od+'–'+p.do+(p.profeseNazev?' · '+p.profeseNazev:'')+' → '+(uid!==p.uid?jm(uid)+' · ':'')+den(dn));
-    A.toast(kop?'Směna zkopírována.':'Směna přesunuta.');kresli()}).catch(function(x){A.toast(x.message,1)})}
+  var popis=(kop?'Zkopírovat':'Přesunout')+' směnu '+jm(p.uid)+' · '+den(p.den)+' '+p.od+'–'+p.do+(p.profeseNazev?' · '+p.profeseNazev:'')+'?';
+  var cil=(uid!==p.uid?jm(uid)+' · ':'')+den(dn);
+  A.ptej(popis+'\n\nNa: '+cil+(kop?'\n\nPůvodní směna zůstane.':'')+'\n\nZměna se zapíše do historie.',{ok:kop?'Zkopírovat':'Přesunout'}).then(function(ok){if(!ok)return;
+    post('doch_plan_presun',{id:id,uid:uid,den:dn,kopie:!!kop}).then(function(){
+      zaznamPlan((kop?'Zkopírována':'Přesunuta')+' směna v rozpisu: '+jm(p.uid)+' · '+den(p.den)+' '+p.od+'–'+p.do+(p.profeseNazev?' · '+p.profeseNazev:'')+' → '+cil);
+      A.toast(kop?'Směna zkopírována.':'Směna přesunuta.');kresli()}).catch(function(x){A.toast(x.message,1)})})}
 
 /* přidání směn do rozpisu: kalendář měsíce → každý vybraný den má vlastní Od–Do (předvyplněné z výchozího času);
    úprava jedné existující směny: jen Od–Do a poznámka */
