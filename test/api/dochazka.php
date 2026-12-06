@@ -2108,7 +2108,7 @@ function kk_doch($A, $POST) {
     /* tydnu: do kolika týdnů za sebou kopírovat (1 = jen cílový týden) */
     $tydnu = max(1, min(8, (int) ($V['tydnu'] ?? 1)));
     $ins = $db->prepare("INSERT INTO kk_dochazka_plan (user_id, den, od, do_, poznamka, profese, vytvoril, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $n = 0; $ted = kk_doch_ted();
+    $n = 0; $uz = 0; $vo = 0; $ted = kk_doch_ted();
     $s = $db->prepare("SELECT * FROM kk_dochazka_plan WHERE den >= ? AND den < ?"); $s->execute([$z, date('Y-m-d', strtotime('+7 days', strtotime($z)))]);
     $zdroj = $s->fetchAll();
     for ($w = 0; $w < $tydnu; $w++) {
@@ -2116,13 +2116,17 @@ function kk_doch($A, $POST) {
       if ($na1 === $z) continue;
       $posun = (int) round((strtotime($na1) - strtotime($z)) / 86400);
       $cil = []; foreach (kk_doch_plan($na1, date('Y-m-d', strtotime('+7 days', strtotime($na1)))) as $p) $cil[$p['uid'] . '|' . $p['den'] . '|' . $p['od']] = 1;
+      /* schválené volno v cílovém týdnu: na takový den se směna nekopíruje */
+      $vol = []; foreach (kk_doch_volno($na1, date('Y-m-d', strtotime('+6 days', strtotime($na1))), null, ['schvaleno']) as $v)
+        for ($x = strtotime($v['od']); $x <= strtotime($v['do']); $x += 86400) $vol[$v['uid'] . '|' . date('Y-m-d', $x)] = 1;
       foreach ($zdroj as $r) {
         $d = date('Y-m-d', strtotime("$posun days", strtotime($r['den'])));
-        if (isset($cil[$r['user_id'] . '|' . $d . '|' . date('G:i', strtotime($r['od']))])) continue;
+        if (isset($cil[$r['user_id'] . '|' . $d . '|' . date('G:i', strtotime($r['od']))])) { $uz++; continue; }
+        if (isset($vol[$r['user_id'] . '|' . $d])) { $vo++; continue; }
         $ins->execute([$r['user_id'], $d, $r['od'], $r['do_'], $r['poznamka'], $r['profese'] ?? null, $ja['id'], $ted, $ted]); $n++;
       }
     }
-    kk_out(['ok' => true, 'pocet' => $n]);
+    kk_out(['ok' => true, 'pocet' => $n, 'uzBylo' => $uz, 'volno' => $vo]);
 
   /* ---------- uživatelé: docházková pole (jen správce) ---------- */
   /* výplatní podklady e-mailem účetní (adresa je jen v nastavení, ne z požadavku; text tabulky skládá server z čísel) */

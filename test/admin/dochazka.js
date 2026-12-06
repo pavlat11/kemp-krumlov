@@ -788,7 +788,10 @@ function kopieVolba(){var od=dS(PON),tx=function(d){return d.getDate()+'. '+(d.g
     var k=+t.dataset.k,z=k<0?posun(PON,-7):PON,na=k<0?PON:posun(PON,7),n=Math.abs(k);$$('button',dl).forEach(function(x){x.disabled=true});
     post('doch_plan_kopie',{z:dS(z),na:dS(na),tydnu:n}).then(function(r){zav();
       if(r.pocet)zaznamPlan('Zkopírován rozpis směn z týdne '+rng(z)+' do '+(n>1?n+' týdnů od '+tx(na):'týdne '+rng(na))+' ('+r.pocet+' směn)');
-      A.toast(r.pocet?'Zkopírováno směn: '+r.pocet+'.':'Nebylo co kopírovat – v cíli už všechno je.');kresli()}).catch(function(x){$$('button',dl).forEach(function(y){y.disabled=false});A.toast(x.message,1)})};
+      var ex=[];if(r.uzBylo)ex.push(r.uzBylo+' '+skl(r.uzBylo,'už tam byla','už tam byly','už tam bylo'));if(r.volno)ex.push(r.volno+' '+skl(r.volno,'přeskočena kvůli volnu','přeskočeny kvůli volnu','přeskočeno kvůli volnu'));
+      /* po kopírování do dalších týdnů se zobrazí první cílový týden, ať je výsledek vidět */
+      if(k>0){PON=na;PREZ='tyden'}
+      A.toast((r.pocet?'Zkopírováno směn: '+r.pocet:'Nebylo co kopírovat')+(ex.length?' ('+ex.join(', ')+')':'')+(k>0?'. Zobrazen týden '+rng(na):'.'));kresli()}).catch(function(x){$$('button',dl).forEach(function(y){y.disabled=false});A.toast(x.message,1)})};
   dl.showModal();$('[data-k]',dl).focus()}
 /* přetahování směn myší: přesun na jiného člověka / den, s Ctrl (Alt, Cmd) kopie */
 function tahni(b){
