@@ -600,3 +600,27 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-vos{display:flex;flex-wrap:wrap;margin:4px 0 12px}
 .dh-voi p{margin:0 0 8px}
 .dh-avb{width:auto!important;padding:0 12px!important;font-size:14px!important;font-weight:700}
+
+/* ---- výměna směn a oznámení změn rozpisu ---- */
+.dh-ch.vym{outline:2px dashed #1F8A8A;outline-offset:1px}
+.dh-vymi{position:absolute;top:-6px;left:-6px;width:17px;height:17px;border-radius:50%;background:#1F8A8A;color:#fff;font-style:normal;font-size:11px;font-weight:900;line-height:17px;text-align:center}
+.dh-oznb{background:#fff4d6;border-color:#e3b341}
+.dh-oznb b{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:10px;background:#e39a2a;color:#fff;font-size:12px;line-height:20px;text-align:center}
+.dlg.dh-dlg.dh-oz{width:min(680px,calc(100vw - 24px))}
+.dh-ozt{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:var(--warnBg);font-size:14px}
+.dh-ozv{display:flex;align-items:center;gap:8px;margin:4px 0 8px;font-weight:600}
+.dh-ozl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
+.dh-ozl>li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.dh-ozl>li.bez{background:#fbfaf6}
+.dh-ozl>li>label{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.dh-ozl>li>label input{margin-top:3px;width:18px;height:18px}
+.dh-ozl>li>label span{display:flex;flex-direction:column}
+.dh-ozl small{color:var(--mut);font-size:13px}.dh-ozl small.w{color:#b3261e}
+.dh-ozl ul{list-style:none;margin:6px 0 0 28px;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.dh-ozl ul li i{display:inline-block;min-width:66px;margin-right:8px;padding:0 6px;border-radius:6px;font-style:normal;font-size:12px;font-weight:700;text-align:center}
+.dh-ozl li.zm i{background:#fff4d6;color:#8a5a00}.dh-ozl li.pr i{background:#e7f5ec;color:#1d6b3a}.dh-ozl li.zr i{background:#fdecea;color:#b3261e}
+.dh-ozl li.zr{text-decoration:line-through;text-decoration-color:rgba(179,38,30,.5)}
+.dh-oz0{display:flex;flex-direction:column;gap:4px;padding:18px;border-radius:10px;background:#f4f8f5}
+.dh-uzk{margin:-6px 0 0;font-size:13px}
+.dh-ahl{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#e7f5ec;color:#1d6b3a;font-weight:600}
+.dh-al button.lnk{font:inherit;color:var(--deep2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
