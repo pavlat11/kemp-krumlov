@@ -213,3 +213,8 @@ span.pk-av,.pk-uh span.pk-av,.pk-t span.pk-av{display:inline-flex!important;flex
 .pk-sk.ost .pk-t .pk-uk{bottom:5px;right:8px;font-size:9px}
 @media(max-width:760px){.pk-sk .pk-g{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.pk-sk .pk-t .pk-tx b{font-size:16.5px}}
 .pk-sk.ost .pk-g{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+
+/* volno / nemůžu a změna PINu */
+.pk-vt button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:64px;border-radius:16px;padding:6px 18px;text-align:left}
+.pk-vt button small{font-size:13px;font-weight:500;opacity:.75}
+.pk-uf input[type=date]{font-size:22px}

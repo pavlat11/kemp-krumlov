@@ -256,6 +256,7 @@ function klient() {
     await rozpisNastroje(obs);
     await uzaverka(obs);
     await zapomenutyAPlan(obs);
+    await pinAVolno(obs, kio);
     y = await spr('doch_demo', { akce: 'smaz' });
     over(y.kod === 200, 'ukázková data docházky smazána', y.d);
   }
@@ -346,6 +347,57 @@ function klient() {
     y = await spr('doch_plan&od=' + a.slice(0, 10) + '&dny=1');
     for (const p of (y.d.plan || []).filter(p => p.uid === U && p.od === String(+a.slice(11, 13)) + a.slice(13, 16))) await spr('doch_plan_smaz', { id: p.id });
     await spr('doch_nast', { zapomenutyMail: true });
+  }
+
+  /* změna PINu na píchačce samotným člověkem; volno a nepřítomnost (píchačka, správce, rozpis) */
+  async function pinAVolno(obs, kio) {
+    console.log('== Docházka – změna PINu na píchačce, volno a nepřítomnost');
+    const U = 'dhdemo5', P0 = '5821', dnes = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Prague' }).slice(0, 10);
+    const dd = n => { const d = new Date(dnes + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    let y = await kio('doch_kiosk_pin', { uid: U, pin: '0000', novy: '7314' });
+    over(y.kod === 401, 'změna PINu se špatným starým PINem neprojde', y.d);
+    y = await kio('doch_kiosk_pin', { uid: U, pin: P0, novy: '1234' });
+    over(y.kod === 400 && /jednoduch/.test(y.d.chyba || ''), 'příliš jednoduchý PIN server odmítne', y.d);
+    y = await kio('doch_kiosk_pin', { uid: U, pin: P0, novy: '73a4' });
+    over(y.kod === 400, 'PIN, který nejsou 4 číslice, server odmítne', y.d);
+    y = await kio('doch_kiosk_pin', { uid: U, pin: P0, novy: '7314' });
+    over(y.kod === 200, 'člověk si na píchačce změní PIN', y.d);
+    y = await kio('doch_kiosk_moje', { uid: U, pin: P0 });
+    over(y.kod === 401, 'starý PIN přestal platit', y.d);
+    y = await kio('doch_kiosk_moje', { uid: U, pin: '7314' });
+    over(y.kod === 200 && Array.isArray(y.d.volno), 'nový PIN platí', y.d);
+    y = await spr('doch_pin_ukaz', { id: U });
+    over(y.kod === 200 && y.d.pin === '7314', 'správce vidí nový PIN', y.d);
+    await spr('doch_pin', { id: U, pin: P0 });
+    /* volno z píchačky: dovolená čeká, nemoc platí hned */
+    y = await spr('doch_plan_uloz', { id: 0, uid: U, smeny: [{ den: dd(20), od: '8:00', do: '16:00', profese: 'recepce' }] });
+    y = await kio('doch_kiosk_volno', { uid: U, pin: P0, typ: 'dovolena', od: dd(20), do: dd(22), pozn: 'CI dovolená' });
+    const v1 = y.d.nova; over(y.kod === 200 && v1 && y.d.volno.some(v => v.id === v1 && v.stav === 'ceka'), 'obsluha zadá dovolenou – čeká na schválení', y.d);
+    y = await kio('doch_kiosk_volno', { uid: U, pin: P0, typ: 'nemuzu', od: dd(21), do: dd(21) });
+    over(y.kod === 409, 'překrývající se volno nejde zadat podruhé', y.d);
+    y = await kio('doch_kiosk_volno', { uid: U, pin: P0, typ: 'dovolena', od: dd(-3), do: dd(-3) });
+    over(y.kod === 400, 'dovolenou zpětně obsluha nezadá', y.d);
+    y = await kio('doch_kiosk_volno', { uid: U, pin: P0, typ: 'nemoc', od: dd(30), do: dd(31) });
+    const v2 = y.d.nova; over(y.kod === 200 && y.d.volno.some(v => v.id === v2 && v.stav === 'schvaleno'), 'nemoc platí hned', y.d);
+    y = await spr('doch_plan&od=' + dd(20) + '&dny=7');
+    over((y.d.volno || []).some(v => v.id === v1) && (y.d.konflikty || []).some(k => k.typ === 'volno' && k.uid === U), 'rozpis ukáže volno a hlídání hlásí směnu v den volna', y.d.konflikty);
+    y = await spr('doch_kontrola');
+    over(y.kod === 200 && (y.d.volno || []).some(v => v.id === v1 && v.smeny.some(p => p.den === dd(20))), 'správce vidí žádost o volno i se směnou v těch dnech', y.d.volno);
+    y = await spr('doch_pocet');
+    over(y.d.pocet >= 1, 'žádost o volno je v počtu ke schválení', y.d);
+    y = await obs('doch_volno', { akce: 'vyridit', id: v1, schvalit: true });
+    over(y.kod === 403, 'obsluha nesmí schvalovat volno', y.d);
+    y = await spr('doch_volno', { akce: 'vyridit', id: v1, schvalit: true });
+    over(y.kod === 200 && y.d.volno.stav === 'schvaleno', 'správce volno schválí', y.d);
+    y = await spr('doch_volno', { akce: 'pridat', uid: U, typ: 'jine', od: dd(40), do: dd(40) });
+    const v3 = y.d.id; over(y.kod === 200 && v3, 'správce zapíše volno za někoho (platí hned)', y.d);
+    y = await spr('doch_volno&od=' + dd(0) + '&do=' + dd(60));
+    over((y.d.volno || []).filter(v => [v1, v2, v3].includes(v.id) && v.stav === 'schvaleno').length === 3, 'přehled volna pro správce', y.d.volno);
+    y = await kio('doch_kiosk_volno_zrus', { uid: U, pin: P0, id: v2 });
+    over(y.kod === 200 && !y.d.volno.some(v => v.id === v2), 'obsluha své volno zruší', y.d);
+    for (const id of [v1, v3]) await spr('doch_volno', { akce: 'zrus', id });
+    y = await spr('doch_plan&od=' + dd(20) + '&dny=1');
+    for (const p of (y.d.plan || []).filter(p => p.uid === U)) await spr('doch_plan_smaz', { id: p.id });
   }
 
   /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */
