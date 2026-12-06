@@ -627,7 +627,7 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-zal{margin-bottom:10px}
 .dh-sdm{margin:6px 0 8px}.dh-sml{max-height:260px;overflow:auto}.dh-smv{margin:8px 0 0;font-weight:700;color:var(--deep,#1f4a37)}
 .dh-sd h3.dh-k{margin:16px 0 6px;font-size:15px}.dh-kp{margin:4px 0 0}
-.dh-kn{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:#e39a2a;color:#fff;font-size:12px;line-height:20px;text-align:center}
+.dh-knb{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:#e39a2a;color:#fff;font-size:12px;line-height:20px;text-align:center}
 .dh-kz{margin-left:8px;padding:1px 8px;border-radius:10px;background:#fff4d6;color:#8a5a00;font-style:normal;font-size:12px;font-weight:700}
 .dh-sdv{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.dh-sdv .dh-ozv{margin:4px 0 8px}
 .dh-sd .dh-ozl{max-height:34vh}
@@ -635,3 +635,54 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-sd .dh-db{margin-top:12px}
 /* Směny: řádek 1 = pohled a rozložení, řádek 2 = navigace vlevo a akce vpravo v pevném pořadí (… Sdílet a oznámit, Přidat směny, Tisk), řádek 3 = filtry */
 .dh-bar.dh-nav{margin-top:2px}
+
+/* ===== Grafické sjednocení (návrh body 1–9) ===== */
+:root{--sOk:#2f8f5b;--sOkBg:#eaf6ef;--sPozde:#e3a21a;--sPozdeBg:#fff4d6;--sNe:#c0392b;--sNeBg:#fdecea;--sPlan:#b8c2bb;--sPlanBg:#f1f3f1}
+/* 1+3: buňky směn – čas na jednom řádku, stav jen tenkým pruhem vlevo, jedna sada barev */
+.dh-t td button.dh-ch{align-items:flex-start;text-align:left;padding:4px 6px 4px 8px;border-radius:6px;border-left:4px solid var(--sc,var(--sOk));box-shadow:none;gap:1px;min-height:34px}
+.dh-t td button.dh-ch b{white-space:nowrap;font-size:13px;letter-spacing:-.01em}
+.dh-t td button.dh-ch.st-ok{--sc:var(--sOk);background:var(--sOkBg);color:#17352a}.dh-t td button.dh-ch.st-ok:hover{background:#d9efe2}
+.dh-t td button.dh-ch.st-pozde{--sc:var(--sPozde);background:var(--sPozdeBg);color:#17352a}.dh-t td button.dh-ch.st-pozde:hover{background:#ffeab8}
+.dh-t td button.dh-ch.st-ne{--sc:var(--sNe);background:var(--sNeBg);color:#17352a}.dh-t td button.dh-ch.st-ne:hover{background:#f9d9d4}
+.dh-t td button.dh-ch.st-plan{--sc:var(--sPlan);background:var(--sPlanBg);color:#3f4650}.dh-t td button.dh-ch.st-plan:hover{background:#e6eae7}
+.dh-t .dh-ch.dh-chp{box-shadow:none}.dh-t .dh-ch.dh-chp small,.dh-t .dh-ch small{color:#5f6f67;font-weight:500;font-size:11px}
+.dh-t .dh-sk{display:block;margin-top:3px;font-size:11.5px;color:var(--mut)}
+.dh-lid li.st-ok{border-left-color:var(--sOk)}.dh-lid li.st-pozde{border-left-color:var(--sPozde)}.dh-lid li.st-ne{border-left-color:var(--sNe)}.dh-lid li.st-plan{border-left-color:var(--sPlan)}
+/* 2: karta Dnes – jméno normálně, barva jen na pruhu */
+.dh-kc .dh-kn b{font-weight:800}
+/* 4: čtyři čísla nahoře */
+.dh-tile{background:#fff!important;border:1px solid var(--line)!important;border-top:4px solid var(--sc,#8ea39a)!important;padding:10px 16px;gap:12px;align-items:center}
+.dh-tile>b{font-size:28px}.dh-tile.ok{--sc:var(--sOk)}.dh-tile.plan,.dh-tile.nt{--sc:var(--sPlan)}.dh-tile.err{--sc:var(--sNe)}.dh-tile.warn{--sc:var(--sPozde)}
+.dh-tile.ok>b{color:var(--sOk)}.dh-tile.err>b{color:var(--sNe)}.dh-tile.warn>b{color:#8a5a00}
+/* 5: typografie a rozestupy */
+.dh-bar{gap:10px}.dh-bar2{margin-top:0}
+.dh-t th{font-weight:700;letter-spacing:.01em}.dh-t td,.dh-t th{border-color:#ece6d8}
+.dh-t tbody tr:hover>th,.dh-t tbody tr:hover>td:not(.dn):not(.we){background-image:linear-gradient(rgba(23,53,42,.025),rgba(23,53,42,.025))}
+.dh-leg,.dh-bar2 .dh-leg{font-size:12.5px;color:var(--mut)}
+.card{border-radius:14px}.dh-gh{font-size:12.5px}
+.dh-dppo{margin-left:0}
+/* 6: karty profesí v Dnes – bez mezer (sloupce) */
+.dh-grid{display:block;column-count:3;column-gap:16px}
+.dh-grid>.dh-pg{break-inside:avoid;margin:0 0 16px;display:block}
+@media(max-width:1180px){.dh-grid{column-count:2}}@media(max-width:700px){.dh-grid{column-count:1}}
+/* 9: prázdné a načítací stavy */
+.dh-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 18px;color:var(--mut)}
+.dh-empty::before{content:"";width:44px;height:44px;border-radius:50%;background:#efe9dc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7a72' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4M4 10h16'/%3E%3C/svg%3E") center/24px no-repeat}
+.dh-empty b{color:var(--deep2);font-size:16px}
+.dh-skel{display:flex;flex-direction:column;gap:10px;padding:10px 0}.dh-skel i{display:block;height:16px;border-radius:8px;background:linear-gradient(90deg,#efe9dc 25%,#f8f4ea 50%,#efe9dc 75%);background-size:200% 100%;animation:dhsk 1.2s linear infinite}
+.dh-skel i:nth-child(2){width:80%}.dh-skel i:nth-child(3){width:55%}
+.dh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@keyframes dhsk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.dh-skel i{animation:none}}
+/* 8: mobil – lišty se nelámou do několika řádků, filtry za tlačítkem */
+.dh-ftg{display:none}
+@media(max-width:700px){
+  .dh-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}.dh-bar::-webkit-scrollbar{display:none}
+  .dh-bar>*{flex:none}.dh-bar>span[style*="flex:1"]{display:none}
+  .dh-ftg{display:inline-flex}.dh-bar2 .dh-flt{display:none;flex-wrap:wrap;width:calc(100vw - 32px)}.dh-bar2 .dh-flt.open{display:flex}
+  .dh-bar2{flex-wrap:wrap;overflow:visible}.dh-bar2>*{flex:none}
+  .dh-t td button.dh-ch b{font-size:12px}
+}
+.dh-tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left}
+.dh-tile span{align-items:flex-start}
+.dh-stleg{font-size:12px;gap:4px 12px}

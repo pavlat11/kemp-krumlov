@@ -30,7 +30,7 @@ var BARVY=['#2f6b4f','#1d5a85','#a3501a','#6b4f8a','#4d6b2f','#85421d'];
 var barva=function(id){var h=0;String(id).split('').forEach(function(c){h=(h*31+c.charCodeAt(0))>>>0});return BARVY[h%BARVY.length]};
 var avatar=function(u,cls){return u.foto?'<img class="'+(cls||'dh-av')+'" src="../'+esc(u.foto)+'" alt="">':'<span class="'+(cls||'dh-av')+'" style="background:'+barva(u.id||u.uid)+'" aria-hidden="true">'+esc(ini(u.jmeno))+'</span>'};
 var STAV={ok:['ok','v pořádku'],ke_kontrole:['warn','ke kontrole'],schvaleno:['ok','schváleno']};
-var nahraj=function(el){el.innerHTML='<p class="mut">Načítám…</p>'};
+var nahraj=function(el){el.innerHTML='<div class="dh-skel" role="status" aria-busy="true"><i></i><i></i><i></i><span class="dh-sr">Načítám…</span></div>'};
 var chyba=function(el,x){el.innerHTML='<div class="card"><p class="err-msg" style="margin:0">'+esc(x&&x.message||'Nepodařilo se načíst.')+'</p></div>'};
 var ja=function(){return (window.KK&&KK.auth.meSync())||{}};
 
@@ -76,7 +76,7 @@ function kresli(){var b=$('#dhb',M);if(!b)return;
 var TOL=5;   /* tolerance pozdního příchodu v minutách (Nastavení docházky) */
 var mn=function(t){var a=String(t||'0:0').split(':');return +a[0]*60+(+a[1]||0)};
 var dobaTxt=function(m){m=Math.max(0,Math.round(m));return m>=60?Math.floor(m/60)+' h'+(m%60?' '+pad(m%60):''):m+' min'};
-var stLeg='<span class="dh-stleg" aria-label="Barvy směn"><span><i class="st-ok"></i>v pořádku</span><span><i class="st-pozde"></i>pozdě / chybí odchod</span><span><i class="st-ne"></i>nedorazil(a)</span><span><i class="st-plan"></i>naplánováno</span></span>';
+var stLeg='<span class="dh-stleg" aria-label="Barvy směn"><span><i class="st-ok"></i>v pořádku</span><span><i class="st-pozde"></i>pozdě / bez odchodu</span><span><i class="st-ne"></i>nedorazil(a)</span><span><i class="st-plan"></i>plán</span></span>';
 /* p {od,do} jako 'G:i'; Z = záznamy toho dne [{od,do,kon,id}] v minutách od půlnoci dne směny; ted = minuty od půlnoci dne směny */
 function stavSm(p,Z,ted){var a=mn(p.od),b=mn(p.do);if(b<=a)b+=1440;
   var z=null;(Z||[]).forEach(function(r){if(!z&&r.od>=a-180&&r.od<b)z=r});
@@ -97,8 +97,9 @@ var norm=function(s){return String(s||'').toLowerCase().normalize('NFD').replace
 var fJmeno=function(u){return (!F.uv||(u.uvazek||'')===F.uv)&&(!F.q||norm(u.jmeno).indexOf(norm(F.q))>=0)};
 var fAktivni=function(){return !!(F.prf||F.uv||F.jp||F.q)};
 /* o: {prf:[profese], lide:[...], bezPrf, bezJp} */
+var FOPEN=false;
 function filtrHtml(o){var U={};(o.lide||[]).forEach(function(u){if(u.uvazek)U[u.uvazek]=1});var uv=Object.keys(U).sort();
-  return '<div class="dh-flt" role="search" aria-label="Filtry">'+
+  return '<button type="button" class="btn sm gh dh-ftg" data-ftg aria-expanded="'+FOPEN+'">Filtry'+(fAktivni()?' <b class="dh-knb">•</b>':'')+'</button><div class="dh-flt'+(FOPEN?' open':'')+'" role="search" aria-label="Filtry">'+
     '<label class="dh-fq"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-f="q" value="'+esc(F.q)+'" placeholder="Hledat jméno" aria-label="Hledat jméno" autocomplete="off"></label>'+
     (o.bezPrf?'':'<select class="inp" data-f="prf" aria-label="Profese"><option value="">Všechny profese</option>'+(o.prf||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===F.prf?' selected':'')+'>'+esc(x.nazev)+'</option>'}).join('')+'<option value="-"'+(F.prf==='-'?' selected':'')+'>Bez profese</option></select>')+
     '<select class="inp" data-f="uv" aria-label="Úvazek"><option value="">Všechny úvazky</option>'+uv.map(function(x){return '<option'+(x===F.uv?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>'+
@@ -110,7 +111,7 @@ function filtrNapoj(b,kresli){var t0=null;
     if(q){var n=$('[data-f="q"]',b);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}};
   b.addEventListener('input',function(e){var t=e.target;if(!t.dataset||t.dataset.f!=='q')return;F.q=t.value;clearTimeout(t0);t0=setTimeout(ok,180)});
   b.addEventListener('change',function(e){var t=e.target;if(!t.dataset||!t.dataset.f||t.dataset.f==='q')return;if(t.dataset.f==='jp')F.jp=t.checked;else F[t.dataset.f]=t.value;ok()});
-  b.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-f0]');if(!t)return;e.stopPropagation();F={prf:'',uv:'',jp:false,q:''};ok()},true)}
+  b.addEventListener('click',function(e){var g=e.target.closest&&e.target.closest('[data-ftg]');if(g){FOPEN=!FOPEN;g.setAttribute('aria-expanded',FOPEN);var fl=$('.dh-flt',g.parentNode);if(fl)fl.classList.toggle('open',FOPEN);e.stopPropagation();return}var t=e.target.closest&&e.target.closest('[data-f0]');if(!t)return;e.stopPropagation();F={prf:'',uv:'',jp:false,q:''};ok()},true)}
 var bezVysl='<div class="card dh-empty"><b>Filtru nic neodpovídá.</b><span>Zkuste jiné jméno nebo profesi.</span><button type="button" class="btn sm" data-f0>Zrušit filtry</button></div>';
 
 /* ---------------- DNES ---------------- */
@@ -228,7 +229,7 @@ function mesicKresli(b,d){
     (uz0?'<p class="dh-uzi">'+ZAMEK+'<span><b>Měsíc je uzavřený</b> – '+esc(uzStav(d.uzaverka))+'. Změna směny jde jen s důvodem, který se zapíše do historie.</span></p>':'')+
     (stav.uid?'':'<div class="dh-bar dh-bar2">'+filtrHtml({lide:d.lide,bezPrf:1,bezJp:1})+'</div>');
   h=h.replace('<span style="flex:1"></span>','<div class="seg" role="group" aria-label="Zobrazení měsíce"><button type="button" data-mpoh="hod" aria-pressed="'+(MPOH==='hod')+'">Hodiny po dnech</button><button type="button" data-mpoh="pvs" aria-pressed="'+(MPOH==='pvs')+'">Plán vs. skutečnost</button></div><span style="flex:1"></span>');
-  if(MPOH==='pvs'){b.innerHTML=h+'<div id="dhpvs"><p class="mut">Načítám…</p></div>';$('#dhuid',b).onchange=function(){stav.uid=this.value;kresli()};
+  if(MPOH==='pvs'){b.innerHTML=h+'<div id="dhpvs"><div class="dh-skel" role="status" aria-busy="true"><i></i><i></i><i></i><span class="dh-sr">Načítám…</span></div></div>';$('#dhuid',b).onchange=function(){stav.uid=this.value;kresli()};
     b.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.dataset.mpoh){MPOH=t.dataset.mpoh;try{localStorage.setItem('kk_doch_mpoh',MPOH)}catch(x){}return mesicKresli(b,d)}
       if(t.dataset.mes){mx.setMonth(mx.getMonth()+(+t.dataset.mes));stav.mesic=mesicS(mx);return kresli()}
       if(t.hasAttribute('data-novy'))return pridat({uid:stav.uid});if(t.dataset.tiskmenu!=null)return tiskMenuMes(t,d,L);if(t.hasAttribute('data-vypl'))return vyplaty(d,L);if(t.hasAttribute('data-uzav'))return uzaverka(d.mesic)};
@@ -521,7 +522,7 @@ function smenyKresli(b,d,mes,zac,N,od){
       var td=dny.map(function(x){var k=u.id+'|'+x.s,pp=(P[k]||[]).filter(function(p){return (fk==null||(p.profese||'')===fk)&&(!F.jp||PROBS[p.id])}),rr=(fk==null||pp.length)&&(!F.jp||pp.length)?(R[k]||[]):[];
         pp.forEach(function(p){sp+=p.min});rr.forEach(function(z){if(z.pocita||(!z.odchod&&z.stav==='ok'))sr+=z.min});
         var vo=VD[k];
-        var t='<td class="'+(x.we?'we ':'')+(x.dnes?'dn':'')+(pp.length||rr.length||vo?'':' e')+(vo?' vol':'')+'"><div class="dh-sc">'+(vo&&(fk==null||fk===fk0)?volnoChip(vo,mes):'')+pp.map(function(p){var s=ST[p.id],kf=KI[p.id],vy=(d.vymeny||{})[p.id];return '<button type="button" class="dh-ch st-'+s.k+(p.profese?' dh-chp':'')+(kf?' kf':'')+(vy?' vym':'')+'" data-pl="'+p.id+'"'+(p.profese?' style="--pc:'+esc(p.barva)+'"':'')+' title="'+esc(p.od+'–'+p.do+(p.poznamka?' · '+p.poznamka:'')+' · '+s.t+(vy?'\n⇄ '+(vy.stav==='prevzato'?'Výměna: převezme '+vy.komu+' – schvalte v Ke schválení':'Nabízí k výměně'):'')+(kf?'\n⚠ '+kf.join('\n⚠ '):''))+'">'+(kf?'<i class="dh-kfi" aria-label="Pozor">!</i>':'')+(vy?'<i class="dh-vymi" aria-label="'+(vy.stav==='prevzato'?'Výměna čeká na schválení':'Nabízí k výměně')+'">⇄</i>':'')+'<b>'+(mes?kratce(p.od)+'–'+kratce(p.do):p.od+'–'+p.do)+'</b>'+(!mes&&p.poznamka?'<small>'+esc(p.poznamka)+'</small>':'')+'</button>'}).join('')+
+        var t='<td class="'+(x.we?'we ':'')+(x.dnes?'dn':'')+(pp.length||rr.length||vo?'':' e')+(vo?' vol':'')+'"><div class="dh-sc">'+(vo&&(fk==null||fk===fk0)?volnoChip(vo,mes):'')+pp.map(function(p){var s=ST[p.id],kf=KI[p.id],vy=(d.vymeny||{})[p.id];return '<button type="button" class="dh-ch st-'+s.k+(p.profese?' dh-chp':'')+(kf?' kf':'')+(vy?' vym':'')+'" data-pl="'+p.id+'"'+(p.profese?' style="--pc:'+esc(p.barva)+'"':'')+' title="'+esc(p.od+'–'+p.do+(p.poznamka?' · '+p.poznamka:'')+' · '+s.t+(vy?'\n⇄ '+(vy.stav==='prevzato'?'Výměna: převezme '+vy.komu+' – schvalte v Ke schválení':'Nabízí k výměně'):'')+(kf?'\n⚠ '+kf.join('\n⚠ '):''))+'">'+(kf?'<i class="dh-kfi" aria-label="Pozor">!</i>':'')+(vy?'<i class="dh-vymi" aria-label="'+(vy.stav==='prevzato'?'Výměna čeká na schválení':'Nabízí k výměně')+'">⇄</i>':'')+'<b>'+kratce(p.od)+'–'+kratce(p.do)+'</b>'+(!mes&&p.poznamka?'<small>'+esc(p.poznamka)+'</small>':'')+'</button>'}).join('')+
           (rr.length?'<span class="dh-sk" title="Skutečnost z docházky">'+rr.map(function(z){return mes?'✓ '+hd(z.min):cas(z.prichod)+'–'+(z.odchod?cas(z.odchod):'…')}).join(', ')+'</span>':'')+
           '<button type="button" class="dh-pl" data-add="'+esc(u.id)+'|'+x.s+'|'+esc(fk||'')+'" aria-label="Přidat směnu: '+esc(u.jmeno)+', '+den(x.s)+(fk&&PM[fk]?', '+esc(PM[fk].nazev):'')+'"><i class="dh-plx" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></i>'+(mes?'':'<span class="dh-plt"> Přidat směnu</span>')+'</button></div></td>';
         if(fk===fk0)C[k]=t;return t}).join('');
@@ -657,7 +658,7 @@ function sdilOzn(d,tisk){var dl=document.createElement('dialog');dl.className='d
       '<ul class="dh-sdl">'+L.filter(function(u){return u.eviduje}).map(function(u){var o=P[u.id];return radek(o,esc(u.jmeno),o&&o.posledni?'naposledy otevřeno '+esc(den(o.posledni)+' '+cas(o.posledni)):o?'zatím neotevřeno':'bez odkazu',u.id)}).join('')+'</ul>'};
   var kr=function(){var n=smi().length,nz=Object.keys(Z).length,ne=pocet();
     var h='<h3 class="dh-k">1. Co poslat</h3><div class="dh-sdm"><div class="seg" role="group" aria-label="Co poslat">'+
-      '<button type="button" data-mod="zmeny" aria-pressed="'+(MODE==='zmeny')+'">Změny ve směnách'+(nz?' <b class="dh-kn">'+nz+'</b>':'')+'</button><button type="button" data-mod="osobni" aria-pressed="'+(MODE==='osobni')+'">Osobní odkaz na rozpis</button><button type="button" data-mod="tym" aria-pressed="'+(MODE==='tym')+'">Odkaz na rozpis celého týmu</button></div></div>'+
+      '<button type="button" data-mod="zmeny" aria-pressed="'+(MODE==='zmeny')+'">Změny ve směnách'+(nz?' <b class="dh-knb">'+nz+'</b>':'')+'</button><button type="button" data-mod="osobni" aria-pressed="'+(MODE==='osobni')+'">Osobní odkaz na rozpis</button><button type="button" data-mod="tym" aria-pressed="'+(MODE==='tym')+'">Odkaz na rozpis celého týmu</button></div></div>'+
       '<p class="mut dh-kp">'+(MODE==='zmeny'?'Každému přijde jen to, co se u něj změnilo od posledního oznámení, a jeho směny na 14 dní.':MODE==='osobni'?'Každý dostane e-mailem svůj odkaz, ve kterém vidí jen svoje směny. Chybějící odkaz se sám vytvoří.':'Každý dostane e-mailem odkaz na rozpis celého týmu (jména, časy, profese).')+'</p>'+
       '<h3 class="dh-k">2. Komu</h3>'+(info.test&&MODE==='zmeny'?'<p class="dh-ozt">Testovací verze: e-maily o změnách jdou na adresu kempu.</p>':'')+
       (MODE==='zmeny'&&!nz?'<div class="dh-oz0"><b>Od posledního oznámení se v rozpisu nic nezměnilo.</b><span>Změny se počítají proti naposledy oznámenému rozpisu. Po každé úpravě směny (i přesunu přetažením) se tady objeví.'+(info.auto?' Zapnuté je automatické posílání – změny odejdou samy 30 minut po poslední úpravě.':'')+'</span></div>':
@@ -669,7 +670,7 @@ function sdilOzn(d,tisk){var dl=document.createElement('dialog');dl.className='d
       '<details class="dh-spr"><summary>Správa odkazů (zkopírovat, otevřít, zrušit)</summary><div id="dhsdb">'+odkazy()+'</div></details>';
     $('#dhsdk',dl).innerHTML=h};
   dl.innerHTML='<form method="dialog"><div class="dh-dh"><div><h2 id="dhsd">Sdílet a oznámit</h2><p class="mut">Pošlete lidem změny v jejich směnách nebo odkaz na rozpis. Stačí vybrat co a komu.</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>'+
-    '<div id="dhsdk"><p class="mut">Načítám…</p></div>'+(tisk?'<div class="dh-db"><span style="flex:1"></span>'+KKTisk.btn({kde:'sdil'})+'</div>':'')+'</form>';
+    '<div id="dhsdk"><div class="dh-skel" role="status" aria-busy="true"><i></i><i></i><i></i><span class="dh-sr">Načítám…</span></div></div>'+(tisk?'<div class="dh-db"><span style="flex:1"></span>'+KKTisk.btn({kde:'sdil'})+'</div>':'')+'</form>';
   document.body.appendChild(dl);var zav=function(){try{dl.close()}catch(e){}dl.remove();if(zm)kresli()};
   var zmenaMod=function(m){MODE=m;SEL={};if(m==='zmeny')Object.keys(Z).forEach(function(u){if(Z[u].email)SEL[u]=true});vysl='';kr()};
   var otevrene=function(){var s=$('.dh-spr',dl);return s&&s.open};
