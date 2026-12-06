@@ -35,7 +35,8 @@ function hodiny(){var d=new Date();$('#pkcas').textContent=d.getHours()+':'+pad(
 hodiny();setInterval(hodiny,5000);
 
 /* po chvíli nečinnosti zpět na jména */
-function casovac(ms){clearTimeout(zpetT);if(ms)zpetT=setTimeout(jmena,ms)}
+var HQ='',bezD=function(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')};
+function casovac(ms){clearTimeout(zpetT);if(ms)zpetT=setTimeout(function(){HQ='';jmena()},ms)}
 
 function nacti(){return req(kioskUrl()).then(function(d){D=d;if(!d.zarizeni)return povolit(d);if(!vyb)jmena()}).catch(function(x){box.innerHTML='<div class="pk-msg"><h1>Píchačka není dostupná</h1><p>'+esc(x.message)+'</p><button type="button" class="pk-b" data-znovu>Zkusit znovu</button></div>';box.onclick=function(e){if(e.target.closest('[data-znovu]'))nacti()}})}
 
@@ -60,7 +61,7 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
     /* karta: jméno na jeden řádek, pod ním stav (v práci: od kdy + jak dlouho tučně), pod tím směna; štítek „ukázka“ malý v rohu */
     var st=u.blok?esc('zablokováno do '+u.blok):u.stav==='prace'?'od '+esc(u.od)+' <span class="pk-dl">'+esc(hm(u.min))+'</span>':u.stav==='pauza'?esc('pauza od '+u.pauzaOd):sm?esc('směna '+sm):'dnes bez směny';
     var jn=u.jmeno.replace(/\s*\(ukázka\)$/,''),uk=/\(ukázka\)$/.test(u.jmeno);
-    return '<button type="button" class="pk-t '+u.stav+(uk?' uk':'')+'" data-i="'+i+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')&&sm?'<small class="pk-sm">směna '+esc(sm)+'</small>':'')+'</span>'+(uk?'<em class="pk-uk">ukázka</em>':'')+'</button>'};
+    return '<button type="button" class="pk-t '+u.stav+(uk?' uk':'')+'" data-i="'+i+'" data-n="'+esc(bezD(u.jmeno))+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')&&sm?'<small class="pk-sm">směna '+esc(sm)+'</small>':'')+'</span>'+(uk?'<em class="pk-uk">ukázka</em>':'')+'</button>'};
   var G=[['V práci','pr',L.filter(function(u){return u.stav==='prace'||u.stav==='pauza'})],['Dnes má směnu','sm',L.filter(function(u){return u.stav==='mimo'&&dnesP(u).length})],['Ostatní','ost',L.filter(function(u){return u.stav==='mimo'&&!dnesP(u).length})]];
   var skup=G.filter(function(g){return g[2].length||g[1]==='pr'}).map(function(g){return '<section class="pk-sk '+g[1]+'"><h2>'+g[0]+' <span>'+g[2].length+'</span></h2>'+(g[2].length?'<div class="pk-g">'+g[2].map(tl).join('')+'</div>':'<p class="pk-sk0">Zatím nikdo nepíchl příchod.</p>')+'</section>'}).join('');
   /* rozpis na 7 dní: tabulka lidé × dny jako „kříž“ – hlavička s dny i sloupec se jmény zůstávají při posouvání na místě.
@@ -105,16 +106,26 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
       '<div class="pk-rw"><table><thead><tr><th scope="col" class="pk-rk">'+lid+' '+(lid===1?'člověk':lid>1&&lid<5?'lidé':'lidí')+'</th>'+DN.map(function(d){return '<th scope="col" class="'+(d.s===dn?'dn':'')+(d.x.getDay()%6===0?' we':'')+'"><b>'+(d.s===dn?'Dnes':d.s===zit?'Zítra':dk[d.x.getDay()])+'</b><small>'+d.x.getDate()+'. '+(d.x.getMonth()+1)+'.</small></th>'}).join('')+'</tr></thead><tbody>'+
       (telo||'<tr><td colspan="8" class="pk-r0">'+(P.length?'Pro vybranou profesi tento týden nic.':'Na tento týden zatím není nic naplánováno.')+'</td></tr>')+'</tbody><tfoot><tr><th scope="row">Lidí na směně</th>'+DN.map(function(d){var n={};PF.forEach(function(p){if(p.den===d.s)n[p.uid]=1});return '<td class="'+(d.s===dn?'dn':'')+'">'+Object.keys(n).length+'</td>'}).join('')+'</tr></tfoot></table></div></section>'}
   var rw0=$('.pk-rw',box),rsl=rw0?rw0.scrollLeft:0,rst=rw0?rw0.scrollTop:0;
-  box.innerHTML=L.length?'<div class="pk-lay"><div class="pk-lc">'+skup+'</div>'+roz+'</div>':
+  var hqH='<div class="pk-hq" role="search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label class="sr" for="pkq">Hledat jméno</label><input id="pkq" type="search" placeholder="Hledat jméno…" autocomplete="off" enterkeyhint="search" value="'+esc(HQ)+'"><button type="button" class="pk-hqx" data-hqx aria-label="Vymazat hledání"'+(HQ?'':' hidden')+'>&times;</button></div><p class="pk-hq0" hidden>Nikdo takový tu není.</p>';
+  box.innerHTML=L.length?'<div class="pk-lay"><div class="pk-lc">'+(L.length>6?hqH:'')+skup+'</div>'+roz+'</div>':
     '<div class="pk-msg"><h1>Nikdo neeviduje docházku</h1><p>Správce ji zapne u lidí v administraci: Provoz → Docházka → Nastavení.</p></div>';
   var rw1=$('.pk-rw',box);if(rw1){rw1.scrollLeft=rsl;rw1.scrollTop=rst}
-  box.onclick=function(e){var rv=e.target.closest('[data-rv],[data-km]');if(rv){if(rv.dataset.rv){RV=rv.dataset.rv;try{localStorage.setItem('kk_pk_rv',RV)}catch(x){}}else{var km=+rv.dataset.km;KM=km?Math.max(-2,Math.min(2,KM+km)):0}RTt=Date.now();rv.disabled=true;req(kioskUrl()).then(function(d){D=d;jmena()}).catch(function(){rv.disabled=false});return}
+  var qi=$('#pkq',box);
+  if(qi){var qx=$('[data-hqx]',box),filtr=function(){HQ=qi.value;var sl=bezD(HQ).trim().split(/\s+/).filter(Boolean),n=0;
+      [].forEach.call(box.querySelectorAll('.pk-t'),function(t){var ok=sl.every(function(w){return t.dataset.n.indexOf(w)>=0});t.hidden=!ok;if(ok)n++});
+      [].forEach.call(box.querySelectorAll('.pk-sk'),function(g){var T=g.querySelectorAll('.pk-t'),v=[].filter.call(T,function(t){return !t.hidden}).length,c=g.querySelector('h2 span'),z=g.querySelector('.pk-sk0');
+        if(c)c.textContent=sl.length?v:T.length;if(z)z.hidden=!!sl.length;g.hidden=!!sl.length&&!v});
+      var z0=$('.pk-hq0',box);if(z0)z0.hidden=!(sl.length&&!n);if(qx)qx.hidden=!HQ;casovac(60000)};
+    qi.addEventListener('input',filtr);qi.addEventListener('keydown',function(e){if(e.key==='Escape'){qi.value='';filtr()}if(e.key==='Enter'){var v=[].filter.call(box.querySelectorAll('.pk-t'),function(t){return !t.hidden});if(v.length===1)v[0].click();qi.blur()}});
+    if(HQ)filtr()}
+  box.onclick=function(e){if(e.target.closest('[data-hqx]')){var q2=$('#pkq',box);q2.value='';q2.dispatchEvent(new Event('input'));q2.focus();return}
+    var rv=e.target.closest('[data-rv],[data-km]');if(rv){if(rv.dataset.rv){RV=rv.dataset.rv;try{localStorage.setItem('kk_pk_rv',RV)}catch(x){}}else{var km=+rv.dataset.km;KM=km?Math.max(-2,Math.min(2,KM+km)):0}RTt=Date.now();rv.disabled=true;req(kioskUrl()).then(function(d){D=d;jmena()}).catch(function(){rv.disabled=false});return}
     var rr=e.target.closest('[data-rraz],[data-rprf]');if(rr){if(rr.dataset.rraz)RRAZ=rr.dataset.rraz;else RPRF=rr.dataset.rprf;try{localStorage.setItem('kk_pk_rraz',RRAZ);localStorage.setItem('kk_pk_rprf',RPRF)}catch(x){}casovac(0);return jmena()}
     var r=e.target.closest('[data-rt]');if(r){var n=+r.dataset.rt;RT=n?Math.max(-2,Math.min(9,RT+n)):0;RTt=Date.now();r.disabled=true;req(kioskUrl()).then(function(d){D=d;jmena();var s=$('.pk-roz',box);if(s)s.scrollIntoView({block:'nearest'})}).catch(function(){r.disabled=false});return}
     var t=e.target.closest('[data-i]');if(t)pinObr(D.lide[+t.dataset.i])}}
 
 /* ---------- PIN ---------- */
-function pinObr(u,hlaska,rz){if(u.bezPinu)return zprava('Nemáte nastavený PIN',u.jmeno+' zatím nemá PIN pro píchačku. Požádejte správce – nastaví ho v administraci (Uživatelé → Docházka).','err',u.jmeno);vyb=u;pin='';rezim=rz||'';casovac(30000);$('#pkpod').textContent=u.jmeno;
+function pinObr(u,hlaska,rz){HQ='';if(u.bezPinu)return zprava('Nemáte nastavený PIN',u.jmeno+' zatím nemá PIN pro píchačku. Požádejte správce – nastaví ho v administraci (Uživatelé → Docházka).','err',u.jmeno);vyb=u;pin='';rezim=rz||'';casovac(30000);$('#pkpod').textContent=u.jmeno;
   box.innerHTML='<div class="pk-pin'+(rezim?' upr':'')+'"><div class="pk-pl"><button type="button" class="pk-b gh" data-zpet>← Zpět na jména</button>'+avatar(u,'pk-av xl')+'<h1>'+esc(u.jmeno)+'</h1>'+(rezim?'<span class="pk-stit">Moje docházka</span><p>Zadejte PIN – ukážou se vaše směny, volno a změna PINu. Úpravy schvaluje správce.</p>':'<p>Zadejte svůj 4místný PIN</p>')+'<div class="pk-dots" aria-label="Zadáno 0 ze 4"><i></i><i></i><i></i><i></i></div><p class="pk-err" role="alert"'+(hlaska?'':' hidden')+'>'+esc(hlaska||'')+'</p>'+
     ''+'</div>'+
     '<div class="pk-kl">'+['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'?' aria-label="Smazat vše"':k==='⌫'?' aria-label="Smazat číslici"':'')+'>'+k+'</button>'}).join('')+'</div></div>';
@@ -307,7 +318,7 @@ function formular(u,r){var d=UP;casovac(120000);
 var $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
 
 /* jména a stavy se obnovují každých 30 s (kdyby někdo píchal z jiného zařízení) */
-function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskUrl()).then(function(d){D=d;if(!d.zarizeni)return povolit(d);if(!vyb&&$('.pk-g',box))jmena()}).catch(function(){})}
+function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskUrl()).then(function(d){D=d;if(!d.zarizeni)return povolit(d);if(!vyb&&!HQ&&$('.pk-g',box))jmena()}).catch(function(){})}
 clearInterval(obnovT);obnovT=setInterval(obnov,30000);
 nacti();
 })();
