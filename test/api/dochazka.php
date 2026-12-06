@@ -15,6 +15,7 @@
      kk_dochazka_plan       rozpis směn (kdo, den, od–do, poznámka)
      kk_dochazka_zadosti    žádosti obsluhy o úpravu docházky (píchačka po PINu) – platí až po schválení správcem
      kk_dochazka_sdileni    odkazy na rozpis směn pro tým (bez přihlášení): vlastní směny jednoho člověka, nebo rozpis bez citlivých údajů
+     kk_dochazka_volno      volno a nepřítomnost (dovolená, nemoc, nemůžu…) – zadává obsluha (píchačka po PINu, aplikace) i správce
      kk_dochazka_uzaverky   uzávěrka měsíce: uzavřený měsíc už nejde měnit bez důvodu, který se zapíše do historie
      kk_users + sloupce     pin_hash, uvazek, sazba, eviduje_dochazku, foto
    Nastavení: kk_meta 'dochazka_nast' (JSON). Verze: kk_meta 'schema_dochazka'.
@@ -22,7 +23,7 @@
    ===================================================================== */
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
-const KK_DOCH_SCHEMA = 10;
+const KK_DOCH_SCHEMA = 11;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
@@ -161,6 +162,23 @@ function kk_doch_instaluj() {
        duvod VARCHAR(500) NULL,
        souhrn LONGTEXT NULL,
        opravy INT NOT NULL DEFAULT 0) $T",
+    "CREATE TABLE IF NOT EXISTS kk_dochazka_volno (
+       id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+       user_id VARCHAR(40) NOT NULL,
+       od DATE NOT NULL,
+       do_ DATE NOT NULL,
+       typ VARCHAR(10) NOT NULL DEFAULT 'dovolena',
+       poznamka VARCHAR(300) NULL,
+       stav VARCHAR(12) NOT NULL DEFAULT 'ceka',
+       zdroj VARCHAR(10) NOT NULL DEFAULT 'recepce',
+       zadal VARCHAR(40) NULL,
+       vyridil VARCHAR(40) NULL,
+       odpoved VARCHAR(300) NULL,
+       created_at DATETIME NULL,
+       vyrizeno_at DATETIME NULL,
+       KEY kk_dochv_od (od, do_),
+       KEY kk_dochv_user (user_id, od),
+       KEY kk_dochv_stav (stav)) $T",
   ];
   foreach ($sql as $s) $a->exec($s);
   /* poznámka u směny, která je názvem profese („recepce“, „bar“…), se převede na profesi */
@@ -688,6 +706,16 @@ function kk_doch_konflikty($od, $do, $nast) {
       if (!$pred || $y['_b'] > $pred['_b']) $pred = $y;
     }
   }
+  /* směna v den volna (dovolená, nemoc, nemůžu – i čekající na schválení) */
+  $VO = []; foreach (kk_doch_volno($od, date('Y-m-d', strtotime('-1 day', strtotime($do)))) as $v) $VO[$v['uid']][] = $v;
+  foreach ($P as $p) {
+    if ($p['den'] < $od || $p['den'] >= $do || empty($VO[$p['uid']])) continue;
+    foreach ($VO[$p['uid']] as $v) if ($p['den'] >= $v['od'] && $p['den'] <= $v['do']) {
+      $K[] = ['typ' => 'volno', 'uid' => $p['uid'], 'den' => $p['den'], 'ids' => [$p['id']], 'volno' => $v['id'],
+              'text' => ($jm[$p['uid']] ?? $p['uid']) . ': ' . $fd($p['den']) . ' má ' . mb_strtolower($v['typNazev']) . ($v['stav'] === 'ceka' ? ' (čeká na schválení)' : '') . ', ale i směnu ' . $p['od'] . '–' . $p['do'] . ' – přeobsaďte ji'];
+      break;
+    }
+  }
   /* DPP: odpracováno + naplánované směny, které ještě nezačaly, proti ročnímu (a měsíčnímu) limitu */
   if (empty($nast['hlidatDpp'])) return $K;
   $lide = kk_doch_lide(false); $ted = time();
@@ -750,7 +778,7 @@ const KK_DOCH_ZADOST_MAX = 10;     /* kolik žádostí může jeden člověk mí
 
 function kk_doch_zadosti_cekaji() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka_zadosti WHERE stav = 'ceka'")->fetchColumn(); }
 /* vše, co čeká na správce: záznamy ke kontrole + žádosti o úpravu */
-function kk_doch_pocet_kontrol() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka WHERE " . KK_DOCH_KE_SCHV)->fetchColumn() + kk_doch_zadosti_cekaji(); }
+function kk_doch_pocet_kontrol() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka WHERE " . KK_DOCH_KE_SCHV)->fetchColumn() + kk_doch_zadosti_cekaji() + kk_doch_volno_cekaji(); }
 function kk_doch_kdy($dt) { return $dt ? date('j. n. G:i', strtotime($dt)) : '—'; }
 function kk_doch_jmena() { $jm = []; foreach (kk_doch_db()->query("SELECT id, jmeno FROM kk_users")->fetchAll() as $u) $jm[$u['id']] = $u['jmeno']; return $jm; }
 /* „příchod 1. 12. 8:00 → 1. 12. 7:30 · odchod …“ – jen to, co se mění */
@@ -909,8 +937,75 @@ function kk_doch_moje_zadosti($uid, $nast) {
     $R[] = ['id' => $x['id'], 'prichod' => $x['prichod'], 'odchod' => $x['odchod'], 'stav' => $x['stav'], 'min' => $x['min'], 'pocita' => $x['pocita'],
             'bezi' => !$r['odchod'] && $r['stav'] === 'ok', 'zadost' => $ceka[$x['id']] ?? null];
   }
-  return ['jmeno' => $jm[$uid] ?? $uid, 'zaznamy' => $R, 'zadosti' => $Z, 'dny' => KK_DOCH_ZADOST_DNY, 'dnes' => date('Y-m-d'), 'ted' => date('Y-m-d H:i')];
+  return ['jmeno' => $jm[$uid] ?? $uid, 'zaznamy' => $R, 'zadosti' => $Z, 'dny' => KK_DOCH_ZADOST_DNY, 'dnes' => date('Y-m-d'), 'ted' => date('Y-m-d H:i'),
+          'volno' => kk_doch_moje_volno($uid), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED];
 }
+
+/* =====================================================================
+   VOLNO A NEPŘÍTOMNOST
+   Dovolenou a „jiné“ schvaluje správce (stav ceka → schvaleno / zamitnuto),
+   nemoc a „nemůžu“ platí hned (správce je jen vidí). Rozpis s nimi počítá:
+   směna v den volna je v hlídání rozpisu (typ volno) a do minima lidí
+   na profesi se takový člověk nepočítá.
+   ===================================================================== */
+const KK_DOCH_VOLNO_TYP = ['dovolena' => 'Dovolená', 'nemoc' => 'Nemoc', 'nemuzu' => 'Nemůžu', 'jine' => 'Jiné'];
+const KK_DOCH_VOLNO_HNED = ['nemoc', 'nemuzu'];   /* platí hned bez schválení */
+function kk_doch_volno_cekaji() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka_volno WHERE stav = 'ceka'")->fetchColumn(); }
+function kk_doch_volno_ven($r, $jm) {
+  return ['id' => (int) $r['id'], 'uid' => $r['user_id'], 'jmeno' => $jm[$r['user_id']] ?? $r['user_id'], 'od' => $r['od'], 'do' => $r['do_'], 'typ' => $r['typ'],
+          'typNazev' => KK_DOCH_VOLNO_TYP[$r['typ']] ?? $r['typ'], 'pozn' => (string) $r['poznamka'], 'stav' => $r['stav'], 'zdroj' => $r['zdroj'], 'vytvoreno' => $r['created_at'],
+          'vyridil' => $r['vyridil'] ? ($r['vyridil'] === $r['user_id'] ? 'sám/sama' : ($jm[$r['vyridil']] ?? $r['vyridil'])) : null, 'odpoved' => (string) $r['odpoved'], 'vyrizeno' => $r['vyrizeno_at']];
+}
+/* volno, které zasahuje do dnů od–do (včetně) */
+function kk_doch_volno($od, $do, $uid = null, $stavy = ['ceka', 'schvaleno']) {
+  $q = "SELECT * FROM kk_dochazka_volno WHERE od <= ? AND do_ >= ? AND stav IN ('" . implode("','", $stavy) . "')" . ($uid ? " AND user_id = ?" : "") . " ORDER BY od, id";
+  $s = kk_doch_db()->prepare($q); $s->execute($uid ? [$do, $od, $uid] : [$do, $od]);
+  $jm = kk_doch_jmena();
+  return array_map(function ($r) use ($jm) { return kk_doch_volno_ven($r, $jm); }, $s->fetchAll());
+}
+function kk_doch_d($s) { return is_string($s) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) && strtotime($s) ? $s : null; }
+function kk_doch_dtxt($d) { return date('j. n.', strtotime($d)); }
+function kk_doch_volno_txt($v) { return ($v['typNazev'] ?? (KK_DOCH_VOLNO_TYP[$v['typ']] ?? $v['typ'])) . ' ' . ($v['od'] === $v['do'] ? kk_doch_dtxt($v['od']) : kk_doch_dtxt($v['od']) . ' – ' . kk_doch_dtxt($v['do'])); }
+/* přidání: $spravce = zadává správce (platí hned, smí i do minulosti) */
+function kk_doch_volno_pridej($uid, $V, $zdroj, $kdo, $spravce) {
+  $od = kk_doch_d($V['od'] ?? ''); $do = kk_doch_d($V['do'] ?? '') ?: $od; $typ = (string) ($V['typ'] ?? '');
+  if (!$od) kk_chyba('Vyberte, od kdy.');
+  if (!isset(KK_DOCH_VOLNO_TYP[$typ])) kk_chyba('Vyberte druh volna.');
+  if ($do < $od) kk_chyba('Konec nemůže být před začátkem.');
+  if ((strtotime($do) - strtotime($od)) / 86400 > 92) kk_chyba('Najednou nejvýš 3 měsíce.');
+  if (strtotime($od) > strtotime('+400 days')) kk_chyba('Tak daleko dopředu volno zadat nejde.');
+  if (!$spravce && $od < date('Y-m-d', strtotime('-7 days'))) kk_chyba('Zpětně jde zadat nejvýš týden. Starší volno zapíše vedoucí.');
+  if ($typ === 'dovolena' && !$spravce && $od < date('Y-m-d')) kk_chyba('Dovolenou zadejte dopředu. Zpětně ji zapíše vedoucí.');
+  if (kk_doch_volno($od, $do, $uid)) kk_chyba('V těchto dnech už volno zadané máte – nejdřív ho zrušte.', 409);
+  $pozn = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['pozn'] ?? ''))), 0, 300);
+  $stav = $spravce || in_array($typ, KK_DOCH_VOLNO_HNED, true) ? 'schvaleno' : 'ceka';
+  $ted = kk_doch_ted();
+  kk_doch_db()->prepare("INSERT INTO kk_dochazka_volno (user_id, od, do_, typ, poznamka, stav, zdroj, zadal, vyridil, created_at, vyrizeno_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    ->execute([$uid, $od, $do, $typ, $pozn ?: null, $stav, $zdroj, $kdo, $spravce ? $kdo : null, $ted, $spravce ? $ted : null]);
+  $id = (int) kk_doch_db()->lastInsertId();
+  $jm = kk_doch_jmena();
+  if (!$spravce) kk_doch_zaznam(($jm[$uid] ?? $uid) . ' – ' . ($stav === 'ceka' ? 'žádá o ' : 'zadal(a) ') . mb_strtolower(kk_doch_volno_txt(['typ' => $typ, 'od' => $od, 'do' => $do])) . ($pozn ? ' („' . $pozn . '“)' : '') . ($zdroj === 'profil' ? ' – ve svém profilu' : ' – na píchačce'), $jm[$uid] ?? $uid);
+  return $id;
+}
+function kk_doch_volno_zrus($id, $uid, $kdo, $spravce) {
+  $s = kk_doch_db()->prepare("SELECT * FROM kk_dochazka_volno WHERE id = ?"); $s->execute([(int) $id]); $r = $s->fetch();
+  if (!$r || (!$spravce && $r['user_id'] !== $uid)) kk_chyba('Volno neexistuje.', 404);
+  if (!in_array($r['stav'], ['ceka', 'schvaleno'], true)) kk_chyba('Toto volno už neplatí.', 409);
+  if (!$spravce && $r['stav'] === 'schvaleno' && $r['do_'] < date('Y-m-d')) kk_chyba('Proběhlé volno zrušit nejde.', 409);
+  kk_doch_db()->prepare("UPDATE kk_dochazka_volno SET stav = 'zruseno', vyridil = ?, vyrizeno_at = ? WHERE id = ?")->execute([$kdo, kk_doch_ted(), (int) $id]);
+  $jm = kk_doch_jmena();
+  if (!$spravce) kk_doch_zaznam(($jm[$r['user_id']] ?? $r['user_id']) . ' – zrušil(a) ' . mb_strtolower(kk_doch_volno_txt($r + ['do' => $r['do_']])), $jm[$r['user_id']] ?? $r['user_id']);
+  return kk_doch_volno_ven(array_merge($r, ['stav' => 'zruseno']), $jm);
+}
+/* moje volno (píchačka, aplikace): od týdne zpět dál, bez zrušených */
+function kk_doch_moje_volno($uid) {
+  $s = kk_doch_db()->prepare("SELECT * FROM kk_dochazka_volno WHERE user_id = ? AND do_ >= ? AND stav <> 'zruseno' ORDER BY od LIMIT 40"); $s->execute([$uid, date('Y-m-d', strtotime('-7 days'))]);
+  $jm = kk_doch_jmena();
+  return array_map(function ($r) use ($jm) { return kk_doch_volno_ven($r, $jm); }, $s->fetchAll());
+}
+
+/* ---------------- změna PINu samotným člověkem (píchačka, po zadání starého PINu) ---------------- */
+function kk_doch_pin_slaby($p) { return (bool) (preg_match('/^(\d)\1{3}$/', $p) || strpos('0123456789', $p) !== false || strpos('9876543210', $p) !== false || preg_match('/^(19|20)\d\d$/', $p)); }
 
 /* =====================================================================
    ZAPOMENUTÝ ODCHOD
@@ -1151,6 +1246,9 @@ function kk_doch($A, $POST) {
   case 'doch_kiosk_moje':
   case 'doch_kiosk_zadost':
   case 'doch_kiosk_zadost_zrus':
+  case 'doch_kiosk_volno':
+  case 'doch_kiosk_volno_zrus':
+  case 'doch_kiosk_pin':
     if (!$POST) kk_chyba('POST', 405);
     $z = kk_doch_zarizeni();
     if (!$z) kk_chyba('Toto zařízení není povolené pro píchačku.', 403);
@@ -1161,6 +1259,20 @@ function kk_doch($A, $POST) {
     $nova = null;
     if ($A === 'doch_kiosk_zadost') $nova = kk_doch_zadost_podej($uid, $V, 'recepce');
     if ($A === 'doch_kiosk_zadost_zrus') kk_doch_zadost_zrus($uid, (int) ($V['id'] ?? 0));
+    if ($A === 'doch_kiosk_volno') $nova = kk_doch_volno_pridej($uid, $V, 'recepce', $uid, false);
+    if ($A === 'doch_kiosk_volno_zrus') kk_doch_volno_zrus((int) ($V['id'] ?? 0), $uid, $uid, false);
+    if ($A === 'doch_kiosk_pin') {
+      /* nový PIN: 4 číslice, ne příliš jednoduchý, jiný než dosavadní a než mají ostatní */
+      $pn = trim((string) ($V['novy'] ?? ''));
+      if (!preg_match('/^\d{4}$/', $pn)) kk_chyba('Nový PIN musí mít přesně 4 číslice.');
+      if ($pn === (string) ($V['pin'] ?? '')) kk_chyba('Nový PIN je stejný jako dosavadní.');
+      if (kk_doch_pin_slaby($pn)) kk_chyba('Tento PIN je moc jednoduchý (stejné číslice, řada nebo rok). Zvolte jiný.');
+      if (kk_doch_pin_obsazeny($pn, $uid)) kk_chyba('Tento PIN už má někdo jiný. Zvolte jiný.');
+      $db->prepare("UPDATE kk_users SET pin_hash = ?, pin_sifra = ? WHERE id = ?")->execute([password_hash($pn, PASSWORD_DEFAULT), kk_doch_pin_zasifruj($pn), $uid]);
+      $jmP = kk_doch_jmena()[$uid] ?? $uid;
+      kk_doch_zaznam($jmP . ' – změnil(a) si PIN na píchačce', $jmP);
+      kk_out(['ok' => true]);
+    }
     kk_out(kk_doch_moje_zadosti($uid, $nast) + ['nova' => $nova]);
 
   /* ---------- APLIKACE OBSLUHY: moje směny ---------- */
@@ -1181,9 +1293,47 @@ function kk_doch($A, $POST) {
     $pp = $db->prepare("SELECT pichani_profil FROM kk_users WHERE id = ?"); $pp->execute([$ja['id']]);
     $zap = kk_doch_zapomenuta($ja['id']);
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), $ja['id']);
-    kk_out(['mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
+    kk_out(['volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
       'zapomenuto' => $zap && !kk_doch_otevrena($ja['id']) ? ['den' => substr($zap['prichod'], 0, 10), 'prichod' => kk_doch_hm($zap['prichod']), 'navrh' => ($pk = kk_doch_plan_k($ja['id'], $zap['prichod'])) ? substr($pk['do'], 11, 5) : null] : null, 'tyden' => $tyd, 'mesicMin' => $mes,
       'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null] : null]);
+
+  /* volno z vlastního profilu (aplikace obsluhy) – jen kdo eviduje docházku */
+  case 'doch_moje_volno':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_musi();
+    $s = $db->prepare("SELECT eviduje_dochazku FROM kk_users WHERE id = ?"); $s->execute([$ja['id']]);
+    if (!(int) $s->fetchColumn()) kk_chyba('Docházku nemáte zapnutou.', 403);
+    kk_limit('dochvolno:' . $ja['id'], 30, 600);
+    if (($V['akce'] ?? '') === 'zrus') kk_doch_volno_zrus((int) ($V['id'] ?? 0), $ja['id'], $ja['id'], false);
+    else kk_doch_volno_pridej($ja['id'], $V, 'profil', $ja['id'], false);
+    kk_out(['ok' => true, 'volno' => kk_doch_moje_volno($ja['id'])]);
+
+  /* správce: přehled volna, zadání za někoho, schválení / zamítnutí, zrušení */
+  case 'doch_volno':
+    $ja = kk_doch_admin();
+    if ($POST) {
+      $akce = (string) ($V['akce'] ?? '');
+      if ($akce === 'pridat') {
+        $uid = (string) ($V['uid'] ?? ''); $L = kk_doch_lide(false);
+        if (!isset($L[$uid])) kk_chyba('Vyberte, o koho jde.');
+        $id = kk_doch_volno_pridej($uid, $V, 'admin', $ja['id'], true);
+        kk_out(['ok' => true, 'id' => $id]);
+      }
+      if ($akce === 'zrus') kk_out(['ok' => true, 'volno' => kk_doch_volno_zrus((int) ($V['id'] ?? 0), '', $ja['id'], true)]);
+      if ($akce === 'vyridit') {
+        if ($ja['role'] !== 'admin') kk_chyba('Volno schvaluje jen správce.', 403);
+        $s = $db->prepare("SELECT * FROM kk_dochazka_volno WHERE id = ?"); $s->execute([(int) ($V['id'] ?? 0)]); $r = $s->fetch();
+        if (!$r) kk_chyba('Volno neexistuje.', 404);
+        if ($r['stav'] !== 'ceka') kk_chyba('Už je vyřízené.', 409);
+        $odp = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['odpoved'] ?? ''))), 0, 300);
+        $db->prepare("UPDATE kk_dochazka_volno SET stav = ?, vyridil = ?, odpoved = ?, vyrizeno_at = ? WHERE id = ?")->execute([!empty($V['schvalit']) ? 'schvaleno' : 'zamitnuto', $ja['id'], $odp ?: null, kk_doch_ted(), (int) $r['id']]);
+        $s->execute([(int) $r['id']]);
+        kk_out(['ok' => true, 'volno' => kk_doch_volno_ven($s->fetch(), kk_doch_jmena()), 'pocet' => kk_doch_pocet_kontrol()]);
+      }
+      kk_chyba('Neznámá akce.');
+    }
+    $od = kk_doch_d($_GET['od'] ?? '') ?: date('Y-m-d'); $do = kk_doch_d($_GET['do'] ?? '') ?: date('Y-m-d', strtotime('+60 days'));
+    kk_out(['volno' => kk_doch_volno($od, $do), 'typy' => KK_DOCH_VOLNO_TYP]);
 
   /* ---------- PLNÁ ADMINISTRACE ---------- */
   case 'doch_dnes':
@@ -1212,7 +1362,7 @@ function kk_doch($A, $POST) {
     usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
     $kk = kk_doch_pocet_kontrol();
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+1 day')));
-    kk_out(['lide' => $o, 'plan' => $plan, 'profese' => kk_doch_profese(), 'tedMin' => (int) date('G') * 60 + (int) date('i'), 'demo' => kk_doch_demo_je(), 'dnesMin' => $dnesMin, 'dpp' => $D, 'kontrola' => $kk, 'zadosti' => kk_doch_zadosti_cekaji(), 'nast' => $nast, 'rok' => (int) date('Y'), 'mes' => (int) date('n'), 'zapomenute' => kk_doch_zapomenute($nast)]);
+    kk_out(['lide' => $o, 'plan' => $plan, 'profese' => kk_doch_profese(), 'tedMin' => (int) date('G') * 60 + (int) date('i'), 'demo' => kk_doch_demo_je(), 'dnesMin' => $dnesMin, 'dpp' => $D, 'kontrola' => $kk, 'zadosti' => kk_doch_zadosti_cekaji(), 'nast' => $nast, 'rok' => (int) date('Y'), 'mes' => (int) date('n'), 'zapomenute' => kk_doch_zapomenute($nast), 'volno' => kk_doch_volno(date('Y-m-d'), date('Y-m-d'))]);
 
   case 'doch_mesic':
     kk_doch_admin();
@@ -1298,7 +1448,8 @@ function kk_doch($A, $POST) {
     $s = $db->prepare("SELECT * FROM kk_dochazka_zadosti WHERE stav <> 'ceka' AND vyrizeno_at >= ? ORDER BY vyrizeno_at DESC, id DESC LIMIT 50"); $s->execute([date('Y-m-d H:i:s', strtotime('-30 days'))]);
     foreach ($s->fetchAll() as $z) $ZV[] = kk_doch_zadost_ven($z, $jm, $nast);
     $ja = kk_ja();
-    kk_out(['zaznamy' => $o, 'zadosti' => $ZC, 'vyrizene' => $ZV, 'smiSchvalit' => $ja && $ja['role'] === 'admin']);
+    $VC = []; foreach ($db->query("SELECT * FROM kk_dochazka_volno WHERE stav = 'ceka' ORDER BY od, id")->fetchAll() as $r) { $x = kk_doch_volno_ven($r, $jm); $x['smeny'] = array_map(function ($p) { return ['den' => $p['den'], 'od' => $p['od'], 'do' => $p['do']]; }, kk_doch_plan($r['od'], date('Y-m-d', strtotime('+1 day', strtotime($r['do_']))), $r['user_id'])); $VC[] = $x; }
+    kk_out(['zaznamy' => $o, 'zadosti' => $ZC, 'vyrizene' => $ZV, 'smiSchvalit' => $ja && $ja['role'] === 'admin', 'volno' => $VC, 'volnoDal' => kk_doch_volno(date('Y-m-d'), date('Y-m-d', strtotime('+60 days')), null, ['schvaleno'])]);
 
   /* počet čekajících věcí pro odznak v menu administrace */
   case 'doch_pocet':
@@ -1517,7 +1668,7 @@ function kk_doch($A, $POST) {
     $rok = (int) date('Y', $stred); $mes = (int) date('n', $stred); $dp = kk_doch_dpp($rok, $nast); $dm = kk_doch_dpp($rok, $nast, $mes); $D = [];
     foreach (kk_doch_lide(true) as $u) if ($u['uvazek'] === 'DPP') $D[] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'min' => $dp[$u['id']] ?? 0, 'mes' => $dm[$u['id']] ?? 0];
     usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
-    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok, 'mes' => $mes, 'profese' => kk_doch_profese(), 'sablony' => kk_doch_sablony(), 'konflikty' => kk_doch_konflikty($od, $do, $nast)]);
+    kk_out(['od' => $od, 'dny' => $dny, 'lide' => $L, 'plan' => $P, 'zaznamy' => $R, 'nast' => $nast, 'dpp' => $D, 'rok' => $rok, 'mes' => $mes, 'profese' => kk_doch_profese(), 'sablony' => kk_doch_sablony(), 'konflikty' => kk_doch_konflikty($od, $do, $nast), 'volno' => kk_doch_volno($od, date('Y-m-d', strtotime('-1 day', strtotime($do)))), 'volnoTypy' => KK_DOCH_VOLNO_TYP]);
 
   case 'doch_plan_uloz':
     if (!$POST) kk_chyba('POST', 405);

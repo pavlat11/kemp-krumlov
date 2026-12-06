@@ -115,8 +115,8 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
 
 /* ---------- PIN ---------- */
 function pinObr(u,hlaska,rz){if(u.bezPinu)return zprava('Nemáte nastavený PIN',u.jmeno+' zatím nemá PIN pro píchačku. Požádejte správce – nastaví ho v administraci (Uživatelé → Docházka).','err',u.jmeno);vyb=u;pin='';rezim=rz||'';casovac(30000);$('#pkpod').textContent=u.jmeno;
-  box.innerHTML='<div class="pk-pin'+(rezim?' upr':'')+'"><div class="pk-pl"><button type="button" class="pk-b gh" data-zpet>← Zpět na jména</button>'+avatar(u,'pk-av xl')+'<h1>'+esc(u.jmeno)+'</h1>'+(rezim?'<span class="pk-stit">Úprava docházky</span><p>Zadejte PIN – ukážou se vaše směny. Změny schvaluje správce.</p>':'<p>Zadejte svůj 4místný PIN</p>')+'<div class="pk-dots" aria-label="Zadáno 0 ze 4"><i></i><i></i><i></i><i></i></div><p class="pk-err" role="alert"'+(hlaska?'':' hidden')+'>'+esc(hlaska||'')+'</p>'+
-    (rezim?'<button type="button" class="pk-b gh pk-upb" data-rz="">← Jen píchnout příchod / odchod</button>':'<button type="button" class="pk-b gh pk-upb" data-rz="uprava">✎ Upravit moji docházku</button>')+'</div>'+
+  box.innerHTML='<div class="pk-pin'+(rezim?' upr':'')+'"><div class="pk-pl"><button type="button" class="pk-b gh" data-zpet>← Zpět na jména</button>'+avatar(u,'pk-av xl')+'<h1>'+esc(u.jmeno)+'</h1>'+(rezim?'<span class="pk-stit">Moje docházka</span><p>Zadejte PIN – ukážou se vaše směny, volno a změna PINu. Úpravy schvaluje správce.</p>':'<p>Zadejte svůj 4místný PIN</p>')+'<div class="pk-dots" aria-label="Zadáno 0 ze 4"><i></i><i></i><i></i><i></i></div><p class="pk-err" role="alert"'+(hlaska?'':' hidden')+'>'+esc(hlaska||'')+'</p>'+
+    (rezim?'<button type="button" class="pk-b gh pk-upb" data-rz="">← Jen píchnout příchod / odchod</button>':'<button type="button" class="pk-b gh pk-upb" data-rz="uprava">✎ Moje docházka, volno a PIN</button>')+'</div>'+
     '<div class="pk-kl">'+['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'?' aria-label="Smazat vše"':k==='⌫'?' aria-label="Smazat číslici"':'')+'>'+k+'</button>'}).join('')+'</div></div>';
   box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return jmena();if(t.hasAttribute('data-rz'))return pinObr(u,'',t.dataset.rz);if(t.dataset.k)klavesa(t.dataset.k)}}
 function tecky(){var d=box.querySelectorAll('.pk-dots i');[].forEach.call(d,function(x,i){x.className=i<pin.length?'on':''});var w=$('.pk-dots',box);if(w)w.setAttribute('aria-label','Zadáno '+pin.length+' ze 4')}
@@ -124,7 +124,7 @@ function klavesa(k){if(zamek||!vyb||!$('.pk-kl',box))return;casovac(30000);
   if(k==='C')pin='';else if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;
   tecky();var er=$('.pk-err',box);if(er&&pin.length)er.hidden=true;
   if(pin.length===4){if(rezim==='uprava')moje();else pichni({})}}
-document.addEventListener('keydown',function(e){if(!$('.pk-kl',box))return;if(/^\d$/.test(e.key))klavesa(e.key);else if(e.key==='Backspace')klavesa('⌫');else if(e.key==='Escape')jmena()});
+document.addEventListener('keydown',function(e){if(!$('.pk-kl',box)||$('.pk-pz',box))return;if(/^\d$/.test(e.key))klavesa(e.key);else if(e.key==='Backspace')klavesa('⌫');else if(e.key==='Escape')jmena()});
 
 function pichni(x){if(zamek)return;zamek=true;var u=vyb;
   req('doch_pichni',Object.assign({uid:u.id,pin:pin},x)).then(function(d){zamek=false;
@@ -193,8 +193,9 @@ function zadostRadek(z){var st=ZST[z.stav]||['',z.stav];
 function prehledUprav(u,hl){var d=UP;casovac(90000);$('#pkpod').textContent=u.jmeno+' · úprava docházky';
   var ceka=d.zadosti.filter(function(z){return z.stav==='ceka'}),star=d.zadosti.filter(function(z){return z.stav!=='ceka'}).slice(0,8);
   box.innerHTML='<div class="pk-up"><div class="pk-uh"><div>'+avatar(u,'pk-av')+'<span><b>'+esc(u.jmeno)+'</b><small>Úprava docházky · každou změnu musí schválit správce, do hodin se započítá až potom</small></span></div>'+
-    '<div class="pk-ua"><button type="button" class="pk-b" data-nova>+ Doplnit chybějící směnu</button><button type="button" class="pk-b pri" data-zpet>Hotovo</button></div></div>'+
+    '<div class="pk-ua"><button type="button" class="pk-b" data-nova>+ Doplnit chybějící směnu</button><button type="button" class="pk-b" data-volno>Volno / nemůžu</button><button type="button" class="pk-b" data-pinz>Změnit PIN</button><button type="button" class="pk-b pri" data-zpet>Hotovo</button></div></div>'+
     (hl?'<p class="pk-uok" role="status">'+esc(hl)+'</p>':'')+
+    ((d.volno||[]).length?'<section class="pk-us"><h2>Moje volno</h2><ul class="pk-zl">'+d.volno.map(volnoRadek).join('')+'</ul></section>':'')+
     (ceka.length?'<section class="pk-us"><h2>Čeká na schválení <span>'+ceka.length+'</span></h2><ul class="pk-zl">'+ceka.map(zadostRadek).join('')+'</ul></section>':'')+
     '<section class="pk-us"><h2>Moje směny <small>posledních '+d.dny+' dní</small></h2>'+(d.zaznamy.length?'<ul class="pk-sl">'+d.zaznamy.map(function(r,i){
       var st=r.bezi?'v práci':r.stav==='ke_kontrole'?(r.odchod?'ke kontrole':'chybí odchod'):r.stav==='schvaleno'?'schváleno':'';
@@ -204,10 +205,56 @@ function prehledUprav(u,hl){var d=UP;casovac(90000);$('#pkpod').textContent=u.jm
   box.onclick=function(e){var t=e.target.closest('button');if(!t)return;casovac(90000);
     if(t.hasAttribute('data-zpet'))return jmena();
     if(t.hasAttribute('data-nova'))return formular(u,null);
+    if(t.hasAttribute('data-volno'))return volnoForm(u);
+    if(t.hasAttribute('data-pinz'))return pinZmena(u,'',1);
+    if(t.dataset.vzrus){if(t.dataset.jiste!=='1'){t.dataset.jiste='1';t.textContent='Opravdu zrušit?';t.classList.add('dan');return}
+      if(zamek)return;zamek=true;t.disabled=true;
+      req('doch_kiosk_volno_zrus',{uid:u.id,pin:pin,id:+t.dataset.vzrus}).then(function(x){zamek=false;UP=x;prehledUprav(u,'Volno je zrušené.')}).catch(function(x){zamek=false;t.disabled=false;if(upChyba(x,u)!==null)return;prehledUprav(u);var p=$('.pk-uh',box);if(p)p.insertAdjacentHTML('afterend','<p class="pk-err" role="alert">'+esc(x.message)+'</p>')});return}
     if(t.dataset.opr)return formular(u,d.zaznamy[+t.dataset.opr]);
     if(t.dataset.zrus){if(t.dataset.jiste!=='1'){t.dataset.jiste='1';t.textContent='Opravdu stáhnout?';t.classList.add('dan');return}
       if(zamek)return;zamek=true;t.disabled=true;
       req('doch_kiosk_zadost_zrus',{uid:u.id,pin:pin,id:+t.dataset.zrus}).then(function(x){zamek=false;UP=x;prehledUprav(u,'Žádost je stažená.')}).catch(function(x){zamek=false;t.disabled=false;if(upChyba(x,u)!==null)return;prehledUprav(u);var p=$('.pk-uh',box);if(p)p.insertAdjacentHTML('afterend','<p class="pk-err" role="alert">'+esc(x.message)+'</p>')})}}}
+/* ---------- volno a nepřítomnost: dovolenou a „jiné“ schvaluje správce, nemoc a „nemůžu“ platí hned ---------- */
+var VST={ceka:['ceka','Čeká na schválení'],schvaleno:['ok','Platí'],zamitnuto:['ne','Zamítnuto']};
+var dnS=function(x){return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+function volnoRadek(v){var st=VST[v.stav]||['',v.stav];
+  return '<li class="pk-zd '+st[0]+'"><div><span class="pk-zs">'+st[1]+'</span><b>'+esc(v.typNazev)+' · '+(v.od===v.do?denT(v.od):denT(v.od)+' – '+denT(v.do))+'</b>'+(v.pozn?'<small>„'+esc(v.pozn)+'“</small>':'')+(v.stav==='zamitnuto'&&v.odpoved?'<small class="pk-zo">Správce: '+esc(v.odpoved)+'</small>':'')+'</div>'+
+    (v.stav!=='zamitnuto'&&v.do>=UP.dnes?'<button type="button" class="pk-b gh sm" data-vzrus="'+v.id+'">Zrušit</button>':'')+'</li>'}
+function volnoForm(u){var d=UP;casovac(120000);var T=d.volnoTypy||{},H=d.volnoHned||[],typ='';
+  var dnes=dtD(d.dnes),min=new Date(dnes);min.setDate(min.getDate()-7);
+  box.innerHTML='<form class="pk-uf" novalidate><h1>Volno / nemůžu</h1><p class="pk-ut">Vedoucí ho uvidí v rozpisu směn. Dovolenou schvaluje správce, nemoc a „nemůžu“ platí hned.</p>'+
+    '<fieldset><legend>Co to je</legend><div class="pk-uch pk-vt">'+Object.keys(T).map(function(k){return '<button type="button" data-vtyp="'+k+'">'+esc(T[k])+'<small>'+(H.indexOf(k)>=0?'platí hned':'schvaluje správce')+'</small></button>'}).join('')+'</div></fieldset>'+
+    '<div class="pk-u2"><label>Od<input type="date" name="od" value="'+d.dnes+'" min="'+dnS(min)+'" required></label><label>Do (včetně)<input type="date" name="do" value="'+d.dnes+'" min="'+dnS(min)+'" required></label></div>'+
+    '<label>Poznámka <small>(nepovinné)</small><input name="duv" maxlength="300" placeholder="např. jen dopoledne, svatba, lékař" autocomplete="off"></label>'+
+    '<p class="pk-err" role="alert" hidden></p><div class="pk-ua"><button type="button" class="pk-b gh" data-zpet>Zrušit</button><button class="pk-b pri">Odeslat</button></div></form>';
+  var f=$('form',box),er=$('.pk-err',box),chybaF=function(t){er.textContent=t;er.hidden=false};
+  f.addEventListener('input',function(){casovac(120000);if(f.do.value<f.od.value)f.do.value=f.od.value});
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;casovac(120000);
+    if(t.hasAttribute('data-zpet')){e.preventDefault();return prehledUprav(u)}
+    if(t.dataset.vtyp){e.preventDefault();typ=t.dataset.vtyp;$$('[data-vtyp]',f).forEach(function(b){b.classList.toggle('on',b===t)});er.hidden=true}};
+  f.onsubmit=function(e){e.preventDefault();er.hidden=true;
+    if(!typ)return chybaF('Vyberte, co to je (dovolená, nemoc…).');if(!f.od.value||!f.do.value)return chybaF('Vyberte dny.');
+    if(zamek)return;zamek=true;var b=$('.pk-b.pri',f);b.disabled=true;
+    req('doch_kiosk_volno',{uid:u.id,pin:pin,typ:typ,od:f.od.value,do:f.do.value,pozn:f.duv.value.trim()}).then(function(x){zamek=false;UP=x;prehledUprav(u,H.indexOf(typ)>=0?'Zapsáno. Vedoucí to uvidí v rozpisu směn.':'Žádost o volno je odeslaná. Správce ji schválí v administraci.')})
+      .catch(function(x){zamek=false;b.disabled=false;if(upChyba(x,u)!==null)return;chybaF(x.message)})}}
+
+/* ---------- změna PINu: nový PIN dvakrát na klávesnici ---------- */
+function pinZmena(u,prvni,krok,hl){casovac(60000);var n='';
+  box.innerHTML='<div class="pk-pin upr pk-pz"><div class="pk-pl"><button type="button" class="pk-b gh" data-zpet>← Zpět</button><span class="pk-stit">Změna PINu</span><h1>'+(krok===1?'Zadejte nový PIN':'Zadejte nový PIN ještě jednou')+'</h1><p>'+(krok===1?'4 číslice. Ne stejné číslice, řadu (1234) ani rok. PIN nesmí mít nikdo jiný.':'Pro kontrolu, že se nepřeklepl.')+'</p>'+
+    '<div class="pk-dots" aria-label="Zadáno 0 ze 4"><i></i><i></i><i></i><i></i></div><p class="pk-err" role="alert"'+(hl?'':' hidden')+'>'+esc(hl||'')+'</p></div>'+
+    '<div class="pk-kl">'+['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'?' aria-label="Smazat vše"':k==='⌫'?' aria-label="Smazat číslici"':'')+'>'+k+'</button>'}).join('')+'</div></div>';
+  var tk=function(){[].forEach.call(box.querySelectorAll('.pk-dots i'),function(x,i){x.className=i<n.length?'on':''})};
+  var hotovo2=function(){if(krok===1){if(n===pin)return pinZmena(u,'',1,'Nový PIN je stejný jako dosavadní.');return pinZmena(u,n,2)}
+    if(n!==prvni)return pinZmena(u,'',1,'PINy se neshodují. Zkuste to znovu.');
+    if(zamek)return;zamek=true;
+    req('doch_kiosk_pin',{uid:u.id,pin:pin,novy:n}).then(function(){zamek=false;pin=n;prehledUprav(u,'PIN je změněný. Od teď píchejte novým PINem.')})
+      .catch(function(x){zamek=false;if(x.kod===401||x.kod===423)return upChyba(x,u);pinZmena(u,'',1,x.message)})};
+  var kl=function(k){casovac(60000);if(k==='C')n='';else if(k==='⌫')n=n.slice(0,-1);else if(n.length<4)n+=k;tk();if(n.length===4)setTimeout(hotovo2,120)};
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-zpet'))return prehledUprav(u);if(t.dataset.k)kl(t.dataset.k)};
+  PINK=kl}
+var PINK=null;
+document.addEventListener('keydown',function(e){if(!PINK||!$('.pk-pz .pk-kl',box))return;if(/^\d$/.test(e.key))PINK(e.key);else if(e.key==='Backspace')PINK('⌫')});
+
 /* oprava jedné směny (r) nebo doplnění chybějící (r = null) */
 function formular(u,r){var d=UP;casovac(120000);
   var bezi=r&&r.bezi,dny=[];for(var i=0;i<=d.dny;i++){var x=dtD(d.dnes);x.setDate(x.getDate()-i);dny.push(x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()))}
