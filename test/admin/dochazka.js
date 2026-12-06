@@ -50,10 +50,13 @@ function admin(m,api){A=api;M=m;kriz(m);
   var t=(location.hash.split('/')[1]||'');if(/^(dnes|mesic|smeny|kontrola|nastaveni)$/.test(t))stav.tab=t;
   if(stav.tab==='nastaveni'&&ja().role!=='admin')stav.tab='dnes';
   m.innerHTML='<div class="ph"><div><h1>Docházka</h1><p>Píchačka na recepci: <a href="../dochazka/" target="_blank" rel="noopener"><b>'+esc(location.host+location.pathname.replace(/admin\/.*$/,'dochazka/'))+'</b></a> · Testovací verze</p></div>'+
-    '<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Měsíc'],['smeny','Směny'],['kontrola','Ke schválení'],['nastaveni','Nastavení']].filter(function(x){return x[0]!=='nastaveni'||ja().role==='admin'}).map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
+    '<label class="dh-fq dh-hq"'+(/^(dnes|mesic|smeny)$/.test(stav.tab)?'':' hidden')+'><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-hq value="'+esc(F.q)+'" placeholder="Hledat člověka" aria-label="Hledat člověka podle jména" autocomplete="off"></label>'+'<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Měsíc'],['smeny','Směny'],['kontrola','Ke schválení'],['nastaveni','Nastavení']].filter(function(x){return x[0]!=='nastaveni'||ja().role==='admin'}).map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
   m.addEventListener('click',function(e){if(e.defaultPrevented)return;var g=e.target.closest&&e.target.closest('.dh-dppc [data-tab-go]');if(!g)return;e.preventDefault();var tb=$('[data-tab="'+g.dataset.tabGo+'"]',m);if(tb)tb.click();scrollTo(0,0)});
-  $('.dh-tabs',m).addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(!b)return;stav.tab=b.dataset.tab;history.replaceState(null,'','#dochazka/'+stav.tab);$$('[data-tab]',m).forEach(function(x){x.setAttribute('aria-pressed',x===b)});kresli()});
+  $('.dh-tabs',m).addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(!b)return;stav.tab=b.dataset.tab;history.replaceState(null,'','#dochazka/'+stav.tab);$$('[data-tab]',m).forEach(function(x){x.setAttribute('aria-pressed',x===b)});var hq2=$('.dh-hq',m);if(hq2)hq2.hidden=!/^(dnes|mesic|smeny)$/.test(stav.tab);kresli()});
   filtrNapoj($('#dhb',m),function(b){if(FK)FK(b)});
+  var hq=$('[data-hq]',m),hqT=null;
+  hq.addEventListener('input',function(){F.q=hq.value;clearTimeout(hqT);hqT=setTimeout(function(){if(FK)FK($('#dhb',m))},180)});
+  hq.addEventListener('keydown',function(e){if(e.key==='Escape'&&hq.value){hq.value='';F.q='';if(FK)FK($('#dhb',m))}});
   return kresli()}
 function pocetKontrol(n){var c=$('#dhkk');if(c){c.hidden=!n;c.textContent=n||''}odznakNastav(n)}
 /* odznak u položky Docházka v menu administrace: kolik věcí čeká na schválení (záznamy + žádosti obsluhy) */
@@ -100,7 +103,7 @@ var fAktivni=function(){return !!(F.prf||F.uv||F.jp||F.q)};
 var FOPEN=false;
 function filtrHtml(o){var U={};(o.lide||[]).forEach(function(u){if(u.uvazek)U[u.uvazek]=1});var uv=Object.keys(U).sort();
   return '<button type="button" class="btn sm gh dh-ftg" data-ftg aria-expanded="'+FOPEN+'">Filtry'+(fAktivni()?' <b class="dh-knb">•</b>':'')+'</button><div class="dh-flt'+(FOPEN?' open':'')+'" role="search" aria-label="Filtry">'+
-    '<label class="dh-fq"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-f="q" value="'+esc(F.q)+'" placeholder="Hledat jméno" aria-label="Hledat jméno" autocomplete="off"></label>'+
+    
     (o.bezPrf?'':'<select class="inp" data-f="prf" aria-label="Profese"><option value="">Všechny profese</option>'+(o.prf||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===F.prf?' selected':'')+'>'+esc(x.nazev)+'</option>'}).join('')+'<option value="-"'+(F.prf==='-'?' selected':'')+'>Bez profese</option></select>')+
     '<select class="inp" data-f="uv" aria-label="Úvazek"><option value="">Všechny úvazky</option>'+uv.map(function(x){return '<option'+(x===F.uv?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>'+
     (o.bezJp?'':'<label class="dh-fjp"><input type="checkbox" data-f="jp"'+(F.jp?' checked':'')+'> Jen problémy</label>')+
@@ -111,7 +114,7 @@ function filtrNapoj(b,kresli){var t0=null;
     if(q){var n=$('[data-f="q"]',b);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}};
   b.addEventListener('input',function(e){var t=e.target;if(!t.dataset||t.dataset.f!=='q')return;F.q=t.value;clearTimeout(t0);t0=setTimeout(ok,180)});
   b.addEventListener('change',function(e){var t=e.target;if(!t.dataset||!t.dataset.f||t.dataset.f==='q')return;if(t.dataset.f==='jp')F.jp=t.checked;else F[t.dataset.f]=t.value;ok()});
-  b.addEventListener('click',function(e){var g=e.target.closest&&e.target.closest('[data-ftg]');if(g){FOPEN=!FOPEN;g.setAttribute('aria-expanded',FOPEN);var fl=$('.dh-flt',g.parentNode);if(fl)fl.classList.toggle('open',FOPEN);e.stopPropagation();return}var t=e.target.closest&&e.target.closest('[data-f0]');if(!t)return;e.stopPropagation();F={prf:'',uv:'',jp:false,q:''};ok()},true)}
+  b.addEventListener('click',function(e){var g=e.target.closest&&e.target.closest('[data-ftg]');if(g){FOPEN=!FOPEN;g.setAttribute('aria-expanded',FOPEN);var fl=$('.dh-flt',g.parentNode);if(fl)fl.classList.toggle('open',FOPEN);e.stopPropagation();return}var t=e.target.closest&&e.target.closest('[data-f0]');if(!t)return;e.stopPropagation();F={prf:'',uv:'',jp:false,q:''};var hq3=$('[data-hq]');if(hq3)hq3.value='';ok()},true)}
 var bezVysl='<div class="card dh-empty"><b>Filtru nic neodpovídá.</b><span>Zkuste jiné jméno nebo profesi.</span><button type="button" class="btn sm" data-f0>Zrušit filtry</button></div>';
 
 /* ---------------- DNES ---------------- */
