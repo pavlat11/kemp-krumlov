@@ -625,3 +625,13 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-ahl{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#e7f5ec;color:#1d6b3a;font-weight:600}
 .dh-al button.lnk{font:inherit;color:var(--deep2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .dh-zal{margin-bottom:10px}
+.dh-sdm{margin:6px 0 8px}.dh-sml{max-height:260px;overflow:auto}.dh-smv{margin:8px 0 0;font-weight:700;color:var(--deep,#1f4a37)}
+.dh-sd h3.dh-k{margin:16px 0 6px;font-size:15px}.dh-kp{margin:4px 0 0}
+.dh-kn{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:#e39a2a;color:#fff;font-size:12px;line-height:20px;text-align:center}
+.dh-kz{margin-left:8px;padding:1px 8px;border-radius:10px;background:#fff4d6;color:#8a5a00;font-style:normal;font-size:12px;font-weight:700}
+.dh-sdv{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.dh-sdv .dh-ozv{margin:4px 0 8px}
+.dh-sd .dh-ozl{max-height:34vh}
+.dh-spr{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.dh-spr summary{cursor:pointer;font-weight:700;padding:6px 0}
+.dh-sd .dh-db{margin-top:12px}
+/* Směny: řádek 1 = pohled a rozložení, řádek 2 = navigace vlevo a akce vpravo v pevném pořadí (… Sdílet a oznámit, Přidat směny, Tisk), řádek 3 = filtry */
+.dh-bar.dh-nav{margin-top:2px}
