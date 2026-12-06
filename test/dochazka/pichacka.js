@@ -311,3 +311,8 @@ function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskU
 clearInterval(obnovT);obnovT=setInterval(obnov,30000);
 nacti();
 })();
+
+/* tmavý / světlý režim (pamatuje se na zařízení) */
+(function(){var b=document.getElementById('pktema');if(!b)return;var de=document.documentElement;
+  var ukaz=function(){b.setAttribute('aria-pressed',de.getAttribute('data-tema')==='tma')};ukaz();
+  b.addEventListener('click',function(){var tma=de.getAttribute('data-tema')==='tma';if(tma)de.removeAttribute('data-tema');else de.setAttribute('data-tema','tma');try{localStorage.setItem('kk_pk_tema',tma?'':'tma')}catch(e){}ukaz()})})();

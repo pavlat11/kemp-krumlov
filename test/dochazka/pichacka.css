@@ -224,3 +224,27 @@ span.pk-av,.pk-uh span.pk-av,.pk-t span.pk-av{display:inline-flex!important;flex
 .pk-vp{display:inline-block;width:fit-content;align-self:flex-start;margin:4px 0 2px;padding:1px 8px;border-radius:6px;font-style:normal;font-size:13px;font-weight:700;color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,#fff)}
 .pk-zd.zr b{opacity:.65}
 .pk-zd.zr .pk-zo{color:#8f5208}
+
+/* ===== grafika: ukázka nenápadná, V práci výraznější, mobil, tmavý režim ===== */
+.pk-t .pk-uk{opacity:.4}
+.pk-sk .pk-t .pk-dl{font-size:17px}
+.pk-tema{margin-left:auto;margin-right:18px;width:46px;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#cfe4d8;display:grid;place-items:center}
+.pk-tema[aria-pressed="true"]{background:var(--sun);color:var(--deep);border-color:var(--sun)}
+@media(max-width:640px){
+  .pk-kl{gap:10px}.pk-kl button{height:clamp(84px,12vh,108px);font-size:36px}
+  .pk-b{width:100%}.pk-pin .pk-pl .pk-b.gh[data-zpet]{width:auto}
+  .pk-sk .pk-t .pk-uk{display:none}
+  .pk-tema{margin-right:10px}
+}
+html[data-tema="tma"]{color-scheme:dark;--bg:#0b1812;--line:#25382e;--mut:#9db4a6;--deep2:#e8f1ec;--ok:#5ac487;--pa:#f0a64a;--err:#ff8a80}
+html[data-tema="tma"] .pk-top{background:#050d09}
+html[data-tema="tma"] .pk-t,html[data-tema="tma"] .pk-sk.sm .pk-t,html[data-tema="tma"] .pk-sk.ost .pk-t,html[data-tema="tma"] .pk-kl button,html[data-tema="tma"] .pk-vb.pa{background:#14261d;color:#e8f1ec;border-color:#25382e}
+html[data-tema="tma"] .pk-sk.pr .pk-t{background:#12301f;border-color:#235a38}
+html[data-tema="tma"] .pk-sk.pr .pk-t.pauza{background:#33260f;border-color:#6b4a14}
+html[data-tema="tma"] .pk-kl button:active{background:#1d3629}
+html[data-tema="tma"] .pk-vb.pa{color:#f0c27a;background:#33260f}
+html[data-tema="tma"] .pk-b.gh,html[data-tema="tma"] .pk-upb{background:transparent;color:#e8f1ec;border-color:#35503f}
+html[data-tema="tma"] .pk-sk h2 span,html[data-tema="tma"] .pk-sk.pr h2 span{background:#1d3629;color:#cfe4d8}
+html[data-tema="tma"] .pk-msg,html[data-tema="tma"] .pk-ok,html[data-tema="tma"] .pk-pin,html[data-tema="tma"] h1{color:#e8f1ec}
+html[data-tema="tma"] .pk-t small,html[data-tema="tma"] .pk-sk .pk-t small.pk-sm{color:#9db4a6}
+@media(max-width:640px){.pk-hod small{display:none}.pk-tema{width:40px;height:40px}.pk-logo small{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
