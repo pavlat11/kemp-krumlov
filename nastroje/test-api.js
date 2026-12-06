@@ -257,6 +257,7 @@ function klient() {
     await uzaverka(obs);
     await zapomenutyAPlan(obs);
     await pinAVolno(obs, kio);
+    await vymenyAOznameni(obs, kio);
     y = await spr('doch_demo', { akce: 'smaz' });
     over(y.kod === 200, 'ukázková data docházky smazána', y.d);
   }
@@ -398,6 +399,90 @@ function klient() {
     for (const id of [v1, v3]) await spr('doch_volno', { akce: 'zrus', id });
     y = await spr('doch_plan&od=' + dd(20) + '&dny=1');
     for (const p of (y.d.plan || []).filter(p => p.uid === U)) await spr('doch_plan_smaz', { id: p.id });
+  }
+
+  /* výměna směn (nabídka → převzetí → schválení správcem) a upozornění na změny rozpisu */
+  async function vymenyAOznameni(obs, kio) {
+    console.log('== Docházka – výměna směn a upozornění na změny rozpisu');
+    const A = 'dhdemo6', B = 'dhdemo7', PA = '6931', PB = '7942', dnes = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Prague' }).slice(0, 10);
+    const dd = n => { const d = new Date(dnes + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    await spr('doch_pin', { id: A, pin: PA }); await spr('doch_pin', { id: B, pin: PB });
+    /* uvolnit dny +9 až +12 pro oba */
+    let y = await spr('doch_plan&od=' + dd(9) + '&dny=4');
+    for (const p of (y.d.plan || []).filter(p => p.uid === A || p.uid === B)) await spr('doch_plan_smaz', { id: p.id });
+    await spr('doch_plan_uloz', { id: 0, uid: A, smeny: [{ den: dd(10), od: '9:00', do: '17:00', profese: 'recepce' }] });
+    await spr('doch_plan_uloz', { id: 0, uid: B, smeny: [{ den: dd(11), od: '9:00', do: '17:00', profese: 'bar' }] });
+    y = await kio('doch_kiosk_moje', { uid: A, pin: PA });
+    const sm = ((y.d.vymeny || {}).smeny || []).find(p => p.den === dd(10));
+    over(y.kod === 200 && sm, 'na píchačce jsou moje budoucí směny pro výměnu', y.d.vymeny);
+    if (!sm) return;
+    y = await kio('doch_kiosk_vymena', { uid: A, pin: PA, akce: 'nabidni', plan: sm.id, pozn: 'CI svatba' });
+    const nab = (y.d.vymeny.smeny.find(p => p.id === sm.id) || {}).vymena;
+    over(y.kod === 200 && nab && nab.stav === 'nabidka', 'člověk nabídne směnu k výměně', y.d);
+    y = await kio('doch_kiosk_vymena', { uid: A, pin: PA, akce: 'nabidni', plan: sm.id });
+    over(y.kod === 409, 'stejnou směnu nejde nabídnout dvakrát', y.d);
+    y = await kio('doch_kiosk_vymena', { uid: A, pin: PA, akce: 'prevezmi', id: nab.id });
+    over(y.kod === 400, 'vlastní směnu převzít nejde', y.d);
+    /* B má volno v ten den → převzít nejde */
+    y = await spr('doch_volno', { akce: 'pridat', uid: B, typ: 'jine', od: dd(10), do: dd(10) });
+    const vb = y.d.id;
+    y = await kio('doch_kiosk_moje', { uid: B, pin: PB });
+    over((y.d.vymeny.nabidky || []).some(v => v.id === nab.id && /volno/.test(v.prekazka || '')), 'kolega vidí nabídku i proč si ji vzít nemůže', y.d.vymeny.nabidky);
+    y = await kio('doch_kiosk_vymena', { uid: B, pin: PB, akce: 'prevezmi', id: nab.id });
+    over(y.kod === 409 && /volno/.test(y.d.chyba || ''), 'kdo má ten den volno, směnu nepřevezme', y.d);
+    await spr('doch_volno', { akce: 'zrus', id: vb });
+    y = await kio('doch_kiosk_vymena', { uid: B, pin: PB, akce: 'prevezmi', id: nab.id });
+    over(y.kod === 200 && y.d.vymeny.moje.some(v => v.id === nab.id && v.stav === 'prevzato'), 'kolega směnu převezme – čeká na správce', y.d);
+    y = await spr('doch_kontrola');
+    over((y.d.vymeny || []).some(v => v.id === nab.id && v.stav === 'prevzato' && v.komu === B), 'správce vidí výměnu v Ke schválení', y.d.vymeny);
+    y = await spr('doch_pocet');
+    over(y.d.pocet >= 1, 'výměna je v počtu ke schválení', y.d);
+    y = await obs('doch_vymeny', { id: nab.id, schvalit: true });
+    over(y.kod === 403, 'obsluha nesmí výměnu schválit', y.d);
+    y = await spr('doch_vymeny', { id: nab.id, schvalit: true });
+    over(y.kod === 200 && y.d.vymena.stav === 'schvaleno', 'správce výměnu schválí jedním klikem', y.d);
+    y = await spr('doch_plan&od=' + dd(10) + '&dny=1');
+    over((y.d.plan || []).some(p => p.id === sm.id && p.uid === B), 'po schválení má směnu kolega', y.d.plan);
+    /* nabídka zmizí, když správce směnu smaže */
+    const smB = (y.d.plan || []).find(p => p.id === sm.id);
+    y = await kio('doch_kiosk_vymena', { uid: B, pin: PB, akce: 'nabidni', plan: smB.id });
+    const n2 = (y.d.vymeny.smeny.find(p => p.id === smB.id) || {}).vymena;
+    over(y.kod === 200 && n2, 'převzatou směnu jde zase nabídnout', y.d);
+    await spr('doch_plan_smaz', { id: smB.id });
+    y = await spr('doch_vymeny');
+    over((y.d.vymeny || []).some(v => v.id === n2.id && v.stav === 'zruseno'), 'smazáním směny se nabídka sama zruší', y.d.vymeny);
+    y = await spr('doch_plan&od=' + dd(11) + '&dny=1');
+    for (const p of (y.d.plan || []).filter(p => p.uid === B)) await spr('doch_plan_smaz', { id: p.id });
+    /* upozornění: obyčejný (ne ukázkový) člověk s e-mailem */
+    if (!uid) return;
+    y = await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', telefon: '12ab', upozorneni: 'sms' });
+    over(y.kod === 400, 'neplatný telefon server odmítne', y.d);
+    y = await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', telefon: '777 123 456', upozorneni: 'oboji' });
+    over(y.kod === 200 && y.d.lide.some(u => u.id === uid && u.telefon === '+420777123456' && u.upozorneni === 'oboji'), 'správce uloží telefon a způsob upozornění', y.d.lide && y.d.lide.find(u => u.id === uid));
+    await spr('doch_oznameni', { akce: 'oznacit' });
+    y = await spr('doch_oznameni');
+    over(y.kod === 200 && !(y.d.zmeny || []).some(z => z.uid === uid), 'po označení nejsou žádné změny k oznámení', y.d);
+    await spr('doch_plan_uloz', { id: 0, uid, smeny: [{ den: dd(27), od: '8:00', do: '14:00', profese: 'recepce' }, { den: dd(28), od: '8:00', do: '14:00' }] });
+    y = await spr('doch_oznameni');
+    let z = (y.d.zmeny || []).find(z => z.uid === uid);
+    over(z && z.pridano.length === 2 && z.sms === '+420777123456', 'nové směny jsou ve změnách k oznámení', y.d);
+    y = await spr('doch_plan&od=' + dd(27) + '&dny=2');
+    over(y.d.oznamit >= 1, 'Směny ukazují počet lidí se změnou', y.d.oznamit);
+    const P27 = (y.d.plan || []).filter(p => p.uid === uid);
+    await spr('doch_oznameni', { akce: 'poslat', uids: [uid] });
+    const p27 = P27.find(p => p.den === dd(27)), p28 = P27.find(p => p.den === dd(28));
+    await spr('doch_plan_uloz', { id: p27.id, uid, den: dd(27), od: '10:00', do: '16:00', profese: 'recepce' });
+    await spr('doch_plan_smaz', { id: p28.id });
+    y = await spr('doch_oznameni');
+    z = (y.d.zmeny || []).find(z => z.uid === uid);
+    over(z && z.zmeneno.length === 1 && /10:00–16:00/.test(z.zmeneno[0]) && z.zruseno.length === 1 && !z.pridano.length, 'po odeslání se hlásí jen nové změny (posun času, zrušení)', z);
+    y = await obs('doch_oznameni', { akce: 'poslat' });
+    over(y.kod === 403, 'obsluha nesmí rozesílat oznámení', y.d);
+    y = await spr('doch_oznameni', { akce: 'poslat', uids: [uid] });
+    over(y.kod === 200 && y.d.vysledek.lide === 1 && !(y.d.zmeny || []).some(z => z.uid === uid), 'odeslání změny vyřídí', y.d);
+    y = await spr('doch_plan&od=' + dd(27) + '&dny=2');
+    for (const p of (y.d.plan || []).filter(p => p.uid === uid)) await spr('doch_plan_smaz', { id: p.id });
+    await spr('doch_oznameni', { akce: 'oznacit', uids: [uid] });
   }
 
   /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */

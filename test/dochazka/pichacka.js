@@ -193,7 +193,7 @@ function zadostRadek(z){var st=ZST[z.stav]||['',z.stav];
 function prehledUprav(u,hl){var d=UP;casovac(90000);$('#pkpod').textContent=u.jmeno+' · úprava docházky';
   var ceka=d.zadosti.filter(function(z){return z.stav==='ceka'}),star=d.zadosti.filter(function(z){return z.stav!=='ceka'}).slice(0,8);
   box.innerHTML='<div class="pk-up"><div class="pk-uh"><div>'+avatar(u,'pk-av')+'<span><b>'+esc(u.jmeno)+'</b><small>Úprava docházky · každou změnu musí schválit správce, do hodin se započítá až potom</small></span></div>'+
-    '<div class="pk-ua"><button type="button" class="pk-b" data-nova>+ Doplnit chybějící směnu</button><button type="button" class="pk-b" data-volno>Volno / nemůžu</button><button type="button" class="pk-b" data-pinz>Změnit PIN</button><button type="button" class="pk-b pri" data-zpet>Hotovo</button></div></div>'+
+    '<div class="pk-ua"><button type="button" class="pk-b" data-nova>+ Doplnit chybějící směnu</button><button type="button" class="pk-b" data-volno>Volno / nemůžu</button><button type="button" class="pk-b" data-vym>Výměna směn'+(nVym(d)?' <i class="pk-vn">'+nVym(d)+'</i>':'')+'</button><button type="button" class="pk-b" data-pinz>Změnit PIN</button><button type="button" class="pk-b pri" data-zpet>Hotovo</button></div></div>'+
     (hl?'<p class="pk-uok" role="status">'+esc(hl)+'</p>':'')+
     ((d.volno||[]).length?'<section class="pk-us"><h2>Moje volno</h2><ul class="pk-zl">'+d.volno.map(volnoRadek).join('')+'</ul></section>':'')+
     (ceka.length?'<section class="pk-us"><h2>Čeká na schválení <span>'+ceka.length+'</span></h2><ul class="pk-zl">'+ceka.map(zadostRadek).join('')+'</ul></section>':'')+
@@ -206,6 +206,7 @@ function prehledUprav(u,hl){var d=UP;casovac(90000);$('#pkpod').textContent=u.jm
     if(t.hasAttribute('data-zpet'))return jmena();
     if(t.hasAttribute('data-nova'))return formular(u,null);
     if(t.hasAttribute('data-volno'))return volnoForm(u);
+    if(t.hasAttribute('data-vym'))return vymeny(u);
     if(t.hasAttribute('data-pinz'))return pinZmena(u,'',1);
     if(t.dataset.vzrus){if(t.dataset.jiste!=='1'){t.dataset.jiste='1';t.textContent='Opravdu zrušit?';t.classList.add('dan');return}
       if(zamek)return;zamek=true;t.disabled=true;
@@ -237,6 +238,29 @@ function volnoForm(u){var d=UP;casovac(120000);var T=d.volnoTypy||{},H=d.volnoHn
     if(zamek)return;zamek=true;var b=$('.pk-b.pri',f);b.disabled=true;
     req('doch_kiosk_volno',{uid:u.id,pin:pin,typ:typ,od:f.od.value,do:f.do.value,pozn:f.duv.value.trim()}).then(function(x){zamek=false;UP=x;prehledUprav(u,H.indexOf(typ)>=0?'Zapsáno. Vedoucí to uvidí v rozpisu směn.':'Žádost o volno je odeslaná. Správce ji schválí v administraci.')})
       .catch(function(x){zamek=false;b.disabled=false;if(upChyba(x,u)!==null)return;chybaF(x.message)})}}
+
+/* ---------- výměna směn: nabídnout svou směnu, vzít si cizí; platí až po schválení vedoucím ---------- */
+var nVym=function(d){var x=d.vymeny||{};return (x.nabidky||[]).filter(function(v){return !v.prekazka}).length};
+var smT=function(v){return denT(v.den)+' · '+v.od+' – '+v.do};
+function vymeny(u,hl,chyba){var d=UP,X=d.vymeny||{smeny:[],nabidky:[],moje:[]};casovac(120000);
+  var P=(X.moje||[]).filter(function(v){return v.komu===X.ja&&v.stav==='prevzato'}),H=(X.moje||[]).filter(function(v){return v.stav==='schvaleno'||v.stav==='zamitnuto'});
+  var prf=function(v){return v.profeseNazev?'<em class="pk-vp" style="--pc:'+esc(v.barva||'#888')+'">'+esc(v.profeseNazev)+'</em>':''};
+  box.innerHTML='<div class="pk-up"><div class="pk-uh"><div>'+avatar(u,'pk-av')+'<span><b>'+esc(u.jmeno)+'</b><small>Výměna směn · směna přejde na kolegu, až to schválí vedoucí</small></span></div>'+
+    '<div class="pk-ua"><button type="button" class="pk-b pri" data-zpet>Zpět</button></div></div>'+
+    (hl?'<p class="pk-uok" role="status">'+esc(hl)+'</p>':'')+(chyba?'<p class="pk-err" role="alert">'+esc(chyba)+'</p>':'')+
+    '<section class="pk-us"><h2>Směny k převzetí <span>'+X.nabidky.length+'</span></h2>'+(X.nabidky.length||P.length?'<ul class="pk-zl">'+
+      P.map(function(v){return '<li class="pk-zd ceka"><div><span class="pk-zs">Vezmete si ji – čeká na vedoucího</span><b>'+smT(v)+'</b>'+prf(v)+'<small>od: '+esc(v.jmeno)+'</small></div><button type="button" class="pk-b gh sm" data-vr="'+v.id+'">Vrátit</button></li>'}).join('')+
+      X.nabidky.map(function(v){return '<li class="pk-zd'+(v.prekazka?' zr':'')+'"><div><b>'+smT(v)+'</b>'+prf(v)+'<small>nabízí '+esc(v.jmeno)+(v.pozn?' – „'+esc(v.pozn)+'“':'')+'</small>'+(v.prekazka?'<small class="pk-zo">'+esc(v.prekazka)+'</small>':'')+'</div>'+(v.prekazka?'':'<button type="button" class="pk-b sm" data-vp="'+v.id+'">Vezmu si ji</button>')+'</li>'}).join('')+'</ul>':'<p class="pk-u0">Teď nikdo žádnou směnu nenabízí.</p>')+'</section>'+
+    '<section class="pk-us"><h2>Moje směny <small>na 14 dní</small></h2>'+(X.smeny.length?'<ul class="pk-zl">'+X.smeny.map(function(p){var v=p.vymena;
+      return '<li class="pk-zd'+(v?' ceka':'')+'"><div>'+(v?'<span class="pk-zs">'+(v.stav==='prevzato'?'Převezme '+esc(v.komuJmeno)+' – čeká na vedoucího':'Nabízíte k výměně')+'</span>':'')+'<b>'+smT(p)+'</b>'+prf(p)+'</div>'+
+        (v?'<button type="button" class="pk-b gh sm" data-vz="'+v.id+'">Stáhnout</button>':'<button type="button" class="pk-b sm" data-vn="'+p.id+'">Nabídnout</button>')+'</li>'}).join('')+'</ul>':'<p class="pk-u0">Na 14 dní nemáte žádnou směnu.</p>')+'</section>'+
+    (H.length?'<section class="pk-us"><h2>Vyřízené výměny</h2><ul class="pk-zl">'+H.map(function(v){var moje=v.uid===X.ja;return '<li class="pk-zd '+(v.stav==='schvaleno'?'ok':'ne')+'"><div><span class="pk-zs">'+(v.stav==='schvaleno'?'Schváleno':'Zamítnuto')+'</span><b>'+smT(v)+'</b><small>'+(moje?'převzal(a) '+esc(v.komuJmeno||''):'od '+esc(v.jmeno))+'</small></div></li>'}).join('')+'</ul></section>':'')+'</div>';
+  box.onclick=function(e){var t=e.target.closest('button');if(!t)return;casovac(120000);
+    if(t.hasAttribute('data-zpet'))return prehledUprav(u);
+    var body=t.dataset.vn?{akce:'nabidni',plan:+t.dataset.vn}:t.dataset.vz?{akce:'zrus',id:+t.dataset.vz}:t.dataset.vp?{akce:'prevezmi',id:+t.dataset.vp}:t.dataset.vr?{akce:'vrat',id:+t.dataset.vr}:null;if(!body)return;
+    if(t.dataset.jiste!=='1'){t.dataset.jiste='1';t.textContent={nabidni:'Opravdu nabídnout?',zrus:'Opravdu stáhnout?',prevezmi:'Opravdu vzít?',vrat:'Opravdu vrátit?'}[body.akce];t.classList.add(body.akce==='prevezmi'||body.akce==='nabidni'?'pri':'dan');return}
+    if(zamek)return;zamek=true;t.disabled=true;body.uid=u.id;body.pin=pin;
+    req('doch_kiosk_vymena',body).then(function(x){zamek=false;UP=x;vymeny(u,x.nova||'Hotovo.')}).catch(function(x){zamek=false;t.disabled=false;if(upChyba(x,u)!==null)return;vymeny(u,'',x.message)})}}
 
 /* ---------- změna PINu: nový PIN dvakrát na klávesnici ---------- */
 function pinZmena(u,prvni,krok,hl){casovac(60000);var n='';

@@ -218,3 +218,9 @@ span.pk-av,.pk-uh span.pk-av,.pk-t span.pk-av{display:inline-flex!important;flex
 .pk-vt button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:64px;border-radius:16px;padding:6px 18px;text-align:left}
 .pk-vt button small{font-size:13px;font-weight:500;opacity:.75}
 .pk-uf input[type=date]{font-size:22px}
+
+/* ---- výměna směn ---- */
+.pk-vn{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:#e39a2a;color:#fff;font-style:normal;font-size:14px;line-height:22px;text-align:center}
+.pk-vp{display:inline-block;width:fit-content;align-self:flex-start;margin:4px 0 2px;padding:1px 8px;border-radius:6px;font-style:normal;font-size:13px;font-weight:700;color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,#fff)}
+.pk-zd.zr b{opacity:.65}
+.pk-zd.zr .pk-zo{color:#8f5208}
