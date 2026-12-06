@@ -414,11 +414,16 @@ function uzaverka(m){var mo=+m.slice(5,7),y=m.slice(0,4),nz=MES[mo-1]+' '+y;
     var TP={bezi:['err','stále v práci'],zaznam:['warn','ke schválení'],zadost:['warn','žádost o úpravu']};
     var cM=S.reduce(function(a,x){return a+x.min},0),cK=S.reduce(function(a,x){return a+(x.kc||0)},0);
     dl.innerHTML='<form method="dialog" novalidate><div class="dh-dh"><div><h2 id="dhuz">'+(zav0?'Uzavřený měsíc':'Uzavřít měsíc')+' · '+nz+'</h2><p class="mut">'+(zav0?esc(uzStav(u)):'Po uzávěrce už hodiny nejdou měnit bez důvodu, který se zapíše do historie. Obsluha už nemůže posílat žádosti o úpravu.')+'</p></div><button type="button" class="btn ic gh" data-x aria-label="Zavřít">'+XZAV+'</button></div>'+
+      (function(){var k1=!d.konec?'cur':P.length?'cur':'ok',k2=zav0?'ok':(!d.konec||P.length)?'':'cur',k3=zav0?'ok':'';
+        var st=function(c,n,t,m){return '<li class="'+c+'"><i>'+(c==='ok'?'✓':n)+'</i><span><b>'+t+'</b><small>'+m+'</small></span></li>'};
+        return '<ol class="dh-stp">'+st(k1,1,'Vyřídit',!d.konec?'měsíc ještě neskončil':P.length?P.length+' '+skl(P.length,'věc čeká','věci čekají','věcí čeká'):'vše schváleno')+
+          st(k2,2,'Zkontrolovat',S.length+' '+skl(S.length,'člověk','lidé','lidí')+' · '+hd(cM)+' h')+st(k3,3,'Uzavřít',zav0?'uzavřeno':'zamkne měsíc')+'</ol>'})()+
       (zav0?'<p class="dh-vys ok"><b>Uzavřeno: '+S.length+' '+skl(S.length,'člověk','lidé','lidí')+' · '+hd(cM)+' h'+(cK?' · '+kc(cK):'')+'</b><span>Opravu jednotlivé směny uděláte i bez otevření – v okně směny napíšete důvod. Otevřít celý měsíc jde jen s důvodem.</span></p>'+
         (adm?'<label class="f">Proč měsíc otevíráte<input class="inp" name="duv" maxlength="300" autocomplete="off" placeholder="např. chybí směny z 30. 11."></label>':''):
        !d.konec?'<p class="dh-vys w"><b>Měsíc ještě neskončil</b><span>Uzavřít jde až po jeho konci.</span></p>':
        P.length?'<p class="dh-vys w"><b>Nejdřív vyřiďte '+P.length+' '+skl(P.length,'věc','věci','věcí')+'</b><span>Dokud něco čeká na schválení, měsíc nejde uzavřít.</span></p><ul class="dh-uzp">'+P.map(function(x){var t=TP[x.typ]||['',''];return '<li><span class="badge '+t[0]+'">'+t[1]+'</span><span><b>'+esc(x.jmeno)+'</b> · '+den(x.prichod)+' '+usek(x.prichod,x.odchod)+'</span>'+(x.typ!=='zadost'?'<button type="button" class="btn sm gh" data-zaz="'+x.id+'">Otevřít</button>':'<button type="button" class="btn sm gh" data-kk>Ke schválení</button>')+'</li>'}).join('')+'</ul>':
        '<p class="dh-vys ok"><b>Vše je schválené</b><span>'+S.length+' '+skl(S.length,'člověk','lidé','lidí')+' · '+hd(cM)+' h'+(cK?' · '+kc(cK):'')+'. Souhrn se uloží k uzávěrce.</span></p>')+
+      (S.length&&(zav0||(d.konec&&!P.length))?'<details class="dh-uzs"'+(zav0?'':' open')+'><summary>Souhrn podle lidí ('+S.length+')</summary><ul>'+S.map(function(x){return '<li><span>'+esc(x.jmeno)+'</span><b>'+hd(x.min)+' h'+(x.kc?' · '+kc(x.kc):'')+'</b></li>'}).join('')+'</ul></details>':'')+
       '<p class="err-msg" role="alert" hidden></p><div class="dh-db"><span style="flex:1"></span><button type="button" class="btn gh" data-x>Zavřít</button>'+
       (adm&&zav0?'<button type="submit" class="btn dan2" data-otev>Otevřít měsíc</button>':adm&&d.konec&&!P.length?'<button type="submit" class="btn pri" data-uz>Uzavřít '+esc(nz)+'</button>':'')+'</div></form>';
     document.body.appendChild(dl);var f=$('form',dl),er=$('.err-msg',dl),zav=function(){try{dl.close()}catch(e){}dl.remove()};
@@ -970,11 +975,33 @@ function kontrola(b){return get('doch_kontrola').then(function(d){var ZC=d.zados
     (VYN.length?'<details class="card dh-zh"><summary>Nabídnuté směny, které si zatím nikdo nevzal ('+VYN.length+')</summary><ul>'+VYN.map(function(v){return '<li><span class="badge">⇄</span><span><b>'+esc(v.jmeno)+'</b> '+esc(smT(v))+(v.pozn?'<small>„'+esc(v.pozn)+'“</small>':'')+'</span>'+(smi?'<button type="button" class="btn sm gh" data-vyz="'+v.id+'">Zrušit nabídku</button>':'')+'</li>'}).join('')+'</ul></details>':'')+
     (VD2.length?'<details class="card dh-zh"><summary>Schválené volno na 60 dní dopředu ('+VD2.length+')</summary><ul>'+VD2.map(function(v){return '<li><span class="badge ok">'+esc(VTYP[v.typ])+'</span><span><b>'+esc(v.jmeno)+'</b> '+vRozsah(v)+(v.pozn?'<small>„'+esc(v.pozn)+'“</small>':'')+'</span><button type="button" class="btn sm gh" data-vdet="'+v.id+'">Detail</button></li>'}).join('')+'</ul></details>':'')+
     (ZV.length?'<details class="card dh-zh"><summary>Vyřízené žádosti za 30 dní ('+ZV.length+')</summary><ul>'+ZV.map(vyrizenaHtml).join('')+'</ul></details>':'');
+  var GN={vym:'Výměny',volno:'Volno',zad:'Žádosti obsluhy',zaz:'Záznamy'},GC={},cur='zaz';
+  Array.prototype.forEach.call(b.children,function(el){if(el.tagName==='DETAILS'){cur=null;return}
+    if(el.tagName==='H2'){var tx=el.textContent;cur=/^Výměny/.test(tx)?'vym':/^Žádosti o volno/.test(tx)?'volno':/^Žádosti obsluhy/.test(tx)?'zad':'zaz'}
+    else if(cur==='zaz'&&el.classList.contains('dh-kk')&&el.querySelector('[data-zsch]'))cur='zad';
+    if(cur){el.dataset.grp=cur;if(el.classList.contains('dh-kk'))GC[cur]=(GC[cur]||0)+1}});
+  var bezP={vym:VYP.slice(),volno:VC.filter(function(v){return !(v.smeny&&v.smeny.length)}),zaz:d.zaznamy.filter(function(z){return z.odchod&&!z.navrh&&!z.probiha})},
+    nBez=bezP.vym.length+bezP.volno.length+bezP.zaz.length,fg=b.dataset.fg||'';
+  var typy=Object.keys(GC).filter(function(k){return GC[k]});
+  if(typy.length>1||(smi&&nBez)){var bar=document.createElement('div');bar.className='dh-ib';
+    bar.innerHTML='<div class="dh-ibc">'+(typy.length>1?'<button type="button" class="dh-chip'+(fg?'':' on')+'" data-fg="">Vše <b>'+typy.reduce(function(a,k){return a+GC[k]},0)+'</b></button>'+typy.map(function(k){return '<button type="button" class="dh-chip'+(fg===k?' on':'')+'" data-fg="'+k+'">'+GN[k]+' <b>'+GC[k]+'</b></button>'}).join(''):'')+'</div>'+
+      (smi&&nBez?'<button type="button" class="btn sm pri" data-vse>Schválit vše bez problému ('+nBez+')</button>':'');
+    b.insertBefore(bar,b.firstChild)}
+  var fgAplikuj=function(){$$('[data-grp]',b).forEach(function(el){el.hidden=!!fg&&el.dataset.grp!==fg});$$('[data-fg]',b).forEach(function(c){c.classList.toggle('on',c.dataset.fg===fg)})};fgAplikuj();
+  var vseSchval=function(){var sezn=[];bezP.vym.forEach(function(v){sezn.push({t:'Výměna '+v.jmeno+' → '+v.komuJmeno,f:function(){return post('doch_vymeny',{id:v.id,schvalit:true})}})});
+    bezP.volno.forEach(function(v){sezn.push({t:'Volno '+v.jmeno+' '+vRozsah(v),f:function(){return post('doch_volno',{akce:'vyridit',id:v.id,schvalit:true,odpoved:''})}})});
+    bezP.zaz.forEach(function(z){sezn.push({t:'Záznam '+z.jmeno+' '+den(z.prichod),f:function(){return post('doch_schval',{id:z.id})}})});
+    A.ptej('Schválit vše bez problému ('+sezn.length+' '+skl(sezn.length,'položka','položky','položek')+')?\n\nSchválí se výměny směn, volno bez naplánovaných směn a záznamy s doplněným odchodem. Žádosti obsluhy o úpravu a volno s kolizí zůstanou k ručnímu posouzení.\n\nZměna se zapíše do historie.',{ok:'Schválit vše'}).then(function(ok){if(!ok)return;var hotovo=0,chyb=0;
+      sezn.reduce(function(p,x){return p.then(function(){return x.f().then(function(){hotovo++},function(){chyb++})})},Promise.resolve()).then(function(){
+        try{KK.zaznam('Docházka','Hromadné schválení bez problému: '+hotovo+' z '+sezn.length+(chyb?' ('+chyb+' se nepodařilo)':'')+' – '+sezn.map(function(x){return x.t}).slice(0,8).join('; ')+(sezn.length>8?'…':''))}catch(e){}
+        A.toast('Schváleno '+hotovo+(chyb?', '+chyb+' se nepodařilo':'')+'.',chyb?1:0);kresli()})})};
   var vyrid=function(z,ok,odp,t){var sec=t.closest('section');$$('button',sec).forEach(function(x){x.disabled=true});
     post('doch_zadost_vyrid',{id:z.id,schvalit:ok,odpoved:odp||''}).then(function(){var N=z.navrh;
       try{KK.zaznam('Docházka',z.jmeno+' – '+(ok?'schválena':'zamítnuta')+' žádost č. '+z.id+' ('+(z.typ==='nova'?'doplnit směnu ':'úprava ')+den(N.prichod)+' '+usek(N.prichod,N.odchod||(z.puvodni&&z.puvodni.odchod))+')'+(odp?' – '+odp:''))}catch(e){}
       A.toast(ok?'Schváleno – změna je v docházce.':'Žádost zamítnuta.');kresli()}).catch(function(x){$$('button',sec).forEach(function(y){y.disabled=false});A.toast(x.message,1)})};
   b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
+    if(t.dataset.fg!==undefined){fg=t.dataset.fg;b.dataset.fg=fg;return fgAplikuj()}
+    if(t.hasAttribute('data-vse'))return vseSchval();
     var zid=t.dataset.zsch||t.dataset.zam,z=zid&&ZC.filter(function(x){return x.id===+zid})[0];
     if(z&&t.dataset.zsch)return vyrid(z,true,'',t);
     if(z&&t.dataset.zam)return zamitnout(z).then(function(odp){if(odp!==null)vyrid(z,false,odp,t)});

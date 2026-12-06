@@ -711,3 +711,22 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
   .ph .dh-tabs button{min-height:48px;padding:0 6px;font-size:13px;white-space:nowrap}
   #dhb{padding-bottom:84px}
 }
+
+/* ===== Ke schválení: schránka + uzávěrka ve 3 krocích ===== */
+[data-grp][hidden]{display:none!important}
+.dh-ib{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px}
+.dh-ibc{display:flex;gap:6px;flex-wrap:wrap}
+.dh-chip{border:1px solid var(--line,#d6dde3);background:var(--card,#fff);color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.dh-chip b{margin-left:4px;font-weight:700}
+.dh-chip.on{background:var(--tk,#1d4f7a);border-color:var(--tk,#1d4f7a);color:#fff}
+.dh-stp{list-style:none;display:flex;gap:8px;margin:0 0 14px;padding:0}
+.dh-stp li{flex:1;display:flex;gap:9px;align-items:center;padding:8px 10px;border:1px solid var(--line,#d6dde3);border-radius:10px;opacity:.7}
+.dh-stp li.cur{opacity:1;border-color:var(--tk,#1d4f7a);box-shadow:0 0 0 2px rgba(29,79,122,.15)}
+.dh-stp li.ok{opacity:1}
+.dh-stp i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#e6ebf0;color:#334;font-size:13px;font-weight:700;flex:none}
+.dh-stp li.cur i{background:var(--tk,#1d4f7a);color:#fff}
+.dh-stp li.ok i{background:#2e8b57;color:#fff}
+.dh-stp span{display:flex;flex-direction:column;min-width:0}.dh-stp small{color:#6b7782;font-size:12px}
+.dh-uzs{margin:10px 0}.dh-uzs ul{list-style:none;margin:6px 0 0;padding:0;max-height:200px;overflow:auto}
+.dh-uzs li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line,#e3e8ec)}
+@media(max-width:560px){.dh-stp{flex-direction:column}}
