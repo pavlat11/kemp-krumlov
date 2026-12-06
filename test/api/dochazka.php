@@ -2006,6 +2006,16 @@ function kk_doch($A, $POST) {
   case 'doch_plan_smaz':
     if (!$POST) kk_chyba('POST', 405);
     kk_doch_admin();
+    /* hromadně: směny vybraných lidí v rozsahu dnů od–do (rozpis; odpracovaná docházka se nemění) */
+    if (isset($V['lide'])) {
+      $od = kk_doch_d($V['od'] ?? ''); $do = kk_doch_d($V['do'] ?? '');
+      if (!$od || !$do || $do < $od || strtotime($do) - strtotime($od) > 62 * 86400) kk_chyba('Neplatné období.');
+      $ids = array_values(array_unique(array_filter(array_map('strval', (array) $V['lide']))));
+      if (!$ids) kk_chyba('Vyberte aspoň jednoho člověka.');
+      $in = implode(',', array_fill(0, count($ids), '?'));
+      $st = $db->prepare("DELETE FROM kk_dochazka_plan WHERE den >= ? AND den <= ? AND user_id IN ($in)"); $st->execute(array_merge([$od, $do], $ids));
+      kk_out(['ok' => true, 'pocet' => $st->rowCount()]);
+    }
     $db->prepare("DELETE FROM kk_dochazka_plan WHERE id = ?")->execute([(int) ($V['id'] ?? 0)]);
     kk_out(['ok' => true]);
 
