@@ -1850,3 +1850,27 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .rjr-o .inp[type=date]{width:auto;min-width:150px}.rjr-o small{flex:1 1 100%}
 /* karta rezervace: nenápadný řádek „z toho záloha … přijata“ pod dlaždicemi platby */
 .rr-pl .rr-zl{display:block;margin-top:4px;font-style:normal;font-size:11.5px;line-height:1.3;color:var(--mut);font-weight:500}
+/* ===== jedno tlačítko „Tisk“ + nabídka (tisk.js) – všude stejné ===== */
+.btn.tk-btn{gap:6px}.btn.tk-btn .tk-sip{margin-left:-2px;opacity:.7;transition:transform .15s}
+.btn.tk-btn[aria-expanded=true]{background:var(--deep2);color:#fff}.btn.tk-btn[aria-expanded=true] .tk-sip{transform:rotate(180deg)}
+.tk-ib[aria-expanded=true]{background:var(--deep2)!important;color:#fff!important}
+.tk-menu{position:fixed;z-index:10050;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -12px rgba(15,34,25,.35),0 2px 6px rgba(15,34,25,.08);padding:6px;font:14px/1.35 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--deep2);animation:tkIn .12s ease-out}
+@keyframes tkIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.tk-hl{padding:8px 10px 6px}.tk-hl b{display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}.tk-hl small{display:block;font-size:13px;color:var(--deep2);font-weight:600;margin-top:1px}
+.tk-po{display:grid;gap:2px}
+.tk-sk{padding:8px 10px 2px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);border-top:1px solid var(--line);margin-top:4px}
+.tk-po>.tk-sk:first-child{border-top:0;margin-top:0}
+.tk-it{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tk-it:hover,.tk-it:focus-visible,.tk-sel:focus-within{background:var(--bg);outline:none}
+.tk-it:disabled{opacity:.45;cursor:not-allowed}
+.tk-tx b{display:block;font-weight:700}.tk-tx small{display:block;font-size:12.5px;color:var(--mut);font-weight:500;margin-top:1px}
+.tk-ik{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;font-style:normal}
+.tk-f{font-style:normal;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.tk-fp{background:#e9eef4;color:#1d4f7a}.tk-fx{background:#e3f3e8;color:#1f6b3d}.tk-fc{background:#f3ede0;color:#7a5a17}
+.tk-sel{cursor:default}.tk-sel select{grid-column:2/4;min-height:38px;margin-top:2px}
+.tk-za{position:fixed;inset:0;z-index:10049;background:rgba(15,34,25,.35)}
+.tk-menu.tk-mob{left:0!important;right:0;bottom:0;top:auto!important;width:auto;max-width:none;max-height:85vh;border-radius:18px 18px 0 0;padding:8px 8px calc(12px + env(safe-area-inset-bottom));animation:tkUp .16s ease-out}
+.tk-mob .tk-it{padding:11px 10px}.tk-mob .tk-zr{width:100%;margin-top:8px}
+@keyframes tkUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.rlb-ex .btn.tk-btn{gap:6px}.rlb-ex .btn.tk-btn>span{display:inline}
+@media print{.tk-menu,.tk-za{display:none!important}}
