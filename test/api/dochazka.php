@@ -29,7 +29,7 @@ const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 
 const KK_DOCH_COOKIE = 'kkdoch';
 const KK_DOCH_NAST0 = ['pauzy' => false, 'penize' => true, 'uzavreni' => '23:00', 'zaokrouhleni' => 0, 'dppLimit' => 300, 'dppVarovani' => 270, 'dppMesic' => 0, 'tolerance' => 5,
   'odpocinek' => 11, 'rusnyPrijezdy' => 10, 'rusnyLode' => 20, 'obsazeni' => [], 'hlidatDpp' => true, 'hlidatPrekryv' => true,
-  'zapomenutyPo' => 60, 'zapomenutyMail' => true, 'oznamovat' => 'rucne'];   /* oznamovat: změny rozpisu lidem – rucne (tlačítko ve Směnách) / auto */   /* zapomenutý odchod: kolik minut po konci směny z rozpisu se ozvat (0 = nehlídat), poslat správci e-mail */   /* hlídání rozpisu: odpočinek mezi směnami (h, 0 = nehlídat), velký provoz (příjezdy+odjezdy / lodě), minimum lidí na profesi ve dny s velkým provozem */   /* dppMesic: měsíční limit hodin DPP, 0 = bez měsíčního limitu; tolerance: kolik minut po začátku směny je příchod ještě včas */
+  'zapomenutyPo' => 60, 'zapomenutyMail' => true, 'oznamovat' => 'rucne', 'narokDovolene' => 20, 'ucetniEmail' => ''];   /* oznamovat: změny rozpisu lidem – rucne (tlačítko ve Směnách) / auto */   /* zapomenutý odchod: kolik minut po konci směny z rozpisu se ozvat (0 = nehlídat), poslat správci e-mail */   /* hlídání rozpisu: odpočinek mezi směnami (h, 0 = nehlídat), velký provoz (příjezdy+odjezdy / lodě), minimum lidí na profesi ve dny s velkým provozem */   /* dppMesic: měsíční limit hodin DPP, 0 = bez měsíčního limitu; tolerance: kolik minut po začátku směny je příchod ještě včas */
 const KK_DOCH_UVAZKY = ['DPP', 'DPČ', 'HPP', 'OSVČ'];
 /* profese u směn v rozpisu (výchozí seznam; správce ho mění v Nastavení docházky, uloženo v kk_meta 'dochazka_profese') */
 const KK_DOCH_PROFESE0 = [
@@ -1864,6 +1864,8 @@ function kk_doch($A, $POST) {
       if (isset($V['obsazeni'])) { $M = kk_doch_profese_mapa(); $o = [];
         foreach ((array) $V['obsazeni'] as $k => $x) { if (!isset($M[$k])) continue; if (!is_numeric($x) || (int) $x != $x || $x < 0 || $x > 99) kk_chyba('Minimum lidí: celé číslo od 0 do 99.'); if ((int) $x) $o[$k] = (int) $x; }
         $n['obsazeni'] = $o; }
+      if (isset($V['narokDovolene'])) $n['narokDovolene'] = $cel('narokDovolene', 60, 'Nárok na dovolenou – dnů za rok');
+      if (isset($V['ucetniEmail'])) { $em = trim((string) $V['ucetniEmail']); if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) kk_chyba('E-mail účetní nevypadá správně.'); $n['ucetniEmail'] = mb_substr($em, 0, 120); }
       if (isset($V['zaokrouhleni'])) $n['zaokrouhleni'] = in_array((int) $V['zaokrouhleni'], [0, 5, 15], true) ? (int) $V['zaokrouhleni'] : 0;
       /* limit DPP: roční hodiny, varování od (h), měsíční limit (h, 0 = bez) */
       if (isset($V['dppLimit']) || isset($V['dppVarovani']) || isset($V['dppMesic'])) {
@@ -2123,6 +2125,27 @@ function kk_doch($A, $POST) {
     kk_out(['ok' => true, 'pocet' => $n]);
 
   /* ---------- uživatelé: docházková pole (jen správce) ---------- */
+  /* výplatní podklady e-mailem účetní (adresa je jen v nastavení, ne z požadavku; text tabulky skládá server z čísel) */
+  case 'doch_ucetni':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_spravce();
+    $em = trim((string) ($nast['ucetniEmail'] ?? ''));
+    if ($em === '' || !filter_var($em, FILTER_VALIDATE_EMAIL)) kk_chyba('Nejdřív v Nastavení zadejte e-mail účetní.');
+    $mes = (string) ($V['mesic'] ?? ''); if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes)) kk_chyba('Neplatný měsíc.');
+    $radky = array_slice((array) ($V['radky'] ?? []), 0, 300); if (!$radky) kk_chyba('Není co poslat.');
+    $pen = !empty($V['penize']); $h = function ($x) { return htmlspecialchars((string) $x, ENT_QUOTES, 'UTF-8'); };
+    $tr = ''; $txt = ''; $cm = 0; $ck = 0;
+    foreach ($radky as $r) { if (!is_array($r)) continue;
+      $min = max(0, (int) ($r['min'] ?? 0)); $kc = isset($r['kc']) && $r['kc'] !== null ? (int) $r['kc'] : null; $cm += $min; $ck += (int) $kc;
+      $hod = sprintf('%d:%02d', intdiv($min, 60), $min % 60); $jm = mb_substr((string) ($r['jmeno'] ?? ''), 0, 80);
+      $tr .= '<tr><td style="padding:4px 10px;border-bottom:1px solid #ddd">' . $h($jm) . '</td><td style="padding:4px 10px;border-bottom:1px solid #ddd">' . $h(mb_substr((string) ($r['uvazek'] ?? ''), 0, 20)) . '</td><td style="padding:4px 10px;border-bottom:1px solid #ddd;text-align:right">' . $hod . '</td>' . ($pen ? '<td style="padding:4px 10px;border-bottom:1px solid #ddd;text-align:right">' . ($kc !== null ? number_format($kc, 0, ',', ' ') . ' Kč' : '—') . '</td>' : '') . '</tr>';
+      $txt .= $jm . ' – ' . $hod . ' h' . ($pen && $kc !== null ? ' – ' . $kc . ' Kč' : '') . "\n"; }
+    $hodC = sprintf('%d:%02d', intdiv($cm, 60), $cm % 60); $pr = 'Výplatní podklady ' . $mes . ' – Kemp Krumlov';
+    $html = '<p>Dobrý den,<br>posíláme výplatní podklady za ' . $h($mes) . ($V['uzavreno'] ?? false ? ' (měsíc je uzavřený).' : ' (měsíc zatím není uzavřený, čísla se ještě mohou změnit).') . '</p><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px"><tr><th align="left" style="padding:4px 10px">Jméno</th><th align="left" style="padding:4px 10px">Úvazek</th><th style="padding:4px 10px">Hodin</th>' . ($pen ? '<th style="padding:4px 10px">Částka</th>' : '') . '</tr>' . $tr . '<tr><td style="padding:4px 10px"><b>Celkem</b></td><td></td><td style="padding:4px 10px;text-align:right"><b>' . $hodC . '</b></td>' . ($pen ? '<td style="padding:4px 10px;text-align:right"><b>' . number_format($ck, 0, ',', ' ') . ' Kč</b></td>' : '') . '</tr></table><p>Kemp Krumlov</p>';
+    kk_mail($em, $pr, $html, "Dobrý den,\nposíláme výplatní podklady za $mes.\n\n" . $txt . "\nCelkem: $hodC h" . ($pen ? ", $ck Kč" : '') . "\n");
+    kk_doch_zaznam('Výplatní podklady ' . $mes . ' odeslány e-mailem účetní (' . count($radky) . ' lidí, ' . $hodC . ' h)', $ja['jmeno'] ?? ($ja['id'] ?? ''));
+    kk_out(['ok' => true, 'komu' => $em]);
+
   case 'doch_uziv':
     kk_spravce();
     kk_out(['lide' => array_values(kk_doch_lide(false))]);
