@@ -484,6 +484,16 @@ function klient() {
     y = await spr('doch_plan&od=' + dd(27) + '&dny=2');
     for (const p of (y.d.plan || []).filter(p => p.uid === uid)) await spr('doch_plan_smaz', { id: p.id });
     await spr('doch_oznameni', { akce: 'oznacit', uids: [uid] });
+    /* člověk s rozpisem, ale bez evidence docházky, se v oznámení taky objeví (dřív zůstalo okno prázdné) */
+    await spr('doch_uziv_prava', { id: uid, eviduje: false, profil: false });
+    await spr('doch_plan_uloz', { id: 0, uid, smeny: [{ den: dd(29), od: '8:00', do: '14:00', profese: 'recepce' }] });
+    y = await spr('doch_oznameni');
+    z = (y.d.zmeny || []).find(z => z.uid === uid);
+    over(z && z.pridano.length === 1, 'člověk s rozpisem bez evidence docházky je v oznámení', y.d);
+    y = await spr('doch_plan&od=' + dd(29) + '&dny=1');
+    for (const p of (y.d.plan || []).filter(p => p.uid === uid)) await spr('doch_plan_smaz', { id: p.id });
+    await spr('doch_oznameni', { akce: 'oznacit', uids: [uid] });
+    await spr('doch_uziv_prava', { id: uid, eviduje: true, profil: false });
   }
 
   /* šablony směn, přetahování, kopie týdne, hlídání rozpisu, sdílení rozpisu bez citlivých údajů */

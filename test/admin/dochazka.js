@@ -648,7 +648,7 @@ function oznamit(){var dl=document.createElement('dialog');dl.className='dlg dh-
   var vyb=function(){return Z.filter(function(z){return VYB[z.uid]})};
   var tl=function(){var n=vyb().length,b1=$('[data-ozp]',dl),b2=$('[data-ozoz]',dl);b1.textContent=n?'Poslat ('+n+')':'Poslat';b1.disabled=!n;b2.disabled=!n};
   var kresli2=function(){var B=$('#dhozb',dl);
-    if(!Z.length){B.innerHTML='<div class="dh-oz0"><b>Všechny změny jsou oznámené.</b><span>Jakmile v rozpisu něco změníte, objeví se tady.'+(info.auto?' Zapnuté je automatické posílání – změny odejdou samy 30 minut po poslední úpravě.':'')+'</span></div>';tl();return}
+    if(!Z.length){B.innerHTML='<div class="dh-oz0"><b>Od posledního oznámení se v rozpisu nic nezměnilo.</b><span>Změny se počítají proti rozpisu, který byl naposledy oznámen. Po každé úpravě směny (i přesunu přetažením) se tady objeví.'+(info.auto?' Zapnuté je automatické posílání – změny odejdou samy 30 minut po poslední úpravě.':'')+'</span></div>';tl();return}
     B.innerHTML=(info.test?'<p class="dh-ozt">Testovací verze: e-maily jdou na adresu kempu.</p>':'')+
       '<label class="dh-ozv"><input type="checkbox" data-ozall'+(vyb().length===Z.length?' checked':'')+'> Vybrat všechny ('+Z.length+')</label><ul class="dh-ozl">'+Z.map(function(z){var bez=!z.email;
       return '<li'+(bez?' class="bez"':'')+'><label><input type="checkbox" data-ozu="'+esc(z.uid)+'"'+(VYB[z.uid]?' checked':'')+'><span><b>'+esc(z.jmeno)+'</b><small class="'+(bez?'w':'')+'">'+esc(kanal(z))+'</small></span></label><ul>'+
