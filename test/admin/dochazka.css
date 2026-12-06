@@ -633,3 +633,5 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-sd .dh-ozl{max-height:34vh}
 .dh-spr{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.dh-spr summary{cursor:pointer;font-weight:700;padding:6px 0}
 .dh-sd .dh-db{margin-top:12px}
+/* Směny: řádek 1 = pohled a rozložení, řádek 2 = navigace vlevo a akce vpravo v pevném pořadí (… Sdílet a oznámit, Přidat směny, Tisk), řádek 3 = filtry */
+.dh-bar.dh-nav{margin-top:2px}
