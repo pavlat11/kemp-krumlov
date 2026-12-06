@@ -2019,13 +2019,37 @@ function kk_doch($A, $POST) {
         if ($uid !== '') { $L = kk_doch_lide(false); if (!isset($L[$uid]) || !$L[$uid]['aktivni']) kk_chyba('Neznámý člověk.'); }
         $s = $db->prepare("SELECT id FROM kk_dochazka_sdileni WHERE zruseno_at IS NULL AND " . ($uid !== '' ? "user_id = ?" : "user_id IS NULL")); $s->execute($uid !== '' ? [$uid] : []);
         if (!$s->fetchColumn()) $db->prepare("INSERT INTO kk_dochazka_sdileni (token, user_id, vytvoril, created_at) VALUES (?, ?, ?, ?)")->execute([bin2hex(random_bytes(32)), $uid !== '' ? $uid : null, $ja['id'], kk_doch_ted()]);
+      } elseif ($akce === 'poslat') {
+        /* pošle vybraným lidem e-mailem odkaz na rozpis (osobní = jen jejich směny, tym = rozpis celého týmu); chybějící osobní odkaz se vytvoří */
+        $base = (string) ($V['base'] ?? ''); if (!preg_match('~^https?://[^\s"<>]+/dochazka/rozpis\.html$~', $base)) kk_chyba('Neplatná adresa rozpisu.');
+        $tym = ($V['typ'] ?? 'osobni') === 'tym'; $uids = is_array($V['uids'] ?? null) ? array_values(array_unique(array_map('strval', $V['uids']))) : [];
+        if (!$uids) kk_chyba('Vyberte, komu rozpis poslat.');
+        $L = kk_doch_lide(false); $K = []; foreach ($db->query("SELECT id, email FROM kk_users")->fetchAll() as $r) $K[$r['id']] = $r['email'];
+        $tok = function ($uid) use ($db, $ja) {
+          $s = $db->prepare("SELECT token FROM kk_dochazka_sdileni WHERE zruseno_at IS NULL AND " . ($uid !== '' ? "user_id = ?" : "user_id IS NULL")); $s->execute($uid !== '' ? [$uid] : []);
+          $t = $s->fetchColumn();
+          if (!$t) { $t = bin2hex(random_bytes(32)); $db->prepare("INSERT INTO kk_dochazka_sdileni (token, user_id, vytvoril, created_at) VALUES (?, ?, ?, ?)")->execute([$t, $uid !== '' ? $uid : null, $ja['id'], kk_doch_ted()]); }
+          return $t; };
+        $vys = ['email' => 0, 'bez' => [], 'chyby' => []]; $kom = [];
+        foreach ($uids as $uid) {
+          if (!isset($L[$uid]) || !$L[$uid]['aktivni']) continue;
+          $jmn = $L[$uid]['jmeno']; $em = filter_var((string) ($K[$uid] ?? ''), FILTER_VALIDATE_EMAIL) ? $K[$uid] : '';
+          if (!$em) { $vys['bez'][] = $jmn; continue; }
+          $url = $base . '?t=' . $tok($tym ? '' : $uid);
+          $txt = 'Dobrý den, ' . $jmn . ",\n\n" . ($tym ? 'tady je rozpis směn celého týmu' : 'tady je váš rozpis směn') . ":\n" . $url . "\n\nOdkaz funguje bez přihlášení, stačí ho otevřít v telefonu. Rozpis se v něm sám aktualizuje.\nKemp Krumlov";
+          $html = '<p>Dobrý den, ' . htmlspecialchars($jmn) . ',</p><p>' . ($tym ? 'tady je rozpis směn celého týmu' : 'tady je váš rozpis směn') . ':</p><p><a href="' . htmlspecialchars($url) . '">' . htmlspecialchars($url) . '</a></p><p>Odkaz funguje bez přihlášení, stačí ho otevřít v telefonu. Rozpis se v něm sám aktualizuje.<br>Kemp Krumlov</p>';
+          try { kk_mail($em, 'Rozpis směn', $html, $txt); $vys['email']++; $kom[] = $jmn; } catch (Throwable $e) { $vys['chyby'][] = $jmn . ': e-mail se nepodařilo poslat'; }
+        }
+        if ($kom) kk_doch_zaznam('Rozpis směn – odkaz poslán e-mailem (' . ($tym ? 'celý tým' : 'osobní') . '): ' . implode(', ', $kom), $ja['jmeno'] ?? '');
+        $posl = $vys;
       } else kk_chyba('Neznámá akce.');
     }
     $jm = kk_doch_jmena(); $o = [];
     foreach ($db->query("SELECT * FROM kk_dochazka_sdileni WHERE zruseno_at IS NULL ORDER BY user_id IS NOT NULL, id")->fetchAll() as $r)
       $o[] = ['id' => (int) $r['id'], 'token' => $r['token'], 'uid' => $r['user_id'], 'jmeno' => $r['user_id'] ? ($jm[$r['user_id']] ?? $r['user_id']) : null,
               'vytvoril' => $jm[$r['vytvoril']] ?? '', 'vytvoreno' => $r['created_at'], 'posledni' => $r['posledni']];
-    kk_out(['odkazy' => $o]);
+    $kont = []; foreach ($db->query("SELECT id, email FROM kk_users")->fetchAll() as $r) if (filter_var((string) $r['email'], FILTER_VALIDATE_EMAIL)) $kont[$r['id']] = $r['email'];
+    kk_out(['odkazy' => $o, 'kontakty' => $kont] + (isset($posl) ? ['vysledek' => $posl] : []));
 
   case 'doch_rozpis_sdil':
     /* veřejné: rozpis podle odkazu (bez přihlášení) – jen čtení */
