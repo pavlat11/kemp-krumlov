@@ -455,17 +455,18 @@ function klient() {
     for (const p of (y.d.plan || []).filter(p => p.uid === B)) await spr('doch_plan_smaz', { id: p.id });
     /* upozornění: obyčejný (ne ukázkový) člověk s e-mailem */
     if (!uid) return;
-    y = await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', telefon: '12ab', upozorneni: 'sms' });
-    over(y.kod === 400, 'neplatný telefon server odmítne', y.d);
-    y = await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', telefon: '777 123 456', upozorneni: 'oboji' });
-    over(y.kod === 200 && y.d.lide.some(u => u.id === uid && u.telefon === '+420777123456' && u.upozorneni === 'oboji'), 'správce uloží telefon a způsob upozornění', y.d.lide && y.d.lide.find(u => u.id === uid));
+    y = await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', upozorneni: 'sms' });
+    over(y.kod === 200 && y.d.lide.some(u => u.id === uid && u.upozorneni === 'email'), 'neznámý způsob upozornění se uloží jako e-mail (SMS už nejsou)', y.d.lide && y.d.lide.find(u => u.id === uid));
+    y = await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', upozorneni: 'ne' });
+    over(y.kod === 200 && y.d.lide.some(u => u.id === uid && u.upozorneni === 'ne'), 'správce uloží „neposílat“', y.d.lide && y.d.lide.find(u => u.id === uid));
+    await spr('doch_uziv_uloz', { id: uid, eviduje: true, profil: false, uvazek: 'DPP', sazba: '', upozorneni: 'email' });
     await spr('doch_oznameni', { akce: 'oznacit' });
     y = await spr('doch_oznameni');
     over(y.kod === 200 && !(y.d.zmeny || []).some(z => z.uid === uid), 'po označení nejsou žádné změny k oznámení', y.d);
     await spr('doch_plan_uloz', { id: 0, uid, smeny: [{ den: dd(27), od: '8:00', do: '14:00', profese: 'recepce' }, { den: dd(28), od: '8:00', do: '14:00' }] });
     y = await spr('doch_oznameni');
     let z = (y.d.zmeny || []).find(z => z.uid === uid);
-    over(z && z.pridano.length === 2 && z.sms === '+420777123456', 'nové směny jsou ve změnách k oznámení', y.d);
+    over(z && z.pridano.length === 2, 'nové směny jsou ve změnách k oznámení', y.d);
     y = await spr('doch_plan&od=' + dd(27) + '&dny=2');
     over(y.d.oznamit >= 1, 'Směny ukazují počet lidí se změnou', y.d.oznamit);
     const P27 = (y.d.plan || []).filter(p => p.uid === uid);
