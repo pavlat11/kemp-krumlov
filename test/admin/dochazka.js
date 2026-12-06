@@ -193,7 +193,7 @@ function dnesSloupce(d,S,bezPl,ostatni,fRadek,radek){
   return '<div class="dh-3 dh-4">'+sl('V práci','ok',vp,'Zatím nikdo nepíchl příchod.')+sl('Ještě přijde','plan',pr,'Podle rozpisu dnes už nikdo nepřijde.')+sl('Nedorazil(a)','ne',ne,'Všichni, kdo měli začít, dorazili.')+sl('Odešli','',od,'Dnes ještě nikdo neodešel.')+'</div>'}
 /* limit DPP (zobrazuje se pod rozpisem směn) */
 var DPPO=false;
-var PROB={};   /* id směny → co je s ní za problém (stav docházky, hlídání) – ukazuje editor směny */
+var PROB={},PROBS={};   /* id směny → co je s ní za problém (stav docházky, hlídání) – ukazuje editor směny */
 var probStav=function(s){return s&&(s.k==='ne'||s.k==='pozde')?s.t.charAt(0).toUpperCase()+s.t.slice(1):''};   /* panel Limit DPP ve Směnách rozbalený */
 function dppProbl(dpp,nast){if(!dpp||!dpp.length||nast.hlidatDpp===false)return -1;var var0=nast.dppVarovani*60,ml=(+nast.dppMesic||0)*60;
   return dpp.filter(function(x){return x.min>=var0||(ml&&x.mes!=null&&x.mes>=ml)}).length}
@@ -512,12 +512,12 @@ function smenyKresli(b,d,mes,zac,N,od){
     d.plan.forEach(function(p){var t=probStav(ST[p.id]);if(t&&UJ[p.uid])prsP({pl:p.id,den:p.den,text:UJ[p.uid]+' · '+den(p.den)+' '+p.od+'–'+p.do+': '+t.charAt(0).toLowerCase()+t.slice(1)})});
     KF.forEach(function(k){prsP({pl:(k.ids||[])[0]||null,den:k.den||'',text:k.text})});
     PRS.sort(function(a,c){return String(a.den||'9').localeCompare(String(c.den||'9'))});
-    PROB={};d.plan.forEach(function(p){var a=[],t=probStav(ST[p.id]);if(t)a.push(t);a=a.concat(KI[p.id]||[],KU[p.uid]||[],KD[p.den]&&(!p.profese||KD[p.den].some(function(x){return PM[p.profese]&&x.indexOf(PM[p.profese].nazev)>=0}))?KD[p.den]:[]);if(a.length)PROB[p.id]=a});
-    var Ls=d.lide.filter(function(u){return fJmeno(u)&&(fk0==null||d.plan.some(function(p){return p.uid===u.id&&(p.profese||'')===fk0}))&&(!F.jp||probl[u.id])});
+    PROB={};PROBS={};d.plan.forEach(function(p){var a=[],t=probStav(ST[p.id]);if(t)a.push(t);if(t||(KI[p.id]||[]).length)PROBS[p.id]=1;a=a.concat(KI[p.id]||[],KU[p.uid]||[],KD[p.den]&&(!p.profese||KD[p.den].some(function(x){return PM[p.profese]&&x.indexOf(PM[p.profese].nazev)>=0}))?KD[p.den]:[]);if(a.length)PROB[p.id]=a});
+    var Ls=d.lide.filter(function(u){return fJmeno(u)&&(fk0==null||d.plan.some(function(p){return p.uid===u.id&&(p.profese||'')===fk0}))&&(!F.jp||d.plan.some(function(p){return p.uid===u.id&&PROBS[p.id]&&(fk0==null||(p.profese||'')===fk0)}))});
     d.plan.forEach(function(p){if(fk0==null||(p.profese||'')===fk0)sumD[p.den]=(sumD[p.den]||0)+1});
     /* jeden řádek člověk × dny. fk = jen směny této profese (seskupení podle profese – profese patří ke směně, ne k člověku), null = všechny směny */
     var radekOs=function(u,fk){var sp=0,sr=0;
-      var td=dny.map(function(x){var k=u.id+'|'+x.s,pp=(P[k]||[]).filter(function(p){return fk==null||(p.profese||'')===fk}),rr=fk==null||pp.length?(R[k]||[]):[];
+      var td=dny.map(function(x){var k=u.id+'|'+x.s,pp=(P[k]||[]).filter(function(p){return (fk==null||(p.profese||'')===fk)&&(!F.jp||PROBS[p.id])}),rr=(fk==null||pp.length)&&(!F.jp||pp.length)?(R[k]||[]):[];
         pp.forEach(function(p){sp+=p.min});rr.forEach(function(z){if(z.pocita||(!z.odchod&&z.stav==='ok'))sr+=z.min});
         var vo=VD[k];
         var t='<td class="'+(x.we?'we ':'')+(x.dnes?'dn':'')+(pp.length||rr.length||vo?'':' e')+(vo?' vol':'')+'"><div class="dh-sc">'+(vo&&(fk==null||fk===fk0)?volnoChip(vo,mes):'')+pp.map(function(p){var s=ST[p.id],kf=KI[p.id],vy=(d.vymeny||{})[p.id];return '<button type="button" class="dh-ch st-'+s.k+(p.profese?' dh-chp':'')+(kf?' kf':'')+(vy?' vym':'')+'" data-pl="'+p.id+'"'+(p.profese?' style="--pc:'+esc(p.barva)+'"':'')+' title="'+esc(p.od+'–'+p.do+(p.poznamka?' · '+p.poznamka:'')+' · '+s.t+(vy?'\n⇄ '+(vy.stav==='prevzato'?'Výměna: převezme '+vy.komu+' – schvalte v Ke schválení':'Nabízí k výměně'):'')+(kf?'\n⚠ '+kf.join('\n⚠ '):''))+'">'+(kf?'<i class="dh-kfi" aria-label="Pozor">!</i>':'')+(vy?'<i class="dh-vymi" aria-label="'+(vy.stav==='prevzato'?'Výměna čeká na schválení':'Nabízí k výměně')+'">⇄</i>':'')+'<b>'+(mes?kratce(p.od)+'–'+kratce(p.do):p.od+'–'+p.do)+'</b>'+(!mes&&p.poznamka?'<small>'+esc(p.poznamka)+'</small>':'')+'</button>'}).join('')+
@@ -592,9 +592,9 @@ function denKresli(b,d){
     d.zaznamy.forEach(function(z){if(z.prichod.slice(0,10)===PDEN)(Rz[z.uid]=Rz[z.uid]||[]).push(z)});
     var mnt=function(t){var a=t.split(':');return +a[0]*60+(+a[1])},raz=RAZ;
     var ST={};d.plan.forEach(function(p){ST[p.id]=stavSm(p,(Rz[p.uid]||[]).map(function(z){return zMin(z,PDEN)}),tedDen(PDEN))});
-    PROB={};d.plan.forEach(function(p){var a=[],t=probStav(ST[p.id]);if(t)a.push(t);(d.konflikty||[]).forEach(function(k){if((k.ids||[]).indexOf(p.id)>=0||(k.typ==='dpp'&&k.uid===p.uid))a.push(k.text)});if(a.length)PROB[p.id]=a});
+    PROB={};PROBS={};d.plan.forEach(function(p){var a=[],t=probStav(ST[p.id]);if(t)a.push(t);if(t)PROBS[p.id]=1;(d.konflikty||[]).forEach(function(k){if((k.ids||[]).indexOf(p.id)>=0)PROBS[p.id]=1;if((k.ids||[]).indexOf(p.id)>=0||(k.typ==='dpp'&&k.uid===p.uid))a.push(k.text)});if(a.length)PROB[p.id]=a});
     var P0=d.plan.filter(function(p){return p.den===PDEN&&U[p.uid]});
-    var P=P0.filter(function(p){var k=ST[p.id].k;return fJmeno(U[p.uid])&&(!F.prf||(F.prf==='-'?!p.profese:p.profese===F.prf))&&(!F.jp||k==='ne'||k==='pozde')});
+    var P=P0.filter(function(p){var k=ST[p.id].k;return fJmeno(U[p.uid])&&(!F.prf||(F.prf==='-'?!p.profese:p.profese===F.prf))&&(!F.jp||PROBS[p.id])});
     var ip=function(p){return p.profese&&PI[p.profese]!=null?PI[p.profese]:999};
     P.sort(function(a,c){return (raz==='profese'?ip(a)-ip(c):0)||(raz==='cas'?mnt(a.od)-mnt(c.od):0)||U[a.uid].jmeno.localeCompare(U[c.uid].jmeno,'cs')||mnt(a.od)-mnt(c.od)});
     var G=[];if(raz==='profese')P.forEach(function(p){var k=p.profese||'';if(!G.length||G[G.length-1].k!==k)G.push({k:k,L:[]});G[G.length-1].L.push(p)});else G=[{k:null,L:P}];
