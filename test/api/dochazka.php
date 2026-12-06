@@ -2111,6 +2111,12 @@ function kk_doch($A, $POST) {
     $n = 0; $uz = 0; $vo = 0; $ted = kk_doch_ted();
     $s = $db->prepare("SELECT * FROM kk_dochazka_plan WHERE den >= ? AND den < ?"); $s->execute([$z, date('Y-m-d', strtotime('+7 days', strtotime($z)))]);
     $zdroj = $s->fetchAll();
+    /* volitelně jen vybraní lidé */
+    if (array_key_exists('lide', $V)) {
+      $vyb = array_flip(array_filter(array_map('strval', (array) $V['lide'])));
+      if (!$vyb) kk_chyba('Vyberte aspoň jednoho člověka.');
+      $zdroj = array_values(array_filter($zdroj, function ($r) use ($vyb) { return isset($vyb[$r['user_id']]); }));
+    }
     for ($w = 0; $w < $tydnu; $w++) {
       $na1 = date('Y-m-d', strtotime('+' . (7 * $w) . ' days', strtotime($na)));
       if ($na1 === $z) continue;

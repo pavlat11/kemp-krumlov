@@ -744,3 +744,6 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-lkb{grid-column:1/-1;height:6px;border-radius:3px;background:#e6ebf0;overflow:hidden}.dh-lkb i{display:block;height:100%;background:var(--tk,#1d4f7a)}
 .dh-lka{display:flex;gap:8px;margin-top:auto}
 html[data-tema="tma"] .dh-lkb{background:#2a3a46}
+
+/* Kopírovat týden: výběr lidí */
+.dh-kl{margin:10px 0 4px}.dh-kl .dh-sml{max-height:240px;overflow:auto;margin-top:6px}
