@@ -699,5 +699,15 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-ptm .dh-sc{padding:3px 2px}
 
 /* hledání člověka nahoře v Docházce (platí pro Dnes, Měsíc i Směny) */
-.ph .dh-hq{margin-left:auto}.ph .dh-hq .inp{padding-left:32px;width:160px;min-height:44px}.ph .dh-hq[hidden]{display:none}
+.ph .dh-hq{margin-left:auto}.ph .dh-hq .inp{padding-left:32px;width:190px;min-height:44px}.ph .dh-hq[hidden]{display:none}
 @media(max-width:700px){.ph .dh-hq{margin-left:0;width:100%}.ph .dh-hq .inp{width:100%}}
+
+/* ===== správa A: rychlé akce na kartě v Dnes, mobilní spodní lišta záložek ===== */
+.dh-kc .dh-qa{grid-column:2 / -1;justify-self:start;margin-top:4px;min-height:30px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:var(--deep2);cursor:pointer}
+.dh-kc .dh-qa:hover{background:#faf8f3;border-color:#cfd6d0}.dh-kc .dh-qa.pri{background:var(--sun,#f4a64a);border-color:var(--sun,#f4a64a);color:#0f2219}
+.dh-kc .dh-qa:disabled{opacity:.5}
+@media(max-width:700px){
+  .ph .dh-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;margin:0;border-radius:18px 18px 0 0;border:0;border-top:1px solid var(--line);background:#fff;box-shadow:0 -6px 18px rgba(15,34,25,.12);padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;overflow-x:auto}
+  .ph .dh-tabs button{min-height:48px;padding:0 6px;font-size:13px;white-space:nowrap}
+  #dhb{padding-bottom:84px}
+}

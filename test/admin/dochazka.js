@@ -50,7 +50,7 @@ function admin(m,api){A=api;M=m;kriz(m);
   var t=(location.hash.split('/')[1]||'');if(/^(dnes|mesic|smeny|kontrola|nastaveni)$/.test(t))stav.tab=t;
   if(stav.tab==='nastaveni'&&ja().role!=='admin')stav.tab='dnes';
   m.innerHTML='<div class="ph"><div><h1>Docházka</h1><p>Píchačka na recepci: <a href="../dochazka/" target="_blank" rel="noopener"><b>'+esc(location.host+location.pathname.replace(/admin\/.*$/,'dochazka/'))+'</b></a> · Testovací verze</p></div>'+
-    '<label class="dh-fq dh-hq"'+(/^(dnes|mesic|smeny)$/.test(stav.tab)?'':' hidden')+'><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-hq value="'+esc(F.q)+'" placeholder="Hledat člověka" aria-label="Hledat člověka podle jména" autocomplete="off"></label>'+'<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Měsíc'],['smeny','Směny'],['kontrola','Ke schválení'],['nastaveni','Nastavení']].filter(function(x){return x[0]!=='nastaveni'||ja().role==='admin'}).map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
+    '<label class="dh-fq dh-hq"'+(/^(dnes|mesic|smeny)$/.test(stav.tab)?'':' hidden')+'><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-hq value="'+esc(F.q)+'" placeholder="Hledat člověka" aria-label="Hledat člověka podle jména" autocomplete="off"></label>'+'<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Výkazy'],['smeny','Směny'],['kontrola','Ke schválení'],['nastaveni','Nastavení']].filter(function(x){return x[0]!=='nastaveni'||ja().role==='admin'}).map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
   m.addEventListener('click',function(e){if(e.defaultPrevented)return;var g=e.target.closest&&e.target.closest('.dh-dppc [data-tab-go]');if(!g)return;e.preventDefault();var tb=$('[data-tab="'+g.dataset.tabGo+'"]',m);if(tb)tb.click();scrollTo(0,0)});
   $('.dh-tabs',m).addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(!b)return;stav.tab=b.dataset.tab;history.replaceState(null,'','#dochazka/'+stav.tab);$$('[data-tab]',m).forEach(function(x){x.setAttribute('aria-pressed',x===b)});var hq2=$('.dh-hq',m);if(hq2)hq2.hidden=!/^(dnes|mesic|smeny)$/.test(stav.tab);kresli()});
   filtrNapoj($('#dhb',m),function(b){if(FK)FK(b)});
@@ -152,7 +152,7 @@ function dnesKresli(b){var d=DN,L=d.lide,PL={},tedM=d.tedMin!=null?d.tedMin:(fun
     var pill=s?s.t:(x.Z.some(function(z){return z.do==null})?'v práci bez směny':'odpracováno bez směny');
     /* ve sloupcích Podle stavu je stav v nadpisu sloupce – štítek jen když říká něco navíc */
     if(stv&&s){if(k==='ne')pill=pill.replace(/^nedorazil\(a\),\s*/,'');else if(k!=='pozde')pill=''}
-    return '<li class="dh-kc st-'+k+'"'+(zid?' data-zaz="'+zid+'"':' data-pich="'+esc(u.id)+'"')+' tabindex="0" role="button" title="'+esc(u.jmeno+(det.length?' · '+det.join(' · '):'')+(pill?' · '+pill:''))+'">'+avatar(u)+'<span class="dh-kt"><span class="dh-kn"><b>'+esc(u.jmeno)+'</b></span><small class="dh-km">'+(u.uvazek?'<i class="dh-uvs">'+esc(u.uvazek)+'</i> ':'')+esc(det.join(' · '))+'</small></span>'+(pill?'<span class="dh-st st-'+k+'">'+esc(pill)+'</span>':'')+'</li>'};
+    return '<li class="dh-kc st-'+k+'"'+(zid?' data-zaz="'+zid+'"':' data-pich="'+esc(u.id)+'"')+' tabindex="0" role="button" title="'+esc(u.jmeno+(det.length?' · '+det.join(' · '):'')+(pill?' · '+pill:''))+'">'+avatar(u)+'<span class="dh-kt"><span class="dh-kn"><b>'+esc(u.jmeno)+'</b></span><small class="dh-km">'+(u.uvazek?'<i class="dh-uvs">'+esc(u.uvazek)+'</i> ':'')+esc(det.join(' · '))+'</small></span>'+(pill?'<span class="dh-st st-'+k+'">'+esc(pill)+'</span>':'')+((u.stav==='prace'||u.stav==='pauza')?'<button type="button" class="dh-qa" data-qa="'+esc(u.id)+'" title="Zapsat odchod s aktuálním časem">Odchod teď</button>':(s&&s.k==='ne'?'<button type="button" class="dh-qa pri" data-qa="'+esc(u.id)+'" title="Zapsat příchod s aktuálním časem">Příchod teď</button>':''))+'</li>'};
   var R=S.filter(fRadek),B=bezPl.map(function(x){return {u:x.u,Z:x.Z,s:null,p:null}}).filter(function(x){return !F.prf&&!F.jp&&fRadek(x)});
   var dl=function(t,cls,n,k,pop){return '<button type="button" class="dh-tile '+cls+'" data-dtf="'+k+'" aria-pressed="'+(DNF===k)+'"><b>'+n+'</b><span>'+t+'</span>'+(pop?'<small>'+pop+'</small>':'')+'</button>'};
   var h=zapomHtml(d.zapomenute)+((d.volno||[]).length?'<p class="dh-vdn"><b>Dnes volno:</b> '+d.volno.map(function(v){return '<button type="button" class="dh-vol t-'+esc(v.typ)+(v.stav==='ceka'?' ceka':'')+'" data-vol2="'+v.id+'">'+esc(v.jmeno.replace(/\s*\(ukázka\)$/,''))+' · '+esc(VTYP[v.typ].toLowerCase())+(v.stav==='ceka'?' ?':'')+'</button>'}).join(' ')+'</p>':'')+(d.kontrola?'<button type="button" class="dh-ban" data-tab-go="kontrola"><b>'+d.kontrola+'</b> '+(d.kontrola===1?'záznam čeká':'záznamy čekají')+' na schválení'+(d.zadosti?' (z toho '+d.zadosti+' '+(d.zadosti===1?'žádost':d.zadosti<5?'žádosti':'žádostí')+' obsluhy o úpravu)':'')+' <span>Otevřít ›</span></button>':'')+
@@ -181,6 +181,7 @@ function dnesKresli(b){var d=DN,L=d.lide,PL={},tedM=d.tedMin!=null?d.tedMin:(fun
     if(t.dataset.tabGo){e.preventDefault();var tb=$('[data-tab="'+t.dataset.tabGo+'"]',M);if(tb)tb.click();return}
     if(t.dataset.dtf!=null){DNF=DNF===t.dataset.dtf?'':t.dataset.dtf;return dnesKresli(b)}
     if(t.dataset.dv){DNESV=t.dataset.dv;try{localStorage.setItem('kk_doch_dnes',DNESV)}catch(x){}return dnesKresli(b)}
+    if(t.dataset.qa){e.preventDefault();e.stopPropagation();t.disabled=true;return pridat({uid:t.dataset.qa,hned:true})}
     if(t.hasAttribute('data-novy'))return pridat({});
     if(t.dataset.demo)return demo(t.dataset.demo);
     if(t.dataset.zaz)return editor(+t.dataset.zaz);
@@ -516,6 +517,10 @@ function smenyKresli(b,d,mes,zac,N,od){
     var PRS=[],prsV={},prsP=function(o){if(prsV[o.text])return;prsV[o.text]=1;PRS.push(o)};
     d.plan.forEach(function(p){var t=probStav(ST[p.id]);if(t&&UJ[p.uid])prsP({pl:p.id,den:p.den,text:UJ[p.uid]+' · '+den(p.den)+' '+p.od+'–'+p.do+': '+t.charAt(0).toLowerCase()+t.slice(1)})});
     KF.forEach(function(k){prsP({pl:(k.ids||[])[0]||null,den:k.den||'',text:k.text})});
+    if(!mes){var TM={};d.plan.forEach(function(p){TM[p.uid]=(TM[p.uid]||0)+p.min});
+      d.lide.forEach(function(u){var m=TM[u.id];if(!m)return;var h=m/60,hh=(Math.round(h*10)/10).toString().replace('.',',');
+        if(h>48)prsP({pl:null,den:'',text:u.jmeno.replace(/\s*\(ukázka\)$/,'')+': '+hh+' h v týdnu – nad 48 h (limit zákoníku práce)'});
+        else if(h>40&&u.uvazek==='HPP')prsP({pl:null,den:'',text:u.jmeno.replace(/\s*\(ukázka\)$/,'')+': '+hh+' h v týdnu – přesčas nad 40 h'})})}
     PRS.sort(function(a,c){return String(a.den||'9').localeCompare(String(c.den||'9'))});
     PROB={};PROBS={};d.plan.forEach(function(p){var a=[],t=probStav(ST[p.id]);if(t)a.push(t);if(t||(KI[p.id]||[]).length)PROBS[p.id]=1;a=a.concat(KI[p.id]||[],KU[p.uid]||[],KD[p.den]&&(!p.profese||KD[p.den].some(function(x){return PM[p.profese]&&x.indexOf(PM[p.profese].nazev)>=0}))?KD[p.den]:[]);if(a.length)PROB[p.id]=a});
     var Ls=d.lide.filter(function(u){return fJmeno(u)&&(fk0==null||d.plan.some(function(p){return p.uid===u.id&&(p.profese||'')===fk0}))&&(!F.jp||d.plan.some(function(p){return p.uid===u.id&&PROBS[p.id]&&(fk0==null||(p.profese||'')===fk0)}))});
@@ -1109,7 +1114,7 @@ function pridat(o){o=o||{};
   get('doch_dnes').then(function(d){
     var PL={};(d.plan||[]).forEach(function(p){(PL[p.uid]=PL[p.uid]||[]).push(p)});
     var L=d.lide.slice().sort(function(a,c){var v=function(x){return x.stav==='prace'?0:PL[x.id]?1:2};return v(a)-v(c)||a.jmeno.localeCompare(c.jmeno,'cs')});
-    var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-pr';dl.setAttribute('aria-labelledby','dhpr');
+    var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-pr';dl.setAttribute('aria-labelledby','dhpr');if(o.hned)dl.style.opacity=0;
     document.body.appendChild(dl);
     var zav=function(){try{dl.close()}catch(e){}dl.remove()};
     var seznam=function(){
@@ -1134,7 +1139,7 @@ function pridat(o){o=o||{};
           s.innerHTML=zm?'<b>Čas je změněný – záznam půjde ke schválení</b><span>Aktuálně je '+cas0t+(f.den.value!==den0?' dne '+den(den0):'')+', zapisujete '+(f.cas.value?esc(String(+f.cas.value.slice(0,2))+':'+f.cas.value.slice(3)):'?')+(f.den.value!==den0&&f.den.value?' dne '+den(f.den.value):'')+'. Do hodin se započítá až po schválení v záložce Ke schválení.</span>':
             '<b>Zapíše se aktuální čas '+cas0t+'</b><span>Hned se počítá do hodin. Když čas změníte, záznam půjde ke schválení.</span>';
           ok.textContent=(od?'Zapsat odchod':'Zapsat příchod')+(zm?' ke schválení':'');ok.classList.toggle('dh-okw',zm)};
-        f.addEventListener('input',stavTxt);stavTxt();
+        f.addEventListener('input',stavTxt);stavTxt();if(o.hned){setTimeout(function(){if(f.requestSubmit)f.requestSubmit();else ok.click()},30)}
         f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;
           if(!f.den.value||!f.cas.value){er.textContent='Vyplňte den a čas.';er.hidden=false;return}
           var zm=zmena(),kdo=(ja().jmeno||'administrace'),dt=f.den.value+' '+f.cas.value;
@@ -1143,7 +1148,7 @@ function pridat(o){o=o||{};
             {id:0,uid:x.id,prichod:dt,odchod:'',pauzy:[],poznamka:pozn,keSchvaleni:zm};
           $$('button',dl).forEach(function(b){b.disabled=true});
           post('doch_uloz',body).then(function(){zav();A.toast((od?'Odchod':'Příchod')+' '+x.jmeno.split(' ')[0]+' zapsán'+(zm?' – čeká na schválení.':'.'));kresli()})
-            .catch(function(y){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=y.message;er.hidden=false})});
+            .catch(function(y){dl.style.opacity=1;$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=y.message;er.hidden=false})});
         f.cas.focus()}).catch(function(y){A.toast(y.message,1)})};
     dl.addEventListener('click',function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(!t)return;
       if(t.hasAttribute('data-x'))return zav();
