@@ -185,7 +185,7 @@ var denNav=function(){var dz=den===DNES(),d=D(den);return '<div class="ob-den" r
    '<button type="button" class="ob-den-t'+(dz?' dnes':'')+'" data-den="0"'+(dz?' aria-current="date"':' title="Zpět na dnešek"')+'><b>'+(dz?'Dnes':DNY[d.getDay()].replace(/^./,function(c){return c.toUpperCase()}))+'</b><span>'+(dz?DNY[d.getDay()]+' ':'')+kr(den)+' '+den.slice(0,4)+'</span></button>'+
    '<button type="button" class="ob-ic" data-den="1" aria-label="Další den">'+sv(IK.vpred,20)+'</button>'+(dz?'':'<button type="button" class="ob-dnes" data-den="0">Dnes</button>')+'</div>'};
 var hl=function(nad,sek,bezDne,filtr,akce){var M=moduly(),dz=den===DNES(),d=D(den);
-  return '<header class="ob-top">'+(sek&&M.length>1?'<a class="ob-ic ob-zpet" href="#o" aria-label="Zpět na přehled">'+sv(IK.zpet,22)+'</a>':'')+
+  return '<header class="ob-top'+(akce?' s-akce':'')+'">'+(sek&&M.length>1?'<a class="ob-ic ob-zpet" href="#o" aria-label="Zpět na přehled">'+sv(IK.zpet,22)+'</a>':'')+
    '<div class="ob-tt">'+(sek?'':'<span class="ob-kick">Kemp Krumlov · obsluha</span>')+'<h1>'+nad+'</h1></div>'+
    (akce?'<div class="ob-ha">'+akce+'</div>':'')+(sek?KKTisk.btn({kde:'ob',ikona:1,cls:'ob-ic ob-pr'}):'')+
    ((KK.auth.meSync()||{}).dochazka&&window.KKD?'<a class="ob-cas" href="#o/dochazka" data-obcas hidden aria-label="V práci – otevřít docházku"><i></i><b></b></a>':'')+
