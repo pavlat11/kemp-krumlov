@@ -57,11 +57,17 @@ function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
 function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textContent='Ťukněte na své jméno';if(!D||!D.zarizeni)return;
   var L=D.lide,P=D.plan||[],dn=D.dnes||'',U={};L.forEach(function(u){U[u.id]=u});
   var PD=D.planDnes||P;var dnesP=function(u){return PD.filter(function(p){return p.den===dn&&p.uid===u.id})};
+  /* v práci: pruh průběhu směny (od příchodu do konce směny) a pod ním do kdy / končí za / přes čas */
+  var mnT=function(t){var a=String(t||'0:0').split(':');return +a[0]*60+(+a[1]||0)};
+  var osa=function(u,pp){var a=mnT(u.od),t=a+Math.max(0,Math.round(u.min||0)),p=pp.filter(function(q){var o=mnT(q.od),c=mnT(q.do);if(c<=o)c+=1440;return a>=o-180&&a<c})[0]||pp[0],c=mnT(p.do);if(c<=mnT(p.od))c+=1440;
+    var zb=c-t,po=Math.max(0,Math.min(100,Math.round((t-a)/Math.max(1,c-a)*100)));
+    var tx=zb<0?'přes čas '+hm(-zb):zb<=60?'končí za '+Math.max(0,zb)+' min':'směna '+p.od+'–'+p.do;
+    return '<span class="pk-osa'+(zb<0?' w':'')+'"><i style="width:'+po+'%"></i></span><small class="pk-sm">'+esc(tx)+'</small>'};
   var tl=function(u){var i=L.indexOf(u),pp=dnesP(u),sm=pp.map(function(p){return p.od+'–'+p.do}).join(', ');
     /* karta: jméno na jeden řádek, pod ním stav (v práci: od kdy + jak dlouho tučně), pod tím směna */
     var st=u.blok?esc('zablokováno do '+u.blok):u.stav==='prace'?'od '+esc(u.od)+' <span class="pk-dl">'+esc(hm(u.min))+'</span>':u.stav==='pauza'?esc('pauza od '+u.pauzaOd):sm?esc('směna '+sm):'dnes bez směny';
     var jn=u.jmeno;
-    return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'" data-n="'+esc(bezD(u.jmeno))+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')&&sm?'<small class="pk-sm">směna '+esc(sm)+'</small>':'')+'</span></button>'};
+    return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'" data-n="'+esc(bezD(u.jmeno))+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')&&sm?osa(u,pp):'')+'</span></button>'};
   var G=[['V práci','pr',L.filter(function(u){return u.stav==='prace'||u.stav==='pauza'})],['Dnes má směnu','sm',L.filter(function(u){return u.stav==='mimo'&&dnesP(u).length})],['Ostatní','ost',L.filter(function(u){return u.stav==='mimo'&&!dnesP(u).length})]];
   var skup=G.filter(function(g){return g[2].length||g[1]==='pr'}).map(function(g){return '<section class="pk-sk '+g[1]+'"><h2>'+g[0]+' <span>'+g[2].length+'</span></h2>'+(g[2].length?'<div class="pk-g">'+g[2].map(tl).join('')+'</div>':'<p class="pk-sk0">Zatím nikdo nepíchl příchod.</p>')+'</section>'}).join('');
   /* rozpis na 7 dní: tabulka lidé × dny jako „kříž“ – hlavička s dny i sloupec se jmény zůstávají při posouvání na místě.

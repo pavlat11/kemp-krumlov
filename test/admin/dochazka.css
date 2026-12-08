@@ -787,3 +787,6 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
   .dh-vpo{min-height:28px;padding:0 8px;font-size:12px}
   .dh-vpc{font-size:11.5px}
 }
+/* celé jméno v kartě V práci (zalomí se, štítek úvazku za ním) */
+.dh-vpn{flex-wrap:wrap;row-gap:2px}
+.dh-vpn b{white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
