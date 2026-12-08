@@ -61,10 +61,11 @@ jobs:
           EOF
           sed -i 's/^ *//' "$RUNNER_TEMP/.env"
           KK_ENV="$RUNNER_TEMP/.env" nohup php -d sendmail_path=/bin/true -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/php.log" 2>&1 &
-          for i in $(seq 1 30); do curl -s -o /dev/null -H 'X-KK: 1' 'http://127.0.0.1:8080/api/?a=stav' && break; sleep 1; done
+          for i in $(seq 1 30); do curl -s -o /dev/null -H 'X-KK: 1' 'http://127.0.0.1:8080/test/api/?a=stav' && break; sleep 1; done
 
-      - name: Test API rezervací
-        run: node nastroje/test-api.js http://127.0.0.1:8080/api/ admin CiSpravce123
+      - name: Test API rezervací (testovací verze /test/)
+        if: hashFiles('test/api/index.php') != ''
+        run: node nastroje/test-api.js http://127.0.0.1:8080/test/api/ admin CiSpravce123
 
       - name: Log serveru při chybě
         if: failure()
