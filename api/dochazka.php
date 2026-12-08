@@ -1658,7 +1658,7 @@ function kk_doch($A, $POST) {
     usort($D, function ($a, $b) { return $b['min'] - $a['min']; });
     $kk = kk_doch_pocet_kontrol();
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+1 day')));
-    kk_out(['lide' => $o, 'plan' => $plan, 'profese' => kk_doch_profese(), 'tedMin' => (int) date('G') * 60 + (int) date('i'), 'demo' => kk_doch_demo_je(), 'dnesMin' => $dnesMin, 'dpp' => $D, 'kontrola' => $kk, 'zadosti' => kk_doch_zadosti_cekaji(), 'nast' => $nast, 'rok' => (int) date('Y'), 'mes' => (int) date('n'), 'zapomenute' => kk_doch_zapomenute($nast), 'volno' => kk_doch_volno(date('Y-m-d'), date('Y-m-d'))]);
+    kk_out(['lide' => $o, 'plan' => $plan, 'profese' => kk_doch_profese(), 'tedMin' => (int) date('G') * 60 + (int) date('i'), 'dnesMin' => $dnesMin, 'dpp' => $D, 'kontrola' => $kk, 'zadosti' => kk_doch_zadosti_cekaji(), 'nast' => $nast, 'rok' => (int) date('Y'), 'mes' => (int) date('n'), 'zapomenute' => kk_doch_zapomenute($nast), 'volno' => kk_doch_volno(date('Y-m-d'), date('Y-m-d'))]);
 
   case 'doch_mesic':
     kk_doch_admin();
@@ -2083,10 +2083,10 @@ function kk_doch($A, $POST) {
       if (!isset($L[$p['uid']])) continue;
       $x = ['den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'min' => $p['min'], 'profese' => $p['profeseNazev'], 'barva' => $p['barva']];
       if ($sd['user_id']) $x['pozn'] = $p['pozn'];   /* poznámku vidí jen ten, komu směna patří */
-      else $x['kdo'] = trim(preg_replace('/\s*\(ukázka\)$/u', '', $L[$p['uid']]['jmeno']));
+      else $x['kdo'] = trim($L[$p['uid']]['jmeno']);
       $sm[] = $x;
     }
-    kk_out(['typ' => $sd['user_id'] ? 'osoba' : 'tym', 'jmeno' => $sd['user_id'] ? trim(preg_replace('/\s*\(ukázka\)$/u', '', $L[$sd['user_id']]['jmeno'])) : null,
+    kk_out(['typ' => $sd['user_id'] ? 'osoba' : 'tym', 'jmeno' => $sd['user_id'] ? trim($L[$sd['user_id']]['jmeno']) : null,
             'od' => $od, 'do' => $do, 'tyden' => $tyd, 'smeny' => $sm, 'dnes' => date('Y-m-d')]);
 
   case 'doch_plan_presun':

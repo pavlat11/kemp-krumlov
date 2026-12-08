@@ -72,7 +72,7 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
   var roz='';
   if(RV==='kal'){var k0=kalOd(),MS=['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'],tm=new Date(),mm=new Date(tm.getFullYear(),tm.getMonth()+KM,1);
     var mnk=function(t){var a=t.split(':');return +a[0]*60+(+a[1])},krk=function(t){return t.replace(/:00$/,'')};
-    var jmk=function(j){var a=String(j||'').replace(/\s*\(ukázka\)$/,'').split(/\s+/);return a.length>1?a[0]+' '+a[a.length-1].charAt(0)+'.':a[0]};
+    var jmk=function(j){var a=String(j||'').split(/\s+/);return a.length>1?a[0]+' '+a[a.length-1].charAt(0)+'.':a[0]};
     var UI={};L.forEach(function(u){UI[u.id]=u});
     var PK=P.filter(function(p){return UI[p.uid]&&(!RPRF||(RPRF==='-'?!p.profese:p.profese===RPRF))}),KD={};PK.forEach(function(p){(KD[p.den]=KD[p.den]||[]).push(p)});
     var cel='';for(var j=0;j<42;j++){var x2=new Date(k0);x2.setDate(k0.getDate()+j);var s2=x2.getFullYear()+'-'+pad(x2.getMonth()+1)+'-'+pad(x2.getDate()),Q=(KD[s2]||[]).sort(function(a,c){return mnk(a.od)-mnk(c.od)});
@@ -89,7 +89,7 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
     var PF=P.filter(function(p){return !RPRF||(RPRF==='-'?!p.profese:p.profese===RPRF)});
     var mn=function(t){var a=t.split(':');return +a[0]*60+(+a[1])};
     var prvni=function(u,Q){var q=Q.filter(function(p){return p.uid===u.id}).sort(function(x,y){return x.den.localeCompare(y.den)||mn(x.od)-mn(y.od)})[0];return q?q.den+pad(Math.floor(mn(q.od)/60))+pad(mn(q.od)%60):'9'};
-    var jm=function(u){return u.jmeno.replace(/\s*\(ukázka\)$/,'')};
+    var jm=function(u){return u.jmeno};
     var razen=function(A,Q){return A.slice().sort(function(a,c){return RRAZ==='jmeno'?jm(a).localeCompare(jm(c),'cs'):prvni(a,Q).localeCompare(prvni(c,Q))||jm(a).localeCompare(jm(c),'cs')})};
     var radek=function(u,Q,bezPrf){return '<tr'+(u.stav==='prace'?' class="pr"':'')+'><th scope="row"><span class="pk-rj">'+avatar(u,'pk-av sm')+'<span>'+esc(jm(u))+'</span></span></th>'+DN.map(function(d){var S=Q.filter(function(p){return p.uid===u.id&&p.den===d.s}).sort(function(x,y){return mn(x.od)-mn(y.od)});
         return '<td class="'+(d.s===dn?'dn':'')+(d.x.getDay()%6===0?' we':'')+'">'+S.map(function(p){var px=PM[p.profese];return '<span class="pk-ch'+(px?' p':'')+'"'+(px?' style="--pc:'+esc(px.barva)+'"':'')+'><b>'+kr(p.od)+'–'+kr(p.do)+'</b>'+(px&&!bezPrf?'<small>'+esc(px.nazev)+'</small>':'')+(p.pozn?'<small>'+esc(p.pozn)+'</small>':'')+'</span>'}).join('')+'</td>'}).join('')+'</tr>'};
