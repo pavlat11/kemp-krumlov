@@ -23,7 +23,7 @@
    ===================================================================== */
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
-const KK_DOCH_SCHEMA = 12;
+const KK_DOCH_SCHEMA = 13;
 /* záznamy, které čekají na schválení: neukončené / doplněné obsluhou (stav ke_kontrole) nebo zapsané ručně se změněným časem (ke_schvaleni) */
 const KK_DOCH_KE_SCHV = "(stav = 'ke_kontrole' OR (ke_schvaleni = 1 AND stav <> 'smazano'))";
 const KK_DOCH_COOKIE = 'kkdoch';
@@ -209,6 +209,8 @@ function kk_doch_instaluj() {
   /* poznámka u směny, která je názvem profese („recepce“, „bar“…), se převede na profesi */
   $u = $a->prepare("UPDATE kk_dochazka_plan SET profese = ?, poznamka = NULL WHERE profese IS NULL AND LOWER(TRIM(poznamka)) = ?");
   foreach (kk_doch_profese($a) as $p) $u->execute([$p['id'], mb_strtolower($p['nazev'])]);
+  /* starší zkušební lidé měli za jménem dovětek v závorce – pryč */
+  $a->exec("UPDATE kk_users SET jmeno = TRIM(REPLACE(jmeno, ' (ukázka)', '')) WHERE id LIKE 'dhdemo%' AND jmeno LIKE '% (ukázka)'");
   $a->prepare("REPLACE INTO kk_meta (k, v) VALUES ('schema_dochazka', ?)")->execute([(string) KK_DOCH_SCHEMA]);
 }
 /* seznam profesí v pořadí, jak je správce seřadil */
