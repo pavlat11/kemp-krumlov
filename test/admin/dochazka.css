@@ -812,3 +812,13 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-zap ul{margin-top:8px}
 /* Dnes → Podle stavu: provoz u člověka jako barevný štítek (Ještě přijde, Nedorazil(a), Odešli) */
 .dh-kpf{display:inline-block;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:1px 8px;margin-right:4px;border-radius:99px;background:var(--pc,#8a948e);color:#fff;line-height:1.5;vertical-align:1px}
+/* Dnes: ostatní sloupce ve stejném stylu jako V práci (varianta A) */
+.dh-vxm{font-size:12.5px;color:var(--mut);line-height:1.35;margin-top:2px;font-variant-numeric:tabular-nums}
+.dh-vxm b{color:var(--deep2,#173b2a)}
+.dh-vpw{color:#b4531a;font-weight:700}
+.dh-vxr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.dh-vxv{font-size:16px;font-weight:800;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut)}
+.dh-vxv.ne{color:#b3261e;font-size:17px}.dh-vxv.plan{color:var(--deep2,#173b2a)}
+.dh-vpo.prch{border-color:#f1d3a8;background:#fdf0de;color:#8f5208}
+.dh-vpo.prch:hover{background:#fbe3c2}
+.dh-col.ne .dh-vp .dh-vpn b{color:inherit}
