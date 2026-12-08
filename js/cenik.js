@@ -240,7 +240,7 @@ addEventListener('load',function(){setTimeout(sezTexty,50)});
    Obsazené jsou noci od ≤ noc < do. Stav 'zru' místo neblokuje, 'blk' je blokace místa obsluhou. */
 (function(){
 var K='kkt.rezervace',KN='kkt.rez.nast',KC='kkt.rez.cislo',KA='kkt.rez.archiv';
-var mem=null; /* při hromadném vkládání (testovací data) se pracuje v paměti a zapíše se až na konci */
+var mem=null; /* při hromadném vkládání (zkušební data) se pracuje v paměti a zapíše se až na konci */
 var cti=function(k,d){if(mem&&k in mem)return mem[k];try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 var pis=function(k,v){if(mem&&(k===K||k===KC)){mem[k]=v;return true}try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 var rada=function(a,b){var r=[],s=a<=b?1:-1;for(var i=a;s>0?i<=b:i>=b;i+=s)r.push(i);return r};
@@ -533,12 +533,12 @@ var R=window.KKR={
  obnov:function(a){pis(K,a)}, /* vrácení poslední změny zpět (administrace) */
  smaz:function(id){pis(K,R.vse().filter(function(x){return x.id!==id}))},
  vymaz:function(){pis(K,[])},
- /* TESTOVACÍ DATA pro náhled – před ostrým provozem smazat (i automatické vložení níže).
+ /* ZKUŠEBNÍ DATA (Nastavení → Zkušební data; bez serveru i pro náhled ze souboru).
     Kolem dneška: minulé, probíhající a budoucí pobyty se zálohami v různém stavu, lodě (výdej, na vodě, vrácené) a doprava. Záznamy mají ukazka:1. */
  ukazka:function(vse){var v=vse?0:cti('kkt.rez.ukazka',0),n=0,m0={};m0[K]=cti(K,[]);m0[KC]=cti(KC,0);mem=m0;try{var t=new Date(),Y=t.getFullYear()+(t.getMonth()>7?1:0),J=['Novákovi','Müller','Dvořák','Jansen','Kolářová','Veselý','Jelínek','Schmidt','Svoboda','Fischer','Černý','Weber','Procházka','de Vries','Kučera','Horák','Bauer','Marková','Němec','Visser','Pokorná','Hofmann','Král','Urban'],ST=['pot'],C={chatka:890,podsad:300,teepee:700};
   var dd=function(k){var x=new Date(t.getFullYear(),t.getMonth(),t.getDate()+k);return I(x)},jl=function(d){return I(new Date(Y,6,d))};
-  var p=function(m,od,dk,st,jm){try{var k=m.split('-')[0];R.pridej(st==='blk'?{mista:[m],od:od,do:dk,jmeno:jm,stav:'blk',zprava:'Testovací data'}:{mista:[m],od:od,do:dk,jmeno:jm||J[n%J.length],stav:st||ST[n%ST.length],osoby:{dosp:k==='podsad'?2:2+n%3,dite:k==='podsad'?0:n%3,zak:0},telefon:'+420 777 000 '+('00'+(100+n)).slice(-3),cena:C[k]*R.noci(od,dk).length,zdroj:n%3?'web':'rucne',kdo:'ukázka',zprava:'Testovací data'});n++}catch(e){}};
-  if(!vse&&v<10){m0[K]=[];m0[KC]=0} /* přechod na novou sadu: staré testovací rezervace pryč */
+  var p=function(m,od,dk,st,jm){try{var k=m.split('-')[0];R.pridej(st==='blk'?{mista:[m],od:od,do:dk,jmeno:jm,stav:'blk',zprava:''}:{mista:[m],od:od,do:dk,jmeno:jm||J[n%J.length],stav:st||ST[n%ST.length],osoby:{dosp:k==='podsad'?2:2+n%3,dite:k==='podsad'?0:n%3,zak:0},telefon:'+420 777 000 '+('00'+(100+n)).slice(-3),cena:C[k]*R.noci(od,dk).length,zdroj:n%3?'web':'rucne',kdo:'Obsluha',zprava:''});n++}catch(e){}};
+  if(!vse&&v<10){m0[K]=[];m0[KC]=0} /* přechod na novou sadu: staré zkušební rezervace pryč */
   var sd=20261116,rn=function(){sd=(sd*16807)%2147483647;return sd/2147483647},ri=function(a,b){return a+Math.floor(rn()*(b-a+1))},pick=function(A){return A[Math.floor(rn()*A.length)]};
   var JN=['Jana Nováková','Petr Dvořák','Lukas Müller','Tereza Svobodová','Martin Černý','Anna Schmidt','Tomáš Procházka','Eva Kučerová','Jan Veselý','Sophie Weber','Pavel Horák','Lenka Němcová','Daan de Vries','Michal Marek','Kateřina Pokorná','Jonas Fischer','Ondřej Král','Barbora Jelínková','Emma Jansen','Jiří Růžička','Markéta Benešová','Felix Wagner','David Fiala','Hana Sedláčková','Piotr Kowalski','Vojtěch Doležal','Klára Zemanová','Lisa Hoffmann','Radek Kolář','Monika Navrátilová','Tim Peeters','Filip Urban','Veronika Šimková','Max Becker','Josef Vlček','Lucie Kadlecová','Ruud Visser','Adam Polák','Nikola Hájková','Stefan Klein'];
   var JZ=['cs','cs','cs','cs','cs','de','de','en','nl','pl'],hn=0,dd=function(k){var x=new Date(t.getFullYear(),t.getMonth(),t.getDate()+k);return I(x)},dnes=dd(0);
@@ -606,7 +606,7 @@ var R=window.KKR={
 };
 try{if(!(window.KKS&&KKS.on)&&cti('kkt.rez.ukazka',0)<10)R.ukazka()}catch(e){}
 })();
-/* Stav vody na Vltavě (KKV). Testovací verze: ukázková data. Naostro: server každou hodinu stáhne data ČHMÚ (opendata.chmi.cz, stanice Vyšší Brod a Český Krumlov) a web je načte z /api/voda – viz NAPOJENI-NA-SERVER.md */
+/* Stav vody na Vltavě (KKV). Server každou hodinu stáhne data ČHMÚ (opendata.chmi.cz, stanice Vyšší Brod a Český Krumlov) a web je načte z /api/voda; dokud první data nepřijdou, ukáže se odhad. */
 (function(){
 var LSG=function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 var T=function(s){return window.KL&&KL.t?KL.t(s):s};

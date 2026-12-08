@@ -157,7 +157,6 @@
 .kp-kroky code{font-size:12px;background:var(--bg);padding:1px 5px;border-radius:5px}
 .kp-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
 .kp-row label.f{min-width:260px}
-.kp-demo{display:flex;gap:8px;flex-wrap:wrap}
 
 /* blok v detailu rezervace */
 .kp-box .kp-pl{margin-bottom:4px}

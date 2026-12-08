@@ -69,22 +69,22 @@ function histZ(json){var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}histPr
 /* ---------- načtení dat při otevření stránky ---------- */
 /* návštěvník webu (nepřihlášený): veřejná data ze statického souboru – Apache ho pošle hned, bez PHP a databáze */
 function staticka(q){
-  if(ADMIN||window.KK_WEB==='pela'||/[&]r=/.test(q)||/(^|; )kkp(_test)?=1/.test(document.cookie))return null;
-  try{var t=/\/test\/$/.test(ROOT),x=new XMLHttpRequest();
-    x.open('GET',ROOT.replace(/test\/$/,'')+'data/cache/verejne'+(t?'-test':'')+'.json?t='+Math.floor(Date.now()/60000),false);x.send(null);
+  if(ADMIN||window.KK_WEB==='pela'||/[&]r=/.test(q)||/(^|; )kkp=1/.test(document.cookie))return null;
+  try{var x=new XMLHttpRequest();
+    x.open('GET',ROOT+'data/cache/verejne.json?t='+Math.floor(Date.now()/60000),false);x.send(null);
     if(x.status!==200)return null;var d=JSON.parse(x.responseText);
     if(!d||!d.data||Date.now()-d.gen*1000>600000)return null;
-    return{ok:true,rev:d.rev,prihlasen:false,test:t,autoMaily:'server',cron:!t&&Date.now()/1000-d.cronKdy>3000,data:d.data}}catch(e){return null}}
+    return{ok:true,rev:d.rev,prihlasen:false,autoMaily:'server',cron:Date.now()/1000-d.cronKdy>3000,data:d.data}}catch(e){return null}}
 S.nacti=function(){
   var q='&web='+(window.KK_WEB==='pela'?'pela':'kemp'),p=new URLSearchParams(location.search);
   if(/storno\.html$/.test(location.pathname)&&p.get('r'))q+='&r='+encodeURIComponent(p.get('r'))+'&k='+encodeURIComponent(p.get('k')||'');
   var d=staticka(q)||xhr('GET','data',null,q),D=d.data||{};
-  S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.test=!!d.test;S.autoServer=d.autoMaily==='server';
+  S.on=true;S.prihlasen=!!d.prihlasen;S.rev=d.rev||0;S.autoServer=d.autoMaily==='server';
   zalohujNahled();
   var pryc=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('kkt.')===0){var b=k.slice(4);if((SYNC.test(b)||SPEC[b])&&!(b in D))pryc.push(b)}}
   pryc.forEach(rdel);
   Object.keys(D).forEach(function(k){rset(k,D[k])});
-  rset('rez.ukazka','10');/* ukázková data na ostrém webu nevznikají */
+  rset('rez.ukazka','10');/* zkušební data se samy nevkládají – jen tlačítkem v Nastavení */
   snapZ(D.rezervace);histZ(D.historie);S._D=D;
   if(d.cron&&!S._cron){S._cron=1;setTimeout(function(){fetch(API+'?a=cron',{credentials:'same-origin'}).catch(function(){})},3000)}
   if(S.prihlasen&&ADMIN){setTimeout(nabidniNahled,600);setTimeout(S.autoMaily,8000)}
@@ -116,7 +116,7 @@ S.prevzit=function(){
       return q.then(function(){Z[k]=JSON.stringify(mapa)})})});
   /* 2) texty, ceník, nastavení … – jen co na serveru ještě není */
   p=p.then(function(){Object.keys(Z).forEach(function(k){if(k==='rezervace'||D[k]||!SYNC.test(k))return;xhr('POST','kv',{klic:k,hodnota:Z[k]});hotovo.push(k)})});
-  /* 3) rezervace zadané ručně v náhledu (bez ukázkových) */
+  /* 3) rezervace zadané ručně v náhledu (bez zkušebních) */
   p=p.then(function(){if(!Z.rezervace)return;var a=JSON.parse(Z.rezervace),je={};(JSON.parse(D.rezervace||'[]')||[]).forEach(function(r){je[r.id]=1});
     a=a.filter(function(r){return !je[r.id]});if(a.length){xhr('POST','rez',{upsert:a,smaz:[]});hotovo.push(a.length+' rezervací')}});
   /* 4) galerie obou webů */
@@ -210,7 +210,7 @@ S.mail=function(r,druh,mt){
     if(r.web==='pela'){/* podpis a předmět za PE-LA */sp=sp.replace(/\s*[–-]\s*Kemp Krumlov\s*$/,' – PE-LA');st=st.replace(/^Kemp Krumlov\s*$/m,'PE-LA – '+({en:'canoe & raft rental',de:'Boots- & Raftverleih'}[j]||'půjčovna lodí'))}
     t={id:r.id,druh:druh,mt:mt||'',predmet:R.dosad(sp,r,j),text:R.dosad(st,r,j),html:R.emailHtml(druh,j,sp,st,r,qr?qrBlok(qr,j):'')};if(qr)t.qr=qr.data}catch(e){return null}
   return S.post('mail',t)}).then(function(d){if(!d)return null;
-    if(d&&d.ok&&!d.uz&&!d.test&&S.prihlasen&&R.uprav){/* test: rezervace hosta se nemění, záznam drží server zvlášť */try{var x=R.vse().filter(function(q){return q.id===r.id})[0];if(x){var m=Object.assign({},x.maily||{});m[druh]=d.kdy||Date.now();
+    if(d&&d.ok&&!d.uz&&S.prihlasen&&R.uprav){try{var x=R.vse().filter(function(q){return q.id===r.id})[0];if(x){var m=Object.assign({},x.maily||{});m[druh]=d.kdy||Date.now();
       R.uprav(r.id,{maily:m,hist:(x.hist||[]).concat([{t:Date.now(),kdo:'Systém',co:'Odeslán e-mail: '+(NAZ[druh]||druh)+(d.komu&&d.komu!=='kemp'?' ('+d.komu+')':' (kemp)')}]).slice(-30)})}}catch(e){}}
     return d},function(e){if(ADMIN)S.upozorni('E-mail „'+(NAZ[druh]||druh)+'“ se nepodařilo odeslat: '+e.message);return null})};
 /* QR platba zálohy (SPAYD – české bankovní aplikace), stejná jako na webu po odeslání rezervace */

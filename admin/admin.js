@@ -1171,7 +1171,7 @@ function rezervace(m,sekV){
   function nas(){
     var n=R.nast();
     var ub=(window.KKC?KKC.kat('ubytovani'):[]).filter(function(p){return p.skryt!==1}),vy=R.vyp(),dis=adm||KK.auth.muze('rez_nastaveni')?'':' disabled';
-    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm&&window.KKZ?[['zal','Záloha a úlohy']]:[]).concat(adm?[['data','Testovací data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
+    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm&&window.KKZ?[['zal','Záloha a úlohy']]:[]).concat(adm?[['data','Zkušební data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
     var h='<div class="rnt-tabs" role="tablist" aria-label="Části nastavení">'+NT.map(function(x){return '<button type="button" role="tab" data-nt="'+x[0]+'" aria-selected="'+(x[0]===nT)+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(nT==='zal'){h+='<div id="kkzal"></div>';setTimeout(function(){var b=document.getElementById('kkzal');if(b&&!b.childNodes.length)KKZ.view(b,{ptej:ptej,toast:toast})},0)}
     if(nT==='szn'){h+='<div id="szn"></div>';setTimeout(function(){var b=document.getElementById('szn');if(b&&!b.childNodes.length)sezona(b)},0)}
@@ -1224,8 +1224,13 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
         '<div class="sb-ty" role="tablist" aria-label="Druh e-mailu">'+R.SABL_TYPY.map(function(x){return '<button type="button" role="tab" data-sb="'+x.k+'" aria-selected="'+(x.k===sbT)+'"><b>'+esc(x.n)+'</b><small>'+(x.kdo==='kemp'?'pro kemp':x.auto?'automaticky · pro hosta':'pro hosta')+'</small></button>'}).join('')+'</div>'+
         '<div id="sbed">'+sbHtml()+'</div></section>';
     if(nT!=='data')return h;
-    return h+'<section class="card"><h2>Testovací data</h2><p class="mut" style="margin:0 0 12px">'+SV(IC.zamek,16)+((window.KKS&&KKS.on)?' Rezervace jsou uložené v databázi na serveru – vidí je všechna zařízení i hosté na webu (jen jako obsazenost). Testovací data vloží ukázkové rezervace i sem, proto je po vyzkoušení smažte tlačítkem <b>Smazat testovací data</b> – skutečné rezervace zůstanou.':' V náhledu jsou rezervace uložené jen v tomto prohlížeči. Host na jiném počítači je neuvidí a jeho rezervace se k vám nedostane. Sdílená obsazenost bude fungovat po spuštění na serveru.')+'</p>'+
-      '<div class="row"><button type="button" class="btn gh" data-a="ukazka">Vložit testovací data</button><button type="button" class="btn gh" data-a="vymazUk">Smazat testovací data</button><button type="button" class="btn gh" data-a="vymaz">Smazat všechny rezervace</button></div></section>';
+    var nZk=R.vse().filter(function(x){return x.ukazka}).length;
+    return h+'<section class="card zk"><h2>Zkušební data</h2><p class="mut" style="margin:0 0 12px">Jedním tlačítkem nahrajete ukázkový provoz kempu, na kterém si můžete vše vyzkoušet nebo ho ukázat obsluze: '+
+      'rezervace ubytování, lodí a dopravy kolem dnešního dne, platby a faktury, docházku (24 lidí se směnami, rozpisem, žádostmi ke schválení, volnem, výměnami směn a výplatními podklady). '+
+      'Hosté na webu zkušební rezervace nevidí, nebrání skutečným rezervacím a nikomu z nich nechodí e-maily.</p>'+
+      '<p style="margin:0 0 14px">'+(nZk?'<span class="badge">Nahráno: '+nZk+' '+(nZk===1?'rezervace':nZk<5?'rezervace':'rezervací')+'</span>':'<span class="badge">Nic nahráno</span>')+'</p>'+
+      '<div class="row"><button type="button" class="btn pri" data-a="zkVloz">'+(nZk?'Nahrát zkušební data znovu':'Nahrát zkušební data')+'</button>'+(nZk?'<button type="button" class="btn dan" data-a="zkSmaz">Smazat zkušební data</button>':'')+'</div>'+
+      '<p class="mut" style="margin:12px 0 0;font-size:13.5px">Smazáním zmizí jen zkušební data – skutečné rezervace, platby, lidé a docházka zůstanou beze změny.</p></section>';
   }
   /* hromadné akce v seznamu */
   var HA=[['pot','Potvrdit',function(r){return r.stav==='pop'}],['uby','Ubytovat',function(r){return r.stav==='pot'}],['odj','Odhlásit',function(r){return r.stav==='uby'}],['zru','Zrušit',function(r){return r.stav==='pop'||r.stav==='pot'}]];
@@ -1355,7 +1360,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     /* hlavní akce – co je teď na řadě */
     h+=(JL(r)&&lodBtn(r)&&!(r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka')?lodBtn(r).replace('btn sm pri','btn pri rp-a'):r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka'?'<button type="button" class="btn pri rp-a" data-zp="zal">Záloha zaplacena – potvrdit</button><button type="button" class="btn sm gh rp-a2" data-st="pot">Potvrdit bez zálohy</button>':ak?'<button type="button" class="btn pri rp-a" data-st="'+ak[0]+'">'+ak[1]+'</button>':'');
     /* PLATBA – jako účtenka: položky, celkem, zaplaceno, zbývá */
-    if(!b){var r0=r;r=window.KKP&&KKP.ef?KKP.ef(r):r;/* test: spárovaná platba z účtu se jen ZOBRAZÍ jako zaplacená, nic se neukládá */var p=r.platba,ce=+r.cena||0,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,dop=Math.max(0,ce-zp),pr=ce?Math.round(zp/ce*100):0,
+    if(!b){var r0=r;r=window.KKP&&KKP.ef?KKP.ef(r):r;/* stav platby ze spárovaných plateb (admin/platby.js) */var p=r.platba,ce=+r.cena||0,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,dop=Math.max(0,ce-zp),pr=ce?Math.round(zp/ce*100):0,
         rad=function(cls,a,c,pod){return '<div class="'+cls+'"><dt>'+a+(pod?'<small>'+pod+'</small>':'')+'</dt><dd>'+c+'</dd></div>'};
       h+=blk('pl','pl','Platba',p?'':'<span class="rpl">na místě</span>',oPl+'<dl class="rdn-u">'+
         (cL||cD?(cU?rad('','Ubytování',kc(cU)):'')+(cL?rad('','Lodě',kc(cL)):'')+(cD?rad('','Doprava',kc(cD)):''):'')+
@@ -1557,7 +1562,18 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     df.showModal();(b?f.jmeno:f.od).focus();
   }
   try{if(sessionStorage.getItem('kkt.rez.nova')){sessionStorage.removeItem('kkt.rez.nova');setTimeout(function(){form(null)},0)}}catch(e){}
-  function ukazka(){var n=R.ukazka(true);kresli();toast(n?'Vloženo '+n+' testovacích záznamů.':'Testovací data už tam jsou.')}
+  /* zkušební data: rezervace vloží prohlížeč (uloží se na server), platby, faktury a docházku doplní server */
+  function zkVloz(){ptej('Nahrát zkušební data?\n\nPřibudou zkušební rezervace, platby, faktury a docházka s lidmi a směnami. Hosté na webu je neuvidí a nikomu nepřijde e-mail. Pokud už zkušební data nahraná jsou, nahradí se novými k dnešnímu dni.',{ok:'Nahrát'}).then(function(ok){if(!ok)return;
+    toast('Nahrávám zkušební data…');
+    setTimeout(function(){var n;try{R.obnov(R.vse().filter(function(x){return !x.ukazka}));n=R.ukazka(true)}catch(e){toast('Nahrání se nepovedlo: '+e.message,1);return}
+      var hotovo=function(d){KK.zaznam('Nastavení','nahrána zkušební data ('+n+' rezervací'+(d?', '+d.lidi+' lidí v docházce, '+d.platby.nove+' plateb, '+d.platby.nfaktur+' faktur':'')+')');kresli();
+        toast('Nahráno: '+n+' rezervací'+(d?', '+d.platby.nove+' plateb, '+d.platby.nfaktur+' faktur, '+d.lidi+' lidí v docházce':'')+'.');if(window.KKP&&KKP.nacti)KKP.nacti().catch(function(){})};
+      if(window.KKS&&KKS.on&&KKS.prihlasen)KKS.post('zkusebni',{akce:'vloz'}).then(hotovo,function(e){kresli();toast('Rezervace nahrány, zbytek se nepovedl: '+e.message,1)});else hotovo(null)},30)})}
+  function zkSmaz(){var nU=R.vse().filter(function(x){return x.ukazka}).length;
+    ptej('Smazat zkušební data?\n\nZmizí '+nU+' zkušebních rezervací, jejich platby a faktury a zkušební lidé v docházce se směnami. Skutečná data zůstanou.',{ok:'Smazat zkušební data',nebezp:1}).then(function(ok){if(!ok)return;
+      try{R.obnov(R.vse().filter(function(x){return !x.ukazka}))}catch(e){toast(e.message,1);return}
+      var hotovo=function(){KK.zaznam('Nastavení','smazána zkušební data ('+nU+' rezervací)');kresli();toast('Zkušební data smazána.');if(window.KKP&&KKP.nacti)KKP.nacti().catch(function(){})};
+      if(window.KKS&&KKS.on&&KKS.prihlasen)KKS.post('zkusebni',{akce:'smaz'}).then(hotovo,function(e){kresli();toast(e.message,1)});else hotovo()})}
   box.addEventListener('change',function(e){var t=e.target,f=t.form;if(!f||f.id!=='rpof')return;if(t.name==='rez'){var MX=t.value?R.poskozMax(t.value):R.lodeCelkem();[].forEach.call(f.querySelectorAll('input[type=checkbox]'),function(c){var k=c.name.slice(2),mx=+MX[k]||0,n=f['n_'+k];n.max=mx;c.disabled=!mx;n.disabled=!mx;if(!mx){c.checked=false;n.value=0}else if(+n.value>mx)n.value=mx;c.closest('label').classList.toggle('off',!mx);c.closest('label').hidden=!!t.value&&!mx;c.closest('label').title=t.value?'host měl '+mx:'skladem '+mx});return}if(t.type==='checkbox'){var n=f['n_'+t.name.slice(2)];if(t.checked&&!+n.value)n.value=1;if(!t.checked)n.value=0}else if(/^n_/.test(t.name)){f['c_'+t.name.slice(2)].checked=+t.value>0}});
   box.addEventListener('submit',function(e){if(e.target.id!=='rpof')return;e.preventDefault();var f=e.target;var vy=[];[].forEach.call(f.querySelectorAll('input[type=checkbox]'),function(c){var k=c.name.slice(2),n=Math.round(+f['n_'+k].value||0);if(c.checked&&n>0)vy.push([k,n])});if(!vy.length){toast('Zaškrtněte aspoň jednu věc a nastavte počet.',1);return}var MXa=f.rez.value?R.poskozMax(f.rez.value):R.lodeCelkem(),zl=vy.filter(function(v){return v[1]>(+MXa[v[0]]||0)})[0];if(zl){toast(R.poskozNazev(zl[0])+': '+(f.rez.value?'host měl půjčeno jen ':'skladem je jen ')+(+MXa[zl[0]]||0)+' ks.',1);return}if(!f.popis.value.trim()){toast('Napište, co se stalo.',1);f.popis.focus();return}var kdo=(KK.auth.meSync()||{}).jmeno;vy.forEach(function(v){R.poskozPridej(v[0],v[1],f.popis.value,kdo,f.rez.value,f.typ.value)});KK.zaznam('Rezervace',(f.typ.value==='ztraceno'?'ztraceno: ':'poškozeno: ')+vy.map(function(v){return v[1]+'× '+R.poskozNazev(v[0])}).join(', '));kresli();toast('Nahlášeno – odečteno ze skladu.')});
   box.addEventListener('click',function(e){var t=e.target,b=t.closest('button');
@@ -1609,10 +1625,9 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       else if(s.rz)rezimTyp(s.rz,s.rv);
       else if(s.zt){var nz=R.nast();nz.zaloha=Object.assign(R.zaloha(),{typ:s.zt});if(s.zt==='proc'&&!(nz.zaloha.hodnota>0&&nz.zaloha.hodnota<=100))nz.zaloha.hodnota=30;if(s.zt==='castka'&&nz.zaloha.hodnota<=100)nz.zaloha.hodnota=500;R.ulozNast(nz);KK.zaznam('Rezervace','záloha: '+s.zt);kresli()}
       else if(s.a==='blk')form(null,{blk:1});
-      else if(s.a==='ukazka')ukazka();
+      else if(s.a==='zkVloz')zkVloz();
+      else if(s.a==='zkSmaz')zkSmaz();
       else if(s.vm){var n=R.nast(),v=R.vyp().slice(),i=v.indexOf(s.vm);if(i<0)v.push(s.vm);else v.splice(i,1);n.vyp=v;R.ulozNast(n);KK.zaznam('Rezervace',R.nazev(s.vm)+(i<0?' vypnuto z rezervace':' zapnuto do rezervace'));toast(R.nazev(s.vm)+(i<0?' vypnuto – hosté si ho nevyberou.':' zapnuto.'));kresli()}
-      else if(s.a==='vymazUk'){var nU=R.vse().filter(function(x){return x.ukazka}).length;if(!nU){toast('Žádná testovací data tu nejsou.');return}ptej('Smazat '+nU+' testovacích rezervací?\n\nSkutečné rezervace zůstanou.',{ok:'Smazat testovací',nebezp:1}).then(function(ok){if(!ok)return;R.obnov(R.vse().filter(function(x){return !x.ukazka}));KK.zaznam('Rezervace','testovací data smazána ('+nU+')');kresli();toast('Smazáno '+nU+' testovacích rezervací.')})}
-      else if(s.a==='vymaz')ptej('Smazat všechny rezervace i blokace?\n\nSmaže se úplně všechno včetně historie. Nejde to vrátit.',{ok:'Smazat vše',nebezp:1}).then(function(ok){if(!ok)return;R.vymaz();KK.zaznam('Rezervace','vše smazáno');kresli();toast('Rezervace smazány.')});
       return}
     if(t.closest&&t.closest('.rl-x'))return;
     var rj=t.closest&&t.closest('.rr-h');if(rj&&(rj=$('.rl-j',rj))){detail(rj.dataset.id);return}
@@ -1909,7 +1924,7 @@ function zaznam(m){
   var Z=KK.historie(),R=window.KKR,CIS={};
   if(R)R.vse().forEach(function(r){if(r.cislo)CIS[r.cislo]=r.id});
   /* kam vede záznam: sekce podle typu akce, rezervace podle čísla v popisu */
-  var NAST=/šablon|automatický e-mail|e-mail pro upozornění|nastavení záloh|^záloha:|sklad půjčovny|stav vody|storno hostem|kontakt na správce|odkaz na recenze|vše smazáno|testovací/i;
+  var NAST=/šablon|automatický e-mail|e-mail pro upozornění|nastavení záloh|^záloha:|sklad půjčovny|stav vody|storno hostem|kontakt na správce|odkaz na recenze|vše smazáno|zkušební data/i;
   function sekce(z){var c=z.co||'',p=z.popis||'';if(/^PE-LA/.test(c))return null;
     if(c==='Rezervace')return NAST.test(p)?['#rez_nastaveni','Nastavení']:/^(R\d|R-)/.test(p)||/↔/.test(p)?null:['#rezervace','Rezervace'];
     if(c==='Sezóna')return ['#rez_nastaveni','Nastavení'];if(c==='Ceník')return ['#cenik','Ceník'];if(c==='Galerie')return ['#galerie','Galerie'];if(c==='SEO')return ['#seo','SEO'];

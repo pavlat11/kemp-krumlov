@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Automatický test API rezervací – běží v GitHub Actions s prázdnou databází (viz .github/workflows/testy.yml),
    dá se spustit i doma proti lokálnímu serveru:
-     node nastroje/test-api.js http://127.0.0.1:8080/test/api/ admin HesloSpravce
+     node nastroje/test-api.js http://127.0.0.1:8080/api/ admin HesloSpravce
    NIKDY ne proti ostrému webu: zakládá a maže rezervace a uživatele. Proto jen localhost. */
 'use strict';
 const [URL0, LOGIN, HESLO] = process.argv.slice(2);
@@ -133,7 +133,8 @@ function klient() {
     const spl = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
     const ted = async () => { const y = await spr('data'); let L = (y.d.data || y.d).rezervace; if (typeof L === 'string') L = JSON.parse(L); return (L || []).filter(r => r.id === B.id)[0]; };
     let rB = await ted(), y, e; over(rB, 'rezervace B načtena ze serveru', rB);
-    const ulozB = async (zmena, popis) => { const n = Object.assign({}, rB, zmena); const z = await spr('rez', { upsert: [n], smaz: [], zaklad: { [B.id]: rB } }); over(z.kod === 200, popis, z.d); if (z.kod === 200) rB = n; };
+    /* rezervaci mění i server (spárovaná platba se propíše do rezervace) – vždy z aktuální verze */
+    const ulozB = async (zmena, popis) => { rB = await ted(); if (typeof zmena === 'function') zmena = zmena(rB); const n = Object.assign({}, rB, zmena); const z = await spr('rez', { upsert: [n], smaz: [], zaklad: { [B.id]: rB } }); over(z.kod === 200, popis, z.d); if (z.kod === 200) rB = n; };
     await ulozB({ platba: { stav: 'ceka', zaloha: 500, splatnost: spl } }, 'rezervace se zálohou 500 Kč uložena');
     e = (await ef()).e; over(e && e.stav === 'ceka' && e.zaplaceno === 0, 'bez platby: čeká na zálohu', e);
     y = await pl('faktura', { rez: B.id, typ: 'zal', data: { odberatel: { jmeno: 'Test API' }, celkem: 500, polozky: [{ t: 'Záloha', c: 500 }] } });
@@ -143,25 +144,50 @@ function klient() {
     e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal' && e.zaplaceno === 500 && e.zbyva === B.cena - 500, 'ruční platba zálohy: záloha zaplacena, zbývá doplatek', e);
     over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === true, 'zálohová faktura je po platbě zaplacená', fak(y.d, fId));
     over(e && e.z_uctu === 500 && e.hotove === 0 && (y.d.platby || []).some(p => p.id === p1 && p.hotove === false), 'převod s VS je platba z účtu, ne hotovost', e);
+    rB = await ted(); over(rB && rB.platba && rB.platba.stav === 'zal' && rB.stav === 'pot', 'spárovaná záloha se propíše do rezervace (záloha zaplacena, potvrzeno)', rB && { platba: rB.platba, stav: rB.stav });
     y = await pl('odparuj', { id: p1 }); e = (y.d.ef || {})[B.id];
     over(e && e.stav === 'ceka' && e.zaplaceno === 0, 'zrušené spárování: zpět na „čeká na zálohu“, zaplaceno 0', e);
+    rB = await ted(); over(rB && rB.platba && rB.platba.stav === 'ceka', 'zrušené spárování se propíše do rezervace (čeká)', rB && rB.platba);
     over(fak(y.d, fId) && fak(y.d, fId).stav.zaplacena === false, 'zrušené spárování: faktura zase nezaplacená', fak(y.d, fId));
     y = await pl('paruj', { id: p1, rez: B.id }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal', 'znovu spárováno: záloha zaplacena', e);
-    await ulozB({ platba: Object.assign({}, rB.platba, { zaloha: 800 }) }, 'záloha zvýšena na 800 Kč');
+    await ulozB(r => ({ platba: Object.assign({}, r.platba, { zaloha: 800 }) }), 'záloha zvýšena na 800 Kč');
     e = (await ef()).e; over(e && e.stav === 'ceka' && e.zaplaceno === 500, 'vyšší záloha: přišlo jen 500 → čeká', e);
-    await ulozB({ platba: Object.assign({}, rB.platba, { zaloha: 500 }), cena: B.cena + 1000 }, 'cena zvýšena o 1000 Kč');
+    await ulozB(r => ({ platba: Object.assign({}, r.platba, { zaloha: 500 }), cena: B.cena + 1000 }), 'cena zvýšena o 1000 Kč');
     e = (await ef()).e; over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'změna ceny: doplatek se přepočítá', e);
     y = await pl('pridej', { castka: B.cena + 500, rez: B.id, nazev: 'Test API' }); const p2 = y.d.id; e = (y.d.ef || {})[B.id];
     over(e && e.stav === 'vse' && e.zbyva === 0, 'doplatek: zaplaceno celé', e);
     y = await pl('smaz', { id: p2 }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'smazaná platba: zpět na zálohu', e);
     y = await pl('odparuj', { id: p1 }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'ceka', 'zrušené spárování zálohy: čeká', e);
-    await ulozB({ platba: Object.assign({}, rB.platba, { stav: 'vse', kdy: Date.now() }) }, 'obsluha označí „zaplaceno celé“');
+    await ulozB(r => ({ platba: Object.assign({}, r.platba, { stav: 'vse', kdy: Date.now() }) }), 'obsluha označí „zaplaceno celé“');
     y = await ef(); e = y.e; const hot = (y.d.platby || []).filter(p => p.rez === B.id && p.stav === 'sparovana' && p.nazev === 'Hotově na recepci');
     over(e && e.stav === 'vse' && hot.length === 1 && hot[0].castka === B.cena + 1000, 'ruční označení se zapíše jako platba hotově a stav sedí', { e, hot });
     over(e && e.hotove === B.cena + 1000 && e.z_uctu === 0 && e.zaplaceno === e.hotove + e.z_uctu && hot[0] && hot[0].hotove === true, 'hotovost se nepočítá mezi platby z účtu, do zaplaceno ano', e);
     await ulozB({ stav: 'zru' }, 'rezervace stornována');
     e = (await ef()).e; over(e === null, 'stornovaná rezervace nemá stav platby', e);
-    y = await pl('demo', { smazat: 1 }); over(y.kod === 200, 'testovací platby a faktury smazány', y.d);
+    y = await pl('nast', { nast: { rezim: 'demo' } }); over(y.kod === 200 && y.d.nast.rezim === 'rucne' && y.d.banka === false, 'bez banky je zdroj plateb „ručně“', y.d.nast);
+  }
+
+  console.log('== Zkušební data (Nastavení) – nahrát a smazat najednou');
+  {
+    let y = await obs('zkusebni', { akce: 'vloz' }); over(y.kod === 403, 'obsluha zkušební data nenahraje', y.d);
+    /* zkušební rezervaci ukládá prohlížeč přes a=rez (s ukazka: 1) – tady jedna ručně */
+    const Z = { id: 'zk' + Date.now().toString(36), cislo: '999' + String(Date.now()).slice(-5), jmeno: 'Zkušební host', stav: 'pot', od: D(5), do: D(7), mista: ['chatka-20'], osoby: { dosp: 2 }, cena: 1780,
+      platba: { stav: 'zal', zaloha: 500, splatnost: D(0), kdy: Date.now() }, email: 'zk@example.com', ukazka: 1, hist: [] };
+    y = await spr('rez', { upsert: [Z], smaz: [], zaklad: {} }); over(y.kod === 200, 'zkušební rezervace uložena', y.d);
+    y = await spr('zkusebni', { akce: 'vloz' });
+    over(y.kod === 200 && y.d.rezervaci >= 1 && y.d.lidi === 24 && y.d.smen > 0 && y.d.platby && y.d.platby.sparovano >= 1 && y.d.platby.nfaktur >= 1, 'nahráno: platby a faktury ke zkušebním rezervacím a docházka', y.d);
+    y = await spr('platby&co=vse');
+    over((y.d.platby || []).some(p => p.rez === Z.id && p.stav === 'sparovana') && (y.d.faktury || []).some(f => f.rez === Z.id && f.demo), 'zkušební rezervace má spárovanou platbu a fakturu', null);
+    y = await spr('doch_volno&od=' + new Date().toISOString().slice(0, 10)); over(y.kod === 200 && (y.d.volno || []).some(v => /^dhdemo/.test(v.uid)), 'zkušební volno v docházce', y.d);
+    y = await anon('data'); let L = (y.d.data || {}).rezervace; if (typeof L === 'string') L = JSON.parse(L);
+    over(Array.isArray(L) && !L.some(r => r.id === Z.id), 'host na webu zkušební rezervaci nevidí', null);
+    x = await anon('rez_nova', { r: Object.assign({}, host, { od: D(5), do: D(7), mista: ['chatka-20'] }) });
+    over(x.kod === 200, 'zkušební rezervace nebrání skutečné rezervaci', x.d); if (x.kod === 200) ids.push(x.d.r.id);
+    y = await spr('zkusebni', { akce: 'smaz' });
+    over(y.kod === 200 && y.d.rezervaci >= 1 && y.d.lidi === 24, 'zkušební data smazána', y.d);
+    y = await spr('platby&co=vse');
+    over(!(y.d.platby || []).some(p => p.rez === Z.id || p.zdroj === 'demo') && !(y.d.faktury || []).some(f => f.demo), 'po smazání žádné zkušební platby ani faktury', null);
+    y = await spr('zkusebni', { akce: 'stav' }); over(y.kod === 200 && y.d.rezervaci === 0 && y.d.dochazka === false, 'nic zkušebního nezůstalo', y.d);
   }
 
   console.log('== Docházka – úpravy z píchačky jen jako žádost, schvaluje správce');
@@ -201,9 +227,9 @@ function klient() {
     let y = await kio('login', { login: LOGIN, heslo: HESLO });
     y = await kio('doch_parovat', { nazev: 'CI píchačka' });
     over(y.kod === 200, 'správce povolí zařízení píchačky', y.d);
-    y = await spr('doch_demo', {});
+    y = await spr('zkusebni', { akce: 'vloz' });
     const demo = y.kod === 200;
-    over(demo, 'ukázková data docházky (lidé s PINem)', y.d);
+    over(demo, 'zkušební data docházky (lidé s PINem)', y.d);
     if (!demo) return;
     const U = 'dhdemo2', PIN = '2468';
     y = await kio('doch_kiosk_moje', { uid: U, pin: '0000' });
@@ -211,7 +237,7 @@ function klient() {
     y = await kio('doch_kiosk_moje', { uid: U, pin: PIN });
     over(y.kod === 200 && Array.isArray(y.d.zaznamy), 'po PINu vidí své směny', y.d);
     const R = (y.d.zaznamy || []).filter(r => r.odchod && r.stav === 'ok');
-    if (R.length < 2) { over(false, 'ukázkové směny k úpravě', y.d); return; }
+    if (R.length < 2) { over(false, 'zkušební směny k úpravě', y.d); return; }
     const r = R[0], r2 = R[1];
     y = await kio('doch_kiosk_zadost', { uid: U, pin: PIN, zaznam: r.id, prichod: posun(r.prichod, -30), odchod: r.odchod.slice(0, 16), duvod: 'CI test' });
     over(y.kod === 200 && y.d.nova, 'obsluha podá žádost o úpravu', y.d);
@@ -258,8 +284,8 @@ function klient() {
     await zapomenutyAPlan(obs);
     await pinAVolno(obs, kio);
     await vymenyAOznameni(obs, kio);
-    y = await spr('doch_demo', { akce: 'smaz' });
-    over(y.kod === 200, 'ukázková data docházky smazána', y.d);
+    y = await spr('zkusebni', { akce: 'smaz' });
+    over(y.kod === 200, 'zkušební data docházky smazána', y.d);
   }
 
   /* uzávěrka měsíce: zamkne hodiny, oprava jen s důvodem do historie; výplatní podklady z doch_mesic */

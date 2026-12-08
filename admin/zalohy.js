@@ -29,7 +29,6 @@ function view(box,H){
     box.innerHTML='<section class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 6px">Záloha databáze '+stari+'</h2>'+
       '<p class="mut" style="margin:0 0 12px">Server každou noc uloží zálohu všech dat (rezervace, ceník, texty, uživatelé, platby, docházka) do složky <b>private/zalohy</b> mimo web a drží posledních 30. Obnovu z ní udělá správce hostingu nebo phpMyAdmin (Import).</p></div>'+
       '<button type="button" class="btn pri" data-kz="ted"'+(bezi?' disabled':'')+'>'+(bezi?'Zálohuji…':'Zálohovat teď')+'</button></div>'+
-      (d.test?'<p class="mut" style="margin:0 0 12px"><b>Test:</b> automatické noční zálohy dělá jen ostrý web. Tady jde zálohovat ručně (stejná databáze).</p>':'')+
       (P?'<p style="margin:0 0 12px">Poslední záloha: <b>'+F(P.kdy*1000)+'</b>'+(P.kdo?' · '+esc(P.kdo):'')+' · '+P.tabulek+' tabulek, '+P.radku+' řádků</p>':'')+
       (d.chyba?'<p style="margin:0 0 12px;color:#b3261e"><b>Poslední pokus selhal:</b> '+esc(d.chyba)+'</p>':'')+
       (Z.length?'<ul class="szn-a">'+Z.map(function(z){return '<li><div><b>'+F(z.kdy)+'</b><small>'+esc(z.soubor)+' · '+MB(z.velikost)+'</small></div><button type="button" class="btn sm gh" data-kz="stahni" data-f="'+esc(z.soubor)+'">Stáhnout</button></li>'}).join('')+'</ul>':'<p class="mut">Zatím tu není žádná záloha.</p>')+
@@ -40,7 +39,6 @@ function view(box,H){
     return '<section class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 6px">Automatické úlohy</h2>'+
       '<p class="mut" style="margin:0 0 12px">Každou hodinu server sám: stáhne a spáruje platby z banky, zruší rezervace bez zálohy po splatnosti (s částečnou platbou ne – jen upozorní kemp), pošle automatické e-maily (den před příjezdem, ráno v den plavby, recenze, připomínka zálohy a faktury) a v noci zálohuje databázi. E-maily už nemusí posílat otevřená administrace.</p></div>'+
       '<button type="button" class="btn gh" data-kz="cron"'+(cBezi?' disabled':'')+'>'+(cBezi?'Běží…':'Spustit teď')+'</button></div>'+
-      (c.test?'<p class="mut" style="margin:0 0 12px"><b>Test:</b> nic se neruší (jen vypíše, co by propadlo) a e-maily jdou na adresu kempu, nejvýš 5 za běh.</p>':'')+
       (P?'<p style="margin:0">Naposledy: <b>'+F(P.kdy*1000)+'</b> · e-mailů odesláno: <b>'+(M.odeslano||0)+'</b>'+(Object.keys(dr).length?' ('+Object.keys(dr).map(function(d){return (NAZ[d]||d)+(dr[d]>1?' '+dr[d]+'×':'')}).join(', ')+')':'')+(M.chyby?' · <span style="color:#b3261e">chyby: '+M.chyby+'</span>':'')+
         (pr&&pr.zrusilo_by_se?'<br>Propadlo by: '+(pr.zrusilo_by_se.length?esc(pr.zrusilo_by_se.join(', ')):'nic'):pr&&pr.zruseno!=null?'<br>Zrušeno propadlých: '+pr.zruseno:'')+
         (pr&&pr.castecne_zaplaceno&&pr.castecne_zaplaceno.length?'<br>Částečně zaplaceno: '+esc(pr.castecne_zaplaceno.join(', ')):pr&&pr.castecne&&pr.castecne.length?'<br>Částečně zaplaceno: '+esc(pr.castecne.join(', ')):'')+'</p>':'<p class="mut" style="margin:0">Zatím neběžely.</p>')+

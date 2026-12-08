@@ -51,7 +51,7 @@ try {
           $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         } 
       } else kk_verejna_cache_obnov(false); /* statická kopie pro rychlé načtení webu – obnoví se, když je stará */
-      kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => false, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'autoMaily' => 'server', 'data' => $o]);
+      kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => false, 'cron' => kk_cron_due(), 'autoMaily' => 'server', 'data' => $o]);
     }
     $o = [];
     foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) $o[$r['klic']] = $r['hodnota'];
@@ -64,7 +64,7 @@ try {
     if (kk_smi($ja, 'zaznam')) foreach ($db->query("SELECT data FROM kk_historie ORDER BY kdy DESC, id DESC LIMIT 2000")->fetchAll() as $r) $h[] = json_decode($r['data'], true);
     $o['historie'] = json_encode($h, JSON_UNESCAPED_UNICODE);
     $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => true, 'cron' => kk_cron_due(), 'test' => KK_TEST, 'autoMaily' => 'server', 'data' => $o]);
+    kk_out(['ok' => true, 'rev' => kk_rev_ted(), 'prihlasen' => true, 'cron' => kk_cron_due(), 'autoMaily' => 'server', 'data' => $o]);
 
   /* ---------- data pro web PE-LA (jiný hosting si je stáhne a uloží do mezipaměti) ---------- */
   case 'pela':
@@ -479,6 +479,7 @@ try {
     $s->execute([(string) ($V['id'] ?? '')]);
     $r = $s->fetchColumn(); if (!$r) kk_chyba('Rezervace nenalezena.', 404);
     $r = kk_rez_cis(json_decode($r, true));
+    if (!empty($r['ukazka'])) kk_out(['ok' => true, 'uz' => true]); /* zkušební data: e-maily se neposílají */
     if (!$ja) {
       $m = $r['_mt'] ?? [];
       if (empty($m['t']) || !hash_equals($m['t'], (string) ($V['mt'] ?? '')) || ($m['do'] ?? 0) < time() || !in_array($druh, (array) ($m['druhy'] ?? []), true)) kk_chyba('E-mail už nejde poslat.', 403);
@@ -492,7 +493,7 @@ try {
       catch (Exception $e) { error_log('KK mail: ' . $e->getMessage()); if (!$ja) kk_rez_uloz($r); kk_chyba('E-mail se nepodařilo odeslat: ' . $e->getMessage(), 502); }
       if (!empty($x['ulozit']) || !$ja) kk_rez_uloz($r);
       unset($x['ulozit']);
-      kk_out($x + ['test' => KK_TEST]);
+      kk_out($x);
     }
     $kemp = $druh === 'kemp' || $druh === 'stornoKemp';
     $komu = $kemp ? kk_email_kemp() : (string) ($r['email'] ?? '');
@@ -516,7 +517,7 @@ try {
     catch (Exception $e) { error_log('KK mail: ' . $e->getMessage()); kk_chyba('E-mail se nepodařilo odeslat: ' . $e->getMessage(), 502); }
     $kdy = kk_ms();
     if (kk_maily_zapis($r, $druh, $kdy) || !$ja) kk_rez_uloz($r); /* host: uložit i spotřebovaný token */
-    kk_out(['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy, 'test' => KK_TEST]);
+    kk_out(['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy]);
 
   /* ---------- automatické úlohy ručně (jen správce) a náhled e-mailu ze serveru ---------- */
   case 'cron_ted':
@@ -526,7 +527,7 @@ try {
     kk_out(kk_cron());
   case 'cron_stav':
     kk_spravce();
-    kk_out(['posledni' => json_decode((string) kk_meta(KK_TEST ? 'cron_test' : 'cron_posledni'), true), 'test' => KK_TEST]);
+    kk_out(['posledni' => json_decode((string) kk_meta('cron_posledni'), true)]);
   case 'mail_nahled':
     if (!$POST) kk_chyba('POST', 405);
     kk_musi_pravo(kk_musi(), KK_PROVOZ); $V = kk_vstup();
@@ -542,7 +543,7 @@ try {
   case 'zalohy':
     kk_spravce();
     kk_out(['zalohy' => kk_zalohy_seznam(), 'posledni' => json_decode((string) kk_meta('zaloha_posledni'), true), 'chyba' => (string) kk_meta('zaloha_chyba'),
-            'cron' => json_decode((string) json_encode(kk_kv('cron', [])), true), 'test' => KK_TEST]);
+            'cron' => json_decode((string) json_encode(kk_kv('cron', [])), true)]);
   case 'zaloha_ted':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_spravce();
@@ -653,6 +654,27 @@ try {
     $id = kk_id('o'); $dir = kk_data_dir('obrazky');
     move_uploaded_file($v['tmp'], "$dir/$id.{$v['ext']}");
     kk_out(['id' => $id, 'v' => kk_ms(), 'url' => "data/obrazky/$id.{$v['ext']}"]);
+
+  /* ---------- zkušební data (Nastavení → Zkušební data) – jen správce ----------
+     Rezervace (s ukazka = 1) vkládá prohlížeč přes a=rez, tady se k nim doplní platby a faktury a docházka
+     (lidé dhdemo…, směny, rozpis, žádosti, volno, výměny). Smazat = pryč všechno zkušební, skutečná data zůstanou. */
+  case 'zkusebni':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_spravce(); $V = kk_vstup(); $akce = (string) ($V['akce'] ?? '');
+    require_once __DIR__ . '/platby.php'; require_once __DIR__ . '/dochazka.php';
+    $pocet = function () use ($db) { $n = 0; foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0")->fetchAll() as $x) { $d = json_decode($x['data'], true); if (!empty($d['ukazka'])) $n++; } return $n; };
+    if ($akce === 'stav') kk_out(['ok' => true, 'rezervaci' => $pocet(), 'dochazka' => kk_doch_demo_je()]);
+    if ($akce === 'smaz') {
+      kk_platby_zkusebni_smaz(); $lidi = kk_doch_demo_je() ? count(KK_DOCH_DEMO) : 0; kk_doch_demo_smaz();
+      $rev = kk_rev(); $u = $db->prepare("UPDATE kk_rezervace SET smazano = 1, rev = ?, updated_at = NOW() WHERE id = ?"); $n = 0;
+      foreach ($db->query("SELECT id, data FROM kk_rezervace WHERE smazano = 0")->fetchAll() as $x) { $d = json_decode($x['data'], true); if (!empty($d['ukazka'])) { $u->execute([$rev, $x['id']]); $n++; } }
+      kk_verejna_cache_obnov(true);
+      kk_out(['ok' => true, 'rezervaci' => $n, 'lidi' => $lidi]);
+    }
+    if ($akce !== 'vloz') kk_chyba('Neznámá akce.');
+    $pl = kk_platby_zkusebni_vloz($ja['jmeno']);
+    $smen = kk_doch_demo_vloz($ja);
+    kk_out(['ok' => true, 'rezervaci' => $pocet(), 'platby' => $pl, 'lidi' => count(KK_DOCH_DEMO), 'smen' => $smen]);
 
   /* ---------- platby z účtu, párování s rezervacemi, faktury (api/platby.php) ---------- */
   case 'platby':

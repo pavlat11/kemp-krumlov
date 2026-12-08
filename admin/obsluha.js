@@ -69,7 +69,7 @@ var mistoKr=function(r){var m=r.mista||[];if(m.length){var p=m[0].split('-'),t={
 var mistaTxt=function(r){var a=(r.mista||[]).map(R.nazev),d=r.dalsi||{};if(+d.stan)a.push(d.stan+'× vlastní stan');if(+d.karavan)a.push(d.karavan+'× karavan');return a.join(', ')};
 var osob=function(r){var o=r.osoby||{};if(window.KKC&&KKC.osobPocet)return KKC.osobPocet(o);var n=0;Object.keys(o).forEach(function(k){n+=+o[k]||0});return n};
 var noci=function(r){return Math.round((D(r.do)-D(r.od))/864e5)};
-var efP=function(r){return window.KKP&&KKP.ef?KKP.ef(r):r};/* v testu stav platby ze spárovaných plateb (admin/platby.js) */
+var efP=function(r){return window.KKP&&KKP.ef?KKP.ef(r):r};/* stav platby ze spárovaných plateb (admin/platby.js) */
 var zaplaceno=function(r){r=efP(r);var p=r.platba,c=+r.cena||0;if(p&&p.zaplaceno!=null)return Math.min(c,+p.zaplaceno);return !p?0:p.stav==='vse'?c:p.stav==='zal'?Math.min(c,+p.zaloha||0):0};
 var doplatek=function(r){return Math.max(0,(+r.cena||0)-zaplaceno(r))};
 var cekaZal=function(r){r=efP(r);return !!(r.platba&&r.platba.stav==='ceka')};

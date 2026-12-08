@@ -121,7 +121,6 @@
 .dh-wk input:checked+span{background:var(--deep2);border-color:var(--deep2);color:#fff}.dh-wk input:checked+span small{color:#cfe0d6}
 .dh-wk input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
 @media(max-width:600px){.dh-pb{flex:1}}
-.dh-demo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}.dh-demo>div{flex:1 1 320px}.dh-demo h2{margin:0 0 4px}
 .dh-dpin{font-size:20px;letter-spacing:.15em}
 .dh-moje{max-width:640px}
 /* Dnes: skupiny lidí */
@@ -607,7 +606,6 @@ td.vol{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(
 .dh-oznb{background:#fff4d6;border-color:#e3b341}
 .dh-oznb b{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:10px;background:#e39a2a;color:#fff;font-size:12px;line-height:20px;text-align:center}
 .dlg.dh-dlg.dh-oz{width:min(680px,calc(100vw - 24px))}
-.dh-ozt{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:var(--warnBg);font-size:14px}
 .dh-ozv{display:flex;align-items:center;gap:8px;margin:4px 0 8px;font-weight:600}
 .dh-ozl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
 .dh-ozl>li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}

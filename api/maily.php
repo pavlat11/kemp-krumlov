@@ -82,7 +82,7 @@ function kk_storno_muze($r) {
   if ($st !== 'pot' && $st !== 'pop') return false; if (!empty($r['lode']['vydano'])) return false;
   $od = $r['od'] ?? ($r['lode']['od'] ?? ''); return !($od && $od < date('Y-m-d', strtotime('+' . $N['dni'] . ' days')));
 }
-function kk_web_url() { return rtrim(kk_env('APP_URL', 'https://www.kemp-krumlov.cz'), '/') . (KK_TEST ? '/test/' : '/'); }
+function kk_web_url() { return rtrim(kk_env('APP_URL', 'https://www.kemp-krumlov.cz'), '/') . '/'; }
 function kk_storno_odkaz($r, $j) { return kk_web_url() . 'storno.html?r=' . rawurlencode($r['id']) . '&k=' . rawurlencode((string) ($r['stok'] ?? '')) . ($j && $j !== 'cs' ? '&lang=' . $j : ''); }
 function kk_m_zaloha_ucet() { $z = kk_rnast()['zaloha'] ?? []; return (string) ($z['ucet'] ?? ''); }
 
@@ -218,6 +218,7 @@ function kk_posli_mail_rez(&$r, $druh, $znovu = false, $znacka = null) {
   if (!in_array($druh, KK_MAIL_DRUHY, true)) throw new Exception('Neznámý druh e-mailu.');
   $znacka = $znacka ?: $druh;
   if (!$znovu && !empty(kk_maily($r)[$znacka])) return ['ok' => true, 'uz' => true];
+  if (!empty($r['ukazka'])) return ['ok' => false, 'bez' => true]; /* zkušební data (Nastavení → Zkušební data): nikomu nic nechodí */
   $kemp = $druh === 'kemp' || $druh === 'stornoKemp';
   $komu = $kemp ? kk_email_kemp() : (string) ($r['email'] ?? '');
   if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'bez' => true];
@@ -249,9 +250,9 @@ function kk_posli_maily_rez($id, $druhy, $kdo = 'Systém', $extra = []) {
     if (isset($extra['_faktura'])) $r['_faktura'] = $extra['_faktura'];
     try { $x = kk_posli_mail_rez($r, $d, false, $zn ? $d . ':' . $zn : null); unset($r['_faktura']); $o[$d] = $x;
       if (!empty($x['ok']) && empty($x['uz'])) { if ($x['ulozit']) $ulozit = true;
-        if (!KK_TEST) { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => $x['kdy'], 'kdo' => $kdo, 'co' => 'Odeslán e-mail: ' . ($NAZ[$d] ?? $d) . ($x['komu'] !== 'kemp' ? ' (' . $x['komu'] . ')' : ' (kemp)')]]), -200); $ulozit = true; } } }
+        { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => $x['kdy'], 'kdo' => $kdo, 'co' => 'Odeslán e-mail: ' . ($NAZ[$d] ?? $d) . ($x['komu'] !== 'kemp' ? ' (' . $x['komu'] . ')' : ' (kemp)')]]), -200); $ulozit = true; } } }
     catch (Throwable $e) { unset($r['_faktura']); $o[$d] = ['ok' => false, 'chyba' => $e->getMessage()]; error_log('KK mail ' . $d . ': ' . $e->getMessage());
-      if (!KK_TEST) { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'E-mail „' . ($NAZ[$d] ?? $d) . '“ se nepodařilo odeslat – zkusí se znovu.']]), -200); $ulozit = true; } }
+      { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'E-mail „' . ($NAZ[$d] ?? $d) . '“ se nepodařilo odeslat – zkusí se znovu.']]), -200); $ulozit = true; } }
   }
   if ($ulozit) kk_rez_uloz($r);
   return $o;
@@ -304,7 +305,7 @@ function kk_auto_maily($limit = 20) {
     if (($r['zdroj'] ?? '') === 'web' && empty($r['spoj']) && empty($m['kemp']) && in_array($st, ['pop', 'pot'], true) && kk_ms() - (int) ($r['vytvoreno'] ?? 0) < 2 * 864e5 && kk_ms() - (int) ($r['vytvoreno'] ?? 0) > 120000) $chci[] = 'kemp';
     if ($chci) $fronta[] = [$r['id'], $chci, []];
   }
-  /* faktury: den před splatností, když ještě nejsou zaplacené (jen ostré, ne ukázkové) */
+  /* faktury: den před splatností, když ještě nejsou zaplacené (ne zkušební) */
   if ($zap('pripFaktura') && $h >= 9) {
     try {
       $F = $db->query("SELECT cislo, rez_id, data FROM kk_faktury WHERE demo = 0")->fetchAll(); $opravene = [];
