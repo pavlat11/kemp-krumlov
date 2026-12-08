@@ -35,9 +35,11 @@ var IC={
  okoX:'<path d="M17.9 17.9A10 10 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 5.1-5.9M9.9 5.2A9 9 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M1 1l22 22"/>',
  kos:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
  upl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+ platby:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
  kalkulace:'<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/>',
  zaznam:'<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
- menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'
+ menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+ dochazka:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',moje_dochazka:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>'
 };
 var SEK={web:'Ostatní',hlavicka:'Hlavička a menu','menu-mobil':'Mobilní menu',top:'Úvod (hero)','kemp-v-cislech':'Kemp v číslech','o-kempu':'O kempu a Pro vodáky',ubytovani:'Ubytování',rezervace:'Rezervace',areal:'Mapa kempu',doprava:'Doprava osob',pela:'Půjčovna PE-LA',galerie:'Galerie',okoli:'Okolí',kontakt:'Kontakt',paticka:'Patička',lista:'Spodní lišta (mobil)'};
 var toastT;function toast(m,err,akce){var t=$('#toast');t.textContent=m;if(akce){var b=document.createElement('button');b.type='button';b.textContent=akce.t;b.onclick=function(){t.className='toast';akce.fn()};t.appendChild(b)}t.className='toast on'+(err?' err':'')+(akce?' akc':'');clearTimeout(toastT);toastT=setTimeout(function(){t.className='toast'},akce?9000:3500)}
@@ -77,10 +79,13 @@ function jazykVolba(){var j=jazykAdm();return seg('Jazyk','data-jz',Object.keys(
 function jazykKlik(m){$$('[data-jz]',m).forEach(function(b){b.addEventListener('click',function(){if(b.dataset.jz===jazykAdm())return;var jd=function(){KK.LS.set('admin-jazyk',b.dataset.jz);neulozeno=null;route()};if(neulozeno&&neulozeno())ptej('Máte neuložené změny\n\nKdyž přepnete jazyk, změny se neuloží.',{ok:'Přepnout bez uložení',ne:'Zůstat'}).then(function(a){if(a)jd()});else jd()})})}
 
 /* ---------- kostra ---------- */
-var VIEWS={rez_nastaveni:rezervace,upravit:upravit,prehled:prehled,galerie:galerie,seo:seo,cenik:cenik,rezervace:rezervace,ubytovani:rezervace,pujcovna:rezervace,doprava:rezervace,nastaveni:function(){location.replace('#rez_nastaveni')},zaznam:zaznam,kalkulace:kalkulace,uzivatele:uzivatele,ucet:ucet};
+window.KKUI={ptej:ptej,toast:toast};/* pro moduly (Platby…) i mimo jejich sekci */
+/* cena rezervace: ruční přepsání jen správce nebo účet s právem „Smí měnit cenu rezervace“ (hlídá i server) */
+function zamkniCenu(f){var s=KK.auth.meSync()||{};if(!f||!f.cena||s.role==='admin'||s.cena)return;f.cena.readOnly=true;f.cena.title='Cenu smí ručně měnit jen správce nebo účet s právem „Smí měnit cenu rezervace“.';f.cena.style.background='#f1efe9'}
+var VIEWS={moje_dochazka:function(m){m.innerHTML='<div class="ph"><div><h1>Moje docházka</h1><p>Vaše hodiny, rozpis směn'+((KK.auth.meSync()||{}).dochazkaProfil?' a záznam příchodu a odchodu':'')+'</p></div></div><div class="dh-moje"></div>';return window.KKD?KKD.app($('.dh-moje',m)):null},dochazka:function(m){return window.KKD?KKD.admin(m,{toast:toast,ptej:ptej}):(m.innerHTML='<p class="mut">Docházka se nenačetla.</p>')},rez_nastaveni:rezervace,upravit:upravit,prehled:prehled,galerie:galerie,seo:seo,cenik:cenik,rezervace:rezervace,ubytovani:rezervace,pujcovna:rezervace,doprava:rezervace,nastaveni:function(){location.replace('#rez_nastaveni')},zaznam:zaznam,kalkulace:kalkulace,platby:function(m){return window.KKP?KKP.view(m,{ptej:ptej,toast:toast}):''},uzivatele:uzivatele,ucet:ucet};
 /* finanční souhrny a kalkulace: právo „smí vidět souhrny“ se nastavuje každému uživateli zvlášť (Uživatelé); správce vidí vždy */
 var citSkryt=function(){var u=KK.auth.meSync();return !!u&&u.souhrny===false};
-var NAV=[['Web',[['prehled','Přehled'],['upravit','Upravit web'],['galerie','Galerie'],['seo','SEO']]],['Provoz',[['rezervace','Rezervace'],['ubytovani','Ubytování'],['pujcovna','Půjčovna lodí'],['doprava','Doprava'],['cenik','Ceník a kapacity'],['kalkulace','Kalkulace']]],['Systém',[['zaznam','Záznam akcí'],['rez_nastaveni','Nastavení'],['uzivatele','Uživatelé']]]];
+var NAV=[['Web',[['prehled','Přehled'],['upravit','Upravit web'],['galerie','Galerie'],['seo','SEO']]],['Provoz',[['rezervace','Rezervace'],['ubytovani','Ubytování'],['pujcovna','Půjčovna lodí'],['doprava','Doprava'],['dochazka','Docházka'],['moje_dochazka','Moje docházka'],['platby','Platby'],['cenik','Ceník a kapacity'],['kalkulace','Kalkulace']]],['Systém',[['zaznam','Záznam akcí'],['rez_nastaveni','Nastavení'],['uzivatele','Uživatelé']]]];
 function shell(s){
   /* bez práv k webu PE-LA zpět na kemp (Provoz je společný) */
   if(PELA&&!KK.auth.muzeWeb('pela')){KK.LS.set('admin-web','kemp');location.reload();return}
@@ -91,7 +96,7 @@ function shell(s){
   document.documentElement.classList.remove('ob-on');
   app.innerHTML='<div class="top"><div class="logo"><i>'+(PELA?LOGO_PELA:SV(IC.lode,20))+'</i>'+NAZEV+'</div>'+prepinac('wsw-top')+'<button type="button" id="mb" aria-label="Otevřít menu" aria-expanded="false" aria-controls="side">'+SV(IC.menu,22)+'</button></div>'+
   '<div class="app"><nav class="side" id="side" aria-label="Administrace"><div class="logo"><i>'+(PELA?LOGO_PELA:SV(IC.lode,22))+'</i><span>'+NAZEV+'<small>Administrace</small></span></div>'+prepinac('')+
-  NAV.map(function(g){var pol=g[1].filter(function(n){return KK.auth.muze(n[0])&&!(n[0]==='kalkulace'&&citSkryt())});if(!pol.length)return '';return '<div class="nav-t">'+g[0]+'</div>'+pol.map(function(n){return '<a class="nv" href="#'+n[0]+'">'+SV(IC[n[0]],19)+n[1]+(n[2]?'<span class="soon">brzy</span>':'')+'</a>'}).join('')}).join('')+
+  NAV.map(function(g){var pol=g[1].filter(function(n){return (n[0]==='moje_dochazka'?!!s.dochazka&&!!window.KKD:KK.auth.muze(n[0]))&&!(n[0]==='kalkulace'&&citSkryt())});if(!pol.length)return '';return '<div class="nav-t">'+g[0]+'</div>'+pol.map(function(n){return '<a class="nv" href="#'+n[0]+'">'+SV(IC[n[0]],19)+n[1]+(n[2]?'<span class="soon">brzy</span>':'')+'</a>'}).join('')}).join('')+
   '<a class="nv" href="'+WEB+'index.html" target="_blank" rel="noopener">'+SV(IC.ven,19)+(PELA?'Zobrazit web PE-LA':'Zobrazit web')+'</a>'+
   '<div class="who"><a href="#'+(KK.auth.muze('uzivatele')?'uzivatele':'ucet')+'" class="who-n" title="Můj účet a heslo"><b>'+esc(s.jmeno)+'</b><small>'+esc(KK.ROLE[s.role]||s.role)+'</small></a><button type="button" id="lo">Odhlásit</button></div></nav>'+
   '<main id="main" tabindex="-1"></main></div>';
@@ -103,6 +108,8 @@ function shell(s){
   $$('[data-web]').forEach(function(b){b.addEventListener('click',function(){var w=b.dataset.web;if(w===KK.WEB)return;
     odejit().then(function(a){if(!a)return;neulozeno=null;KK.LS.set('admin-web',w);location.reload()})})});
   onhashchange=route;route();
+  /* Docházka: odznak s počtem žádostí a záznamů čekajících na schválení */
+  if(window.KKD&&KKD.odznak&&window.KKS&&KKS.on&&KK.auth.muze('dochazka'))KKD.odznak($('a.nv[href="#dochazka"]',side));
 }
 /* přepínač spravovaného webu – nahoře v menu (na mobilu v horní liště); po přepnutí se administrace načte znovu v barvách webu */
 function prepinac(tr){if(!(KK.auth.muzeWeb('kemp')&&KK.auth.muzeWeb('pela')))return '';return '<div class="wsw'+(tr?' '+tr:'')+'" role="group" aria-label="Spravovaný web">'+['kemp','pela'].map(function(w){return '<button type="button" data-web="'+w+'" aria-pressed="'+(w===KK.WEB)+'"'+(tr?' aria-label="'+KK.WEBY[w]+'"':'')+'>'+(tr&&w==='kemp'?'Kemp':KK.WEBY[w])+'</button>'}).join('')+'</div>'}
@@ -123,12 +130,14 @@ function ptej(txt,o){o=o||{};return new Promise(function(res){
 /* dialog s počty kusů: pol=[[klíč,název,výchozí,max,popisek]] → Promise({klíč:počet}|null) */
 function pocty(nad,txt,pol,ok){return new Promise(function(res){
   var d=document.createElement('dialog'),hot=false;d.className='dlg ptj pct';d.setAttribute('aria-labelledby','pcth');
-  d.innerHTML='<form method="dialog" novalidate><h2 id="pcth">'+esc(nad)+'</h2>'+(txt?'<p>'+esc(txt)+'</p>':'')+'<div class="pct-g">'+pol.map(function(x){return '<label class="pct-r"><span><b>'+esc(x[1])+'</b>'+(x[4]?'<small>'+esc(x[4])+'</small>':'')+'</span><span class="pct-s"><button type="button" data-d="-1" aria-label="Méně – '+esc(x[1])+'">−</button><input class="inp" type="number" min="0" max="'+x[3]+'" inputmode="numeric" name="'+x[0]+'" value="'+x[2]+'" data-all="'+x[2]+'"><button type="button" data-d="1" aria-label="Více – '+esc(x[1])+'">+</button><small>z '+x[3]+'</small></span></label>'}).join('')+'</div>'+
+  d.innerHTML='<form method="dialog" novalidate><h2 id="pcth">'+esc(nad)+'</h2>'+(txt?'<p>'+esc(txt)+'</p>':'')+'<div class="pct-g">'+pol.map(function(x){return '<label class="pct-r"><span><b>'+esc(x[1])+'</b>'+(x[4]?'<small>'+esc(x[4])+'</small>':'')+'</span><span class="pct-s"><button type="button" data-d="-1" aria-label="Méně – '+esc(x[1])+'">−</button><input class="inp" type="number" min="0" max="'+x[3]+'" inputmode="numeric" name="'+x[0]+'" value="'+x[2]+'" data-all="'+x[2]+'"'+(x[6]!=null?' data-rez="'+x[6]+'"':'')+'><button type="button" data-d="1" aria-label="Více – '+esc(x[1])+'">+</button><small>'+esc(x[5]||'z '+x[3])+'</small></span></label>'+(x[6]!=null?'<p class="pct-nad" data-nad="'+x[0]+'" hidden></p>':'')}).join('')+'</div>'+
     '<div class="pct-q"><button type="button" class="btn sm gh on" data-q="max" aria-pressed="true">Vše</button><button type="button" class="btn sm gh" data-q="0">Nic</button></div><p class="pct-e" role="alert"></p>'+
     '<div class="ptj-b"><button type="button" class="btn gh" data-n>Zrušit</button><button type="submit" class="btn pri">'+esc(ok||'Uložit')+'</button></div></form>';
   document.body.appendChild(d);var f=$('form',d);
   /* „Vše“ = všechno z rezervace (výdej) nebo všechno, co má host u sebe (vrácení); je předvybrané */
-  var vseOn=function(){var a=$$('input',f).every(function(i){return +i.value===+i.dataset.all}),z=$$('input',f).every(function(i){return !+i.value});var bv=$('[data-q=max]',f),bn=$('[data-q="0"]',f);bv.classList.toggle('on',a);bv.setAttribute('aria-pressed',a);bn.classList.toggle('on',z);bn.setAttribute('aria-pressed',z)};
+  /* víc kusů, než má host v rezervaci (např. přibral loď na místě) – upozornit, ať se doúčtuje */
+  var nad=function(){$$('input[data-rez]',f).forEach(function(i){var n=(+i.value||0)-(+i.dataset.rez),p=$('[data-nad="'+i.name+'"]',f);if(!p)return;p.hidden=n<=0;if(n>0)p.textContent='+'+n+' nad rezervaci – nezapomeňte doúčtovat.'})};
+  var vseOn=function(){nad();var a=$$('input',f).every(function(i){return +i.value===+i.dataset.all}),z=$$('input',f).every(function(i){return !+i.value});var bv=$('[data-q=max]',f),bn=$('[data-q="0"]',f);bv.classList.toggle('on',a);bv.setAttribute('aria-pressed',a);bn.classList.toggle('on',z);bn.setAttribute('aria-pressed',z)};
   f.addEventListener('input',vseOn);
   var konec=function(v){if(hot)return;hot=true;try{d.close()}catch(e){}d.remove();res(v)};
   d.addEventListener('click',function(e){var b=e.target.closest('button');if(e.target===d){konec(null);return}if(!b)return;
@@ -143,7 +152,8 @@ var predHash=null;
 function route(){
   var v=(location.hash.slice(1)||'prehled').split('/')[0];if(!VIEWS[v])v='prehled';
   var ja=KK.auth.meSync();if(!ja){onhashchange=null;login();return}
-  if(!KK.auth.muze(v)){var prvni=['prehled','upravit','galerie','ucet'].filter(function(x){return KK.auth.muze(x)})[0]||'ucet';if(v!==prvni){toast('Do sekce „'+(KK.SEKCE[v]||v)+'“ nemáte přístup.',1);location.replace('#'+prvni);return}}
+  if(v==='moje_dochazka'&&!ja.dochazka)v='prehled';
+  if(v!=='moje_dochazka'&&!KK.auth.muze(v)){var prvni=['prehled','upravit','galerie','ucet'].filter(function(x){return KK.auth.muze(x)})[0]||'ucet';if(v!==prvni){toast('Do sekce „'+(KK.SEKCE[v]||v)+'“ nemáte přístup.',1);location.replace('#'+prvni);return}}
   if(predHash&&predHash!==location.hash&&neulozeno&&neulozeno()){var cilH=location.hash;history.replaceState(null,'',predHash);odejit().then(function(a){if(a){neulozeno=null;location.hash=cilH}});return}
   predHash=location.hash||'#prehled';neulozeno=null;
   $$('.side a.nv').forEach(function(a){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -179,6 +189,9 @@ function upravit(m){
 function prehled(m){
   return Promise.all([zdroj(),KK.galerie.aktivni()?KK.galerie.seznam():Promise.resolve(null)]).then(function(r){
     var z=r[0],f=r[1]||z.fotky,ch=seoKontrola(KK.seo.nactiSync(),z),okN=ch.filter(function(x){return x[0]==='ok'}).length,h=KK.historie(),jaP=KK.auth.meSync();
+    /* rezervace z webu nezapisuje nikdo z obsluhy – doplnit je do posledních změn podle data vytvoření */
+    if(window.KKR&&KKR.vse){var hc={};h.forEach(function(x){var m=/\bR\d{2}-\d{4}\b/.exec(x.popis||'');if(m&&/web/i.test(x.popis||''))hc[m[0]]=1});
+      h=h.concat(KKR.vse().filter(function(r){return r.zdroj==='web'&&+r.vytvoreno&&!(r.cislo&&hc[r.cislo])}).map(function(r){return {kdy:+r.vytvoreno,co:'Rezervace',popis:'nová z webu '+(r.cislo||'')+' '+(r.jmeno||'')+(r.web==='pela'?' (PE-LA)':''),kdo:'Web'}})).sort(function(x,y){return (+y.kdy||0)-(+x.kdy||0)})}
     /* REZ_ODKAZY: rezervace se zatím nikde neodkazují (jen přímá adresa #rezervace); pro zapnutí přepnout na true */
     var REZ_ODKAZY=true,R=window.KKR,rez=R&&KK.auth.muze('rezervace'),D0=function(x){var d=new Date(x+'T12:00:00');return d},ISO=function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)},
       nd=new Date(),dnes=ISO(nd),DL=['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'],DK=['Ne','Po','Út','St','Čt','Pá','So'],MG=['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'];
@@ -575,7 +588,7 @@ function rezervace(m,sekV){
   var stitky=function(r){if(r.stav==='blk')return '';var m={uby:(r.mista||[]).length||(r.dalsi&&(+r.dalsi.stan||+r.dalsi.karavan)),lod:r.lode&&R.lodePocet(r.lode),dop:r.doprava&&r.doprava.misto||r.vyzved&&r.vyzved.misto};
     var ls=LS(r),LT={vyd:' · vydané',cast:' · část vrácena',vra:' · vrácené'};
     return '<span class="rst">'+STK.filter(function(x){return m[x[0]]}).map(function(x){return '<span class="rst-i '+x[0]+(x[0]==='lod'&&ls?' ls-'+ls:'')+'">'+SV(x[2],13)+x[1]+(x[0]==='lod'&&LT[ls]&&r.stav!=='zru'?LT[ls]:'')+'</span>'}).join('')+'</span>'};
-  var pbdg=function(r){var p=r.platba;if(!p||r.stav==='zru'||r.stav==='blk')return '';return '<span class="rpl '+p.stav+'">'+(p.stav==='ceka'?'Záloha do '+KR(p.splatnost):R.PLATBA[p.stav])+'</span>'};
+  var pbdg=function(r){r=window.KKP&&KKP.ef?KKP.ef(r):r;var p=r.platba;if(!p||r.stav==='zru'||r.stav==='blk')return '';return '<span class="rpl '+p.stav+'">'+(p.stav==='ceka'?'Záloha do '+KR(p.splatnost):R.PLATBA[p.stav])+'</span>'};
   /* platba: obsluha potvrdí přijetí zálohy – tím se poptávka změní na potvrzenou rezervaci */
   var zaplat=function(id,co){var r=najdi(id);if(!r||(!r.platba&&co!=='vse'))return;var sn=snap(),p=Object.assign({zaloha:0,splatnost:''},r.platba||{},{stav:co,kdy:co==='ceka'?null:Date.now()}),z={platba:p},pot=r.stav==='pop'&&co!=='ceka';if(pot)z.stav='pot';
     try{zmen(id,z,co==='vse'?'Zaplaceno celé ('+kc(r.cena)+')':co==='ceka'?'Platba vrácena na nezaplaceno':'Záloha zaplacena ('+kc(p.zaloha)+')'+(pot?' – rezervace potvrzena':''));KK.zaznam('Rezervace',(r.cislo||'')+' '+r.jmeno+' – '+R.PLATBA[co]);kresli();tz(r.jmeno+': '+R.PLATBA[co].toLowerCase()+'.',sn)}catch(x){toast(x.message,1)}};
@@ -583,7 +596,7 @@ function rezervace(m,sekV){
   var LS=function(r){return R.lodeStav(r)};
   var lsBdg=function(r){var x=LS(r);if(!x||r.stav==='zru')return '';var po=(x==='vyd'||x==='cast')&&posD(r)<dnes;return '<span class="rls '+x+(po?' po':'')+'">'+R.LSTAV[x]+(po?' · po termínu':'')+'</span>'};
   var polLodi=function(k,ven){var P=[];R.lodeTypy().forEach(function(p){if(k[p.k])P.push([p.k,p.n,ven?k[p.k]:k[p.k],k[p.k]])});Object.keys(R.VYB).forEach(function(x){if(k[x])P.push([x,R.VYB[x],k[x],k[x],'vybavení'])});return P};
-  var vydej=function(id){var r=najdi(id);if(!r||!r.lode)return;var pt=R.lodePotreba(r.lode),pol=polLodi(pt).map(function(x){var p=R.lodeTypy().filter(function(t){return t.k===x[0]})[0];x[3]=Math.max(x[2],x[2]+5);return x});
+  var vydej=function(id){var r=najdi(id);if(!r||!r.lode)return;var pt=R.lodePotreba(r.lode),vo=R.lodeVolno(r.lode.den||dnes,r.lode.dni||1,r.id),pol=polLodi(pt).map(function(x){var v=vo[x[0]];if(v==null)x[3]=x[2]+5;else{x[3]=Math.max(x[2],v);x[5]='volných '+Math.max(0,v)}x[6]=x[2];return x});
     var mi=R.lodeMimo(r,'vyd',dnes);pocty('Vydat lodě – '+r.jmeno,(mi?'⚠ Pozor: '+mi+' Výdej se zapíše jako mimo termín.\n\n':'')+'Zkontrolujte, co si host skutečně odnáší. Počty jsou předvyplněné podle rezervace.',pol,mi?'Vydat mimo termín':'Vydat').then(function(k){if(!k)return;return hlid(r,'Vydat').then(function(g){var sn=snap(),l=Object.assign({},r.lode,{vydano:{kdy:Date.now(),kdo:ja.jmeno,kusy:k},vraceno:[]});
       try{zmen(id,Object.assign({lode:l},g.x),'Lodě vydány: '+R.lodeKusyTxt(k)+(mi?' – '+mi:'')+g.t);KK.zaznam('Rezervace',(r.cislo||'')+' '+r.jmeno+' – lodě vydány');kresli();tz(r.jmeno+': lodě vydány.',sn)}catch(x){toast(x.message,1)}})})};
   var vrat=function(id){var r=najdi(id);if(!r||!r.lode||!r.lode.vydano)return;var ven=R.lodeVen(r);
@@ -598,7 +611,7 @@ function rezervace(m,sekV){
     try{zmen(id,z,v.hotovo?nz+' – '+R.mistoN(v.misto):nz+' – vráceno zpět');kresli();tz(r.jmeno+': '+(v.hotovo?nz.toLowerCase():'vráceno zpět')+'.',sn)}catch(x){toast(x.message,1)}};
   /* zrušení jen části rezervace: lodě (nevyzvedl) nebo ubytování (neubytoval se); jde vrátit tlačítkem Obnovit */
   var zrusCast=function(id,co){var r=najdi(id);if(!r)return;var ce=+r.cena||0,cL=r.lode?R.cenaLodi(r.lode).celkem:0,cD=(r.doprava?R.cenaDopravy(r.doprava):0)+(r.vyzved?R.cenaDopravy(r.vyzved):0),
-      p=r.platba,zp=!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,zz=r.zrusCast||[];
+      p=r.platba,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,zz=r.zrusCast||[];
     if(co==='zco'){var o=zz[zz.length-1];if(!o)return;ptej((o.co==='lode'?'Obnovit zrušené lodě':'Obnovit zrušené ubytování')+' – '+r.jmeno+'?\n\nVrátí se do rezervace, cena bude zase '+kc(o.cena)+'.',{ok:'Obnovit'}).then(function(ok){if(!ok)return;var sn=snap(),z={cena:o.cena,zrusCast:zz.slice(0,-1)};
       Object.keys(o.data).forEach(function(k){z[k]=o.data[k]});try{zmen(id,z,o.co==='lode'?'Lodě obnoveny':'Ubytování obnoveno');KK.zaznam('Rezervace',(r.cislo||'')+' '+r.jmeno+' – '+(o.co==='lode'?'lodě obnoveny':'ubytování obnoveno'));kresli();tz('Obnoveno.',sn)}catch(x){toast(x.message,1)}});return}
     var L=co==='zcl',nc=L?Math.max(0,ce-cL-cD):Math.min(ce,cL+cD),co2=L?'lodě'+(r.doprava||r.vyzved?' a dopravu':''):'ubytování';
@@ -621,7 +634,7 @@ function rezervace(m,sekV){
   /* po změně nabídnout Vrátit zpět: sn = stav rezervací před změnou */
   var snap=function(){return JSON.stringify(R.vse())},tz=function(msg,sn){toast(msg,0,{t:'Vrátit zpět',fn:function(){R.obnov(JSON.parse(sn));KK.zaznam('Rezervace','vráceno zpět: '+msg);kresli();toast('Vráceno zpět.')}})};
   var JZN={cs:'Čeština',en:'English',de:'Deutsch'};
-  function sbVzor(){return {id:'vzor',stok:'ukazka',jmeno:'Jana Nováková',cislo:'R-2027-014',od:'2027-07-16',do:'2027-07-19',mista:['chatka-4'],dalsi:{stan:1},osoby:{dosp:2,dite:2,zak:0},cena:7310,lode:{den:'2027-07-17',dni:1,kusy:{kanoe:2},odkud:'dop1',kam:'kemp'},doprava:{misto:'dop1',osob:4,cas:'9:00'},platba:{zaloha:2193,splatnost:'2027-06-20',stav:'ceka'},telefon:'+420 777 123 456',email:'jana@example.cz',zprava:'Přijedeme kolem 18. hodiny.',stav:sbT==='rezervace'?'pot':'pop'}}
+  function sbVzor(){return {id:'vzor',stok:'ukazka',jmeno:'Jana Nováková',cislo:'270014',od:'2027-07-16',do:'2027-07-19',mista:['chatka-4'],dalsi:{stan:1},osoby:{dosp:2,dite:2,zak:0},cena:7310,lode:{den:'2027-07-17',dni:1,kusy:{kanoe:2},odkud:'dop1',kam:'kemp'},doprava:{misto:'dop1',osob:4,cas:'9:00'},platba:{zaloha:2193,splatnost:'2027-06-20',stav:'ceka'},telefon:'+420 777 123 456',email:'jana@example.cz',zprava:'Přijedeme kolem 18. hodiny.',stav:sbT==='rezervace'?'pot':'pop'}}
   function sbHtml(){var T=R.SABL_TYPY.filter(function(x){return x.k===sbT})[0],J=R.SABL_JAZ(sbT);if(J.indexOf(sbJ)<0)sbJ='cs';var s=R.sablona(sbT,sbJ),dis=adm?'':' disabled';
     var AM=(R.nast().autoMail||{});return '<p class="sb-kdy"><b>'+(T.kdo==='kemp'?'Komu: vám (kempu)':'Komu: hostovi')+'</b> · '+esc(T.kdy)+'</p>'+(R.STORNO_TYPY.indexOf(T.k)>=0?(R.stornoNast().zap?'<p class="sb-sto">Dole v e-mailu je automaticky tlačítko <b>Zrušit rezervaci</b> (do '+R.stornoNast().dni+' dní před příjezdem). Lhůtu a storno podmínky nastavíte v záložce Rezervování.</p>':'<p class="sb-sto">Tlačítko Zrušit rezervaci je vypnuté – zapnete ho v záložce Rezervování.</p>'):'')+(T.auto?'<label class="sw sb-auto"><input type="checkbox" id="sbauto" data-k="'+T.k+'"'+(AM[T.k]!==false?' checked':'')+dis+'><span aria-hidden="true"></span>Posílat automaticky</label>'+(T.k==='recenze'&&!R.nast().recenzeUrl?'<p class="sb-war">Doplňte nahoře odkaz na hodnocení na Googlu, jinak bude v e-mailu prázdný.</p>':''):'')+
       (J.length>1?'<div class="sb-jz" role="tablist" aria-label="Jazyk e-mailu">'+J.map(function(j){var u=R.sablona(sbT,j).upravena;return '<button type="button" role="tab" data-sj="'+j+'" aria-selected="'+(j===sbJ)+'">'+JZN[j]+(u?' <i title="Upraveno">upraveno</i>':'')+'</button>'}).join('')+'</div><p class="mut sb-pz">E-mail odejde v jazyce, ve kterém host vyplnil formulář na webu.</p>':'<p class="mut sb-pz">Upozornění pro kemp je jen v češtině.</p>')+
@@ -680,7 +693,7 @@ function rezervace(m,sekV){
     return '<p class="rz-dat"><b>'+DL[d.getDay()]+' '+d.getDate()+'. '+MG[d.getMonth()]+'</b></p>'+
       '<section class="rn-w'+(zvV?' zv':'')+(jeD?' jd':'')+'"><div class="rn-hd"><h2>'+(jeD?'Kdo kde dnes je':'Kdo kde bude · '+DL[dp.getDay()].toLowerCase()+' '+dp.getDate()+'. '+MG[dp.getMonth()]+(dp.getFullYear()!==d.getFullYear()?' '+dp.getFullYear():''))+'</h2>'+
         '<span class="rn-leg" aria-hidden="true"><i class="obs"></i>Ubytovaný<i class="ceka"></i>Rezervace<i class="popt"></i>Čeká na zálohu<i class="vol"></i>Volno<i class="blk"></i>Blokace</span></div>'+
-      '<div class="rn-nav"><button type="button" class="btn sm" data-dpos="-1" aria-label="Předchozí den">‹</button><label><span class="sr">Datum</span><input type="date" class="inp" id="rnd" value="'+denP+'"></label><button type="button" class="btn sm" data-dpos="1" aria-label="Další den">›</button>'+(jeD?'':'<button type="button" class="btn sm pri" data-dpos="0">Zpět na dnešek</button>')+'<button type="button" class="btn sm gh rn-zv" data-a="zv" aria-pressed="'+zvV+'">'+SV('<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',16)+' Zvýraznit volná</button>'+'<button type="button" class="btn sm gh" data-a="tisk">'+SV('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',16)+' Tisk ubytování</button>'+'<button type="button" class="btn sm gh" data-a="tisk" data-co="chat" title="Kdo bude ten den v chatkách, podsadových stanech a teepee a kdo z nich odjíždí – k vytištění">'+SV('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',16)+' Chatky a stany</button>'+
+      '<div class="rn-nav"><button type="button" class="btn sm" data-dpos="-1" aria-label="Předchozí den">‹</button><label><span class="sr">Datum</span><input type="date" class="inp" id="rnd" value="'+denP+'"></label><button type="button" class="btn sm" data-dpos="1" aria-label="Další den">›</button>'+(jeD?'':'<button type="button" class="btn sm pri" data-dpos="0">Zpět na dnešek</button>')+'<button type="button" class="btn sm gh rn-zv" data-a="zv" aria-pressed="'+zvV+'">'+SV('<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',16)+' Zvýraznit volná</button>'+KKTisk.btn({kde:'uby'})+
         '</div>'+
       '<p class="rn-dl">Volná místa v dalších dnech <span>· zelená = dost volna, oranžová = málo, červená = plno · kliknutím vyberete den</span></p><div class="rn-dny" role="group" aria-label="Vybrat den">'+pas+'</div>'+
       '<div class="rn-mh"><h3>Místa '+(jeD?'dnes':'· '+DL[dp.getDay()].toLowerCase()+' '+dp.getDate()+'. '+MG[dp.getMonth()])+'</h3></div>'+
@@ -721,7 +734,6 @@ function rezervace(m,sekV){
   var poMiste=function(L,klic){var m={};L.forEach(function(r){var k=r.lode[klic];(m[k]=m[k]||[]).push(r)});var po=R.mistaReky().map(function(x){return x.k});return Object.keys(m).sort(function(a,b){return po.indexOf(a)-po.indexOf(b)}).map(function(k){var kus={};m[k].forEach(function(r){Object.keys(r.lode.kusy).forEach(function(t){kus[t]=(kus[t]||0)+(+r.lode.kusy[t]||0)})});return {k:k,L:m[k],kusy:kus}})};
   var kusyTxt=function(kus){return Object.keys(kus).filter(function(k){return kus[k]>0}).map(function(k){return kus[k]+'× '+((KKC.p(k)||{}).n||k)}).join(', ')};
   var denNav=function(){return '<div class="row" style="gap:6px"><button type="button" class="btn sm gh" data-dpos="-7" aria-label="O týden zpět">‹‹</button><button type="button" class="btn sm gh" data-dpos="-1" aria-label="O den zpět">‹</button><button type="button" class="btn sm'+(denP===dnes?' pri':' gh')+'" data-dpos="0">Dnes</button><button type="button" class="btn sm gh" data-dpos="1" aria-label="O den dál">›</button><button type="button" class="btn sm gh" data-dpos="7" aria-label="O týden dál">››</button></div>'};
-  var tiskBtn=function(t){return '<button type="button" class="btn sm gh" data-a="tisk">'+SV('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',16)+t+'</button>'};
   /* ---- DOPRAVA: plán jízd na vybraný den ----
      Rozvoz na start = zastávky (místo + čas): koho vezeme a jaké lodě s sebou. Svoz z cíle = kde čekají lodě na odvoz. */
   var poradi=function(k){return R.mistaReky().map(function(x){return x.k}).indexOf(k)};
@@ -743,7 +755,7 @@ function rezervace(m,sekV){
     /* pruh 14 dní stojí na místě (kliknutím se den jen označí), posouvá se šipkami; vybraný den mimo pruh ho posune */
     var d0=D0(denP),X=denLode(akt,denP),dny=[],i;if(denP<okno)okno=denP;else if(denP>ISO(ADD(D0(okno),13)))okno=ISO(ADD(D0(denP),-13));for(i=0;i<14;i++)dny.push(ISO(ADD(D0(okno),i)));
     var ST=stopy(X),SV2=svozy(X),VZ2=vyzStopy(X),vo=0,os=0,au=0,nl=0,sl=0;VZ2.forEach(function(z){vo+=z.osob});ST.forEach(function(z){os+=z.osob;au+=z.aut;nl+=nLod(z.kusy)});SV2.forEach(function(z){sl+=nLod(z.kusy)});
-    var h='<section class="card rv"><div class="row rv-h"><h2 style="margin:0">Doprava · '+(denP===dnes?'dnes':DNY[d0.getDay()]+' '+KR(denP))+'</h2><span class="sp"></span>'+denNav()+'<button type="button" class="btn sm" data-a="ridic" title="Jízdy podle času pro řidiče – k vytištění">'+SV('<path d="M3 16V7a2 2 0 0 1 2-2h11l4 5v6"/><path d="M3 16h18"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',16)+'Pro řidiče</button>'+tiskBtn('Tisk dopravy')+'</div>'+
+    var h='<section class="card rv"><div class="row rv-h"><h2 style="margin:0">Doprava · '+(denP===dnes?'dnes':DNY[d0.getDay()]+' '+KR(denP))+'</h2><span class="sp"></span>'+denNav()+''+KKTisk.btn({kde:'dop'})+'</div>'+
       '<div class="rd-dny">'+dny.map(function(d){var x=D0(d),Y=denLode(akt,d),n=stopy(Y).length+vyzStopy(Y).length,l=svozy(Y).length;return '<button type="button" data-den="'+d+'" aria-pressed="'+(d===denP)+'" class="'+(x.getDay()%6?'':'vik')+'"><small>'+DNY[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</small><b>'+(n||'–')+'</b><i>'+(n?pl(n,'zastávka','zastávky','zastávek'):l?'jen svoz':'nic')+'</i></button>'}).join('')+'</div>'+
       '<div class="dp-sum"><div class="dp-k lid">'+SV(IKO.lid,22)+'<span>Lidé na start</span><b>'+os+'</b><small>'+(au?au+' '+pl(au,'auto','auta','aut'):'nikdo')+'</small></div>'+
       '<div class="dp-k lod">'+SV(IKO.lod,22)+'<span>Návoz lodí</span><b>'+nl+'</b><small>'+(nl?pl(nl,'loď','lodě','lodí')+' na start':'nic')+'</small></div>'+
@@ -787,9 +799,12 @@ function rezervace(m,sekV){
     d.addEventListener('cancel',function(e){e.preventDefault();zavri()});d.showModal();$('[data-x]',d).focus()};
   /* ---- PŮJČOVNA 1: výdej a vracení – tři sloupce podle toho, co se s loděmi právě děje ---- */
   /* karta rezervace: zaplaceno / doplatit + malý ukazatel */
-  var plKarta=function(r){if(r.stav==='zru'||!(+r.cena))return '';var ce=+r.cena,p=r.platba,zp=!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,d=ce-zp,pr=Math.round(zp/ce*100);
-    return '<span class="rr-pl'+(d?'':' ok')+'"><span class="rr-pl-t"><span class="z"><small>Zaplaceno</small><b>'+kc(zp)+'</b></span><span class="'+(d?'d':'z')+'"><small>Doplatit</small><b>'+(d?kc(d):'nic')+'</b></span></span><i><s style="width:'+pr+'%"></s></i></span>'};
-  var kUhrade=function(r){if(window.KKO&&KKO.platbaBox&&+r.cena){var hb=KKO.platbaBox(r);if(hb)return '<div class="pk-plx">'+hb.replace(/data-a="zaloha" data-id="([^"]+)"/g,'data-zp="$1" data-zc="zal"').replace(/data-a="doplaceno" data-id="([^"]+)"/g,'data-zk="$1"')+'</div>'}var p=r.platba;if(!(+r.cena))return '';if(p&&p.stav==='vse')return '<span class="pk-pl ok">✓ zaplaceno</span>';var d=p&&p.stav==='zal'?Math.max(0,(+r.cena||0)-(+p.zaloha||0)):+r.cena||0;return d?'<button type="button" data-zk="'+r.id+'" class="pk-pl dl'+(p&&p.stav==='ceka'?' ne':'')+'" title="Kliknutím přijmout platbu · '+(p&&p.stav==='zal'?'Záloha '+kc(+p.zaloha)+' zaplacena, celkem '+kc(+r.cena):p&&p.stav==='ceka'?'Záloha nezaplacena':'Celkem '+kc(+r.cena))+'"><small>Doplatit</small><b>'+kc(d)+'</b></button>':''};
+  var plKarta=function(r){r=window.KKP&&KKP.ef?KKP.ef(r):r;if(r.stav==='zru'||!(+r.cena))return '';var ce=+r.cena,p=r.platba,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,d=ce-zp,pr=Math.round(zp/ce*100);
+    return '<span class="rr-pl'+(d?'':' ok')+'"><span class="rr-pl-t"><span class="z"><small>Zaplaceno</small><b>'+kc(zp)+'</b></span><span class="'+(d?'d':'z')+'"><small>Doplatit</small><b>'+(d?kc(d):'nic')+'</b></span></span><i><s style="width:'+pr+'%"></s></i>'+zalRadek(r,zp)+'</span>'};
+  /* nenápadně: z toho záloha (ze spárovaných plateb) – jen u rezervace se zálohou, kde už něco přišlo */
+  var zalRadek=function(r,zp){var p=r.platba,zl=p?Math.min(+r.cena||0,+p.zaloha||0):0;if(!zl||!(zp>0))return '';var dt=window.KKP&&KKP.datyPlateb?KKP.datyPlateb(r).zal:'';
+    return '<em class="rr-zl">'+(zp<zl-0.5?'záloha zatím '+kc(zp)+' z '+kc(zl):(p.stav==='vse'?'z toho ':'')+'záloha '+kc(zl)+' přijata'+(dt?' '+KR(dt):''))+'</em>'};
+  var kUhrade=function(r){r=window.KKP&&KKP.ef?KKP.ef(r):r;if(window.KKO&&KKO.platbaBox&&+r.cena){var hb=KKO.platbaBox(r);if(hb)return '<div class="pk-plx">'+hb.replace(/data-a="zaloha" data-id="([^"]+)"/g,'data-zp="$1" data-zc="zal"').replace(/data-a="doplaceno" data-id="([^"]+)"/g,'data-zk="$1"')+'</div>'}var p=r.platba;if(!(+r.cena))return '';if(p&&p.stav==='vse')return '<span class="pk-pl ok">✓ zaplaceno</span>';var d=p&&p.stav==='zal'?Math.max(0,(+r.cena||0)-(+p.zaloha||0)):+r.cena||0;return d?'<button type="button" data-zk="'+r.id+'" class="pk-pl dl'+(p&&p.stav==='ceka'?' ne':'')+'" title="Kliknutím přijmout platbu · '+(p&&p.stav==='zal'?'Záloha '+kc(+p.zaloha)+' zaplacena, celkem '+kc(+r.cena):p&&p.stav==='ceka'?'Záloha nezaplacena':'Celkem '+kc(+r.cena))+'"><small>Doplatit</small><b>'+kc(d)+'</b></button>':''};
   var pkKarta=function(r,typ){var l=r.lode,ven=typ==='ven',k=ven?R.lodeVen(r):R.lodePotreba(l),lk=lodK(k),vk=vybK(k),pd=posD(r),po=ven&&pd<dnes;
     var kdy=typ==='vyd'?(r.doprava&&r.doprava.cas?'<span class="pk-t">'+SV(IKO.auto,14)+'odjezd '+esc(r.doprava.cas)+'</span>':'<span class="pk-t">'+(l.odkud==='kemp'?'vyplouvá z kempu':'vlastní doprava')+'</span>')
       :ven?(po?'<span class="pk-t zle">měl vrátit '+KR(pd)+'</span>':pd===dnes?'<span class="pk-t dnes">vrací dnes</span>':'<span class="pk-t">vrátí '+KR(pd)+'</span>')
@@ -819,7 +834,7 @@ function rezervace(m,sekV){
       '<label class="f nrz-cin">Cena celkem<span class="rfc"><input class="inp" name="cena" type="number" min="0" step="10"><span>Kč</span></span><small id="ubqc"></small></label>'+
       '<label class="sw"><input type="checkbox" name="zapl" checked><span aria-hidden="true"></span>Zaplaceno na místě</label><p class="pct-e" role="alert"></p>'+
       '<div class="nrz-ft"><button type="button" class="btn gh" data-x>Zrušit</button><button type="submit" class="btn pri">Ubytovat →</button></div></aside></div></form>';
-    document.body.appendChild(d);var f=$('form',d),vyb={},rucne=false,zavri=function(){try{d.close()}catch(e){}d.remove()};
+    document.body.appendChild(d);var f=$('form',d),vyb={},rucne=false,zavri=function(){try{d.close()}catch(e){}d.remove()};zamkniCenu(f);
     var dpU=function(){var o={};R.doplnkyTypy().forEach(function(p){var v=Math.max(0,Math.round(+((f['dp_'+p.k]||{}).value)||0));if(v)o[p.k]=v});return o};var nn=function(){return Math.min(30,Math.max(1,Math.round(+f.noci.value||1)))},dk=function(){return ISO(ADD(D0(dnes),nn()))},cl=function(n){return Math.max(0,Math.round(+f[n].value||0))};
     var mista=function(){var od=dnes,k=dk();Object.keys(vyb).forEach(function(m){if(R.kolize([m],od,k).length)delete vyb[m]});
       $('#ubqm',f).innerHTML=G.map(function(g){var vo=g.c.map(function(c){return g.k+'-'+c}).filter(function(m){return !R.kolize([m],od,k).length});
@@ -860,7 +875,7 @@ function rezervace(m,sekV){
       '<label class="f nrz-cin">Cena celkem<span class="rfc"><input class="inp" name="cena" type="number" min="0" step="10"><span>Kč</span></span><small id="pjcci"></small></label>'+
       '<label class="sw"><input type="checkbox" name="zapl" checked><span aria-hidden="true"></span>Zaplaceno na místě</label><p class="pct-e" role="alert"></p>'+
       '<div class="nrz-ft"><button type="button" class="btn gh" data-x>Zrušit</button><button type="submit" class="btn pri">Půjčit a vydat →</button></div></aside></div></form>';
-    document.body.appendChild(d);var f=$('form',d),rucne=false,osR=false,vsR=false,zavri=function(){try{d.close()}catch(e){}d.remove()};
+    document.body.appendChild(d);var f=$('form',d),rucne=false,osR=false,vsR=false,zavri=function(){try{d.close()}catch(e){}d.remove()};zamkniCenu(f);
     var dniZ=function(){var v=f.vdo&&f.vdo.value;if(!v||v<dnes)return 1;return Math.min(14,Math.round((D0(v)-D0(dnes))/864e5)+1)};
     var lod=function(){var k={},n=0;T.forEach(function(p){var v=Math.max(0,Math.round(+f['k_'+p.k].value||0));if(v){k[p.k]=v;n+=v}});return n?{den:dnes,dni:dniZ(),kusy:k,odkud:f.odkud.value,kam:f.kam.value}:null};
     var osL=function(l){var o=0;if(l)Object.keys(l.kusy).forEach(function(k){o+=l.kusy[k]*((KKC.p(k)||{}).osob||2)});return o};
@@ -913,7 +928,7 @@ function rezervace(m,sekV){
     var vse=[],obs={};skupiny().forEach(function(g){g.c.forEach(function(c){vse.push(g.k+'-'+c)})});
     R.vse().forEach(function(r){if(r.stav==='zru')return;if(r.od<=denP&&denP<r.do)(r.mista||[]).forEach(function(m){obs[m]=1})});
     var vol=vse.filter(function(m){return !obs[m]}).length;
-    var h='<section class="card rv pk"><div class="row rv-h"><h2 style="margin:0">'+(jeDnes?'Dnes':DNY[d0.getDay()]+' '+KR(denP))+'</h2><span class="mut">'+['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'][d0.getDay()].toLowerCase()+' '+d0.getDate()+'. '+(d0.getMonth()+1)+'. '+d0.getFullYear()+'</span><span class="sp"></span>'+denNav()+'<button type="button" class="btn sm" data-a="tisk" data-co="ubyt">'+SV('<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',16)+'Kdo je ubytován</button>'+'<button type="button" class="btn sm" data-a="tisk" data-co="chat" title="Kdo bude ten den v chatkách, podsadových stanech a teepee a kdo z nich odjíždí – k vytištění">'+SV('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',16)+'Chatky a stany</button>'+tiskBtn('Tisk příjezdů a odjezdů')+'</div>'+
+    var h='<section class="card rv pk"><div class="row rv-h"><h2 style="margin:0">'+(jeDnes?'Dnes':DNY[d0.getDay()]+' '+KR(denP))+'</h2><span class="mut">'+['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'][d0.getDay()].toLowerCase()+' '+d0.getDate()+'. '+(d0.getMonth()+1)+'. '+d0.getFullYear()+'</span><span class="sp"></span>'+denNav()+KKTisk.btn({kde:'uby'})+'</div>'+
       '<div class="pk-sum"><div class="pk-s vyd"><b>'+PR.length+'</b><span>přijíždí</span><small>'+osb(PR)+' '+pl(osb(PR),'osoba','osoby','osob')+'</small></div>'+
       '<div class="pk-s ven"><b>'+OD.length+'</b><span>odjíždí</span><small>'+(po?po+' po termínu':'k odhlášení')+'</small></div>'+
       '<div class="pk-s zu"><b>'+ZU.length+'</b><span>zůstává</span><small>'+osb(ZU)+' '+pl(osb(ZU),'host','hosté','hostů')+'</small></div>'+
@@ -930,7 +945,7 @@ function rezervace(m,sekV){
     var VR=S.filter(function(r){if(LS(r)!=='vra')return false;var v=r.lode.vraceno||[];return v.length&&ISO(new Date(v[v.length-1].kdy))===denP});
     var po=jeDnes?VEN.filter(function(r){return posD(r)<dnes}).length:0,vd=VEN.filter(function(r){return posD(r)===denP}).length,nl=function(L,ven){var n=0;L.forEach(function(r){n+=nLod(ven?R.lodeVen(r):R.lodePotreba(r.lode))});return n};
     var dny=[],i;for(i=-1;i<13;i++)dny.push(ISO(ADD(D0(dnes),i)));
-    var h='<section class="card rv pk"><div class="row rv-h"><h2 style="margin:0">'+(jeDnes?'Dnes':DNY[d0.getDay()]+' '+KR(denP))+'</h2><span class="mut">'+['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'][d0.getDay()].toLowerCase()+' '+d0.getDate()+'. '+(d0.getMonth()+1)+'. '+d0.getFullYear()+'</span><span class="sp"></span>'+denNav()+tiskBtn('Tisk výdeje')+'</div>'+
+    var h='<section class="card rv pk"><div class="row rv-h"><h2 style="margin:0">'+(jeDnes?'Dnes':DNY[d0.getDay()]+' '+KR(denP))+'</h2><span class="mut">'+['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'][d0.getDay()].toLowerCase()+' '+d0.getDate()+'. '+(d0.getMonth()+1)+'. '+d0.getFullYear()+'</span><span class="sp"></span>'+denNav()+KKTisk.btn({kde:'lod'})+'</div>'+
       '<div class="pk-sum"><div class="pk-s vyd"><b>'+KV.length+'</b><span>k výdeji</span><small>'+nl(KV)+' '+pl(nl(KV),'loď','lodě','lodí')+'</small></div>'+
       '<div class="pk-s ven"><b>'+VEN.length+'</b><span>'+(jeDnes?'na vodě':'na vodě (plán)')+'</span><small>'+nl(VEN,jeDnes)+' '+pl(nl(VEN,jeDnes),'loď','lodě','lodí')+(vd?' · '+vd+' vrací '+(jeDnes?'dnes':'ten den'):'')+'</small></div>'+
       (jeDnes?'<div class="pk-s po'+(po?' je':'')+'"><b>'+po+'</b><span>po termínu</span><small>'+(po?'zavolejte jim':'vše v pořádku')+'</small></div>':'')+
@@ -964,7 +979,7 @@ function rezervace(m,sekV){
   var blok=function(cls,nad,kroky,info,btn){var t=cls.split(' ')[0];return '<div class="rs-b '+cls+'"><span class="rs-n">'+(RSI[t]?SV(RSI[t],15):'')+nad+'</span><span class="rs-kr">'+kroky+'</span>'+(info?'<span class="rs-i">'+info+'</span>':'')+(btn?'<span class="rs-a">'+btn+'</span>':'')+'</div>'};
   var stavPruh=function(r){
     if(r.stav==='zru')return '<div class="rsp rsp-zru"><span>Zrušená rezervace</span></div>';
-    var h='',p=r.platba,ps=p?p.stav:'',dop=p&&ps==='zal'?Math.max(0,(+r.cena||0)-(+p.zaloha||0)):0,B=function(a,t,pri){return '<button type="button" class="btn sm'+(pri?' pri':'')+'" '+a+'>'+t+'</button>'};
+    var h='',p=(window.KKP&&KKP.ef?KKP.ef(r):r).platba,ps=p?p.stav:'',dop=p&&ps==='zal'?Math.max(0,(+r.cena||0)-(+p.zaloha||0)):0,B=function(a,t,pri){return '<button type="button" class="btn sm'+(pri?' pri':'')+'" '+a+'>'+t+'</button>'};
     /* platba */
     h+=blok('pl'+(ps==='vse'?' ok':ps==='ceka'&&p.splatnost<dnes?' zle':''),'Platba',
       (p&&p.zaloha?krok('Záloha',ps==='zal'||ps==='vse',ps==='ceka'):'')+krok('Zaplaceno celé',ps==='vse',ps==='zal'||!p||!p.zaloha&&ps!=='vse'),
@@ -992,7 +1007,7 @@ function rezervace(m,sekV){
      Vrátit původní vzhled: VZHLED_B=false. ---- */
   var VZHLED_B=true;
   var kartaB=function(r,zn,rok,os,b){
-    var p=r.platba,ps=p?p.stav:'',ce=+r.cena||0,zp=!p?0:ps==='vse'?ce:ps==='zal'?Math.min(ce,+p.zaloha||0):0,d=ce-zp,zru=r.stav==='zru',
+    var p=(window.KKP&&KKP.ef?KKP.ef(r):r).platba,ps=p?p.stav:'',ce=+r.cena||0,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:ps==='vse'?ce:ps==='zal'?Math.min(ce,+p.zaloha||0):0,d=ce-zp,zru=r.stav==='zru',
       Bt=function(a,t,pri){return '<button type="button" class="btn sm'+(pri?' pri':'')+'" '+a+'>'+t+'</button>'},
       K=function(t,on,zle){return '<span class="vb-s'+(on?' on':zle?' zle':'')+'">'+(on?'✓':'○')+' '+t+'</span>'},
       sl=function(nad,hl,stavy,pod,btn,zle,ok){var ik={'Platba':'pl','Ubytování':'ub','Lodě':'lo','Doprava':'dp'}[nad];return '<div class="vb-k '+(ik||'')+(zle?' zle':'')+(ok?' ok':'')+'"><span class="vb-n">'+(ik?SV(RSI[ik],15):'')+nad+'</span><span class="vb-h">'+hl+'</span>'+(stavy?'<span class="vb-ss">'+stavy+'</span>':'')+(pod?'<span class="vb-p">'+pod+'</span>':'')+(btn?'<span class="vb-a">'+btn+'</span>':'')+'</div>'};
@@ -1019,7 +1034,7 @@ function rezervace(m,sekV){
     var g=[];
     /* platba */
     g.push(sl('Platba',ce?plKarta(r):'bez ceny','',
-      ps==='vse'?'':ps==='zal'?'záloha '+kc(zp)+' přijata':ps==='ceka'?'záloha '+kc(p.zaloha)+' do '+KR(p.splatnost):'platí se na místě',
+      ps==='vse'||ps==='zal'?'':ps==='ceka'?'záloha '+kc(p.zaloha)+' do '+KR(p.splatnost):'platí se na místě',
       ps==='ceka'?Bt('data-zp="'+r.id+'" data-zc="zal"','Záloha zaplacena'):ps!=='vse'&&ce?Bt('data-zp="'+r.id+'" data-zc="vse"','Zaplaceno celé'):'',ps==='ceka'&&p.splatnost<dnes,ps==='vse'));
     /* ubytování */
     if(maUby(r)){var st=r.stav,ix={pop:0,pot:1,uby:2,odj:3}[st];
@@ -1128,7 +1143,7 @@ function rezervace(m,sekV){
         '<button type="button" class="btn sm gh rlb-fb'+(vicF||nF?' on':'')+'" data-a="vicf" aria-expanded="'+!!(vicF||nF)+'">'+SV('<path d="M4 6h16M7 12h10M10 18h4"/>',16)+'Další filtry'+(nF?' <b>'+nF+'</b>':'')+'</button>'+
         (zmeneno?'<button type="button" class="btn sm gh rl-x" data-a="frst">Zrušit vše</button>':'')+
         '<span class="rlb-sp"></span>'+
-        (L.length?'<span class="rlb-ex"><button type="button" class="btn sm gh ic2" data-a="csv" title="Stáhnout do Excelu">'+SV('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',16)+'<span>Excel</span></button>'+tiskBtn('Tisk')+'</span>':'')+
+        (L.length?'<span class="rlb-ex">'+KKTisk.btn({kde:'sez'})+'</span>':'')+
       '</div>'+
       (vicF||nF?'<div class="rlb-p">'+sel('zdroj','Zdroj',[['','Web i obsluha'],['web','Z webu'],['rucne','Zadala obsluha']])+
         '<label class="rl-f"><span>Pobyt od</span><input type="date" class="inp" data-f="od" value="'+F.od+'"></label><label class="rl-f"><span>do</span><input type="date" class="inp" data-f="do" value="'+F.do+'"></label></div>':'')+
@@ -1156,8 +1171,9 @@ function rezervace(m,sekV){
   function nas(){
     var n=R.nast();
     var ub=(window.KKC?KKC.kat('ubytovani'):[]).filter(function(p){return p.skryt!==1}),vy=R.vyp(),dis=adm||KK.auth.muze('rez_nastaveni')?'':' disabled';
-    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm?[['data','Testovací data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
+    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm&&window.KKZ?[['zal','Záloha a úlohy']]:[]).concat(adm?[['data','Testovací data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
     var h='<div class="rnt-tabs" role="tablist" aria-label="Části nastavení">'+NT.map(function(x){return '<button type="button" role="tab" data-nt="'+x[0]+'" aria-selected="'+(x[0]===nT)+'">'+x[1]+'</button>'}).join('')+'</div>';
+    if(nT==='zal'){h+='<div id="kkzal"></div>';setTimeout(function(){var b=document.getElementById('kkzal');if(b&&!b.childNodes.length)KKZ.view(b,{ptej:ptej,toast:toast})},0)}
     if(nT==='szn'){h+='<div id="szn"></div>';setTimeout(function(){var b=document.getElementById('szn');if(b&&!b.childNodes.length)sezona(b)},0)}
     if(nT==='rez'){var SP=n.spravce||{};h+='<section class="card"><h2>Kontakt na správce</h2><p class="mut" style="margin:0 0 12px">Telefon se ukáže obsluze v aplikaci dole v menu – aby věděla, komu zavolat, když si neví rady.</p><div class="row" style="gap:12px;flex-wrap:wrap"><label class="sb-l" style="flex:1 1 200px">Jméno<input class="inp" id="spjm" placeholder="např. Petr" value="'+esc(SP.jmeno||'')+'"'+dis+'></label><label class="sb-l" style="flex:1 1 200px">Telefon<input class="inp" type="tel" id="sptel" placeholder="+420 777 123 456" value="'+esc(SP.tel||'')+'"'+dis+'></label></div></section>';var SZ=(KKC.data&&KKC.data.sezona)||{},SZo=String(SZ.otevrenoOd||'05-01').split('-').map(Number),SZd=String(SZ.otevrenoDo||'10-01').split('-').map(Number),MSZ=KKC.mesic||['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'],
  dnySZ=function(v){var o='';for(var i=1;i<=31;i++)o+='<option'+(i===v?' selected':'')+'>'+i+'</option>';return o},mesSZ=function(v){return MSZ.map(function(x,i){return '<option value="'+(i+1)+'"'+(i+1===v?' selected':'')+'>'+x+'</option>'}).join('')};
@@ -1218,7 +1234,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     var va=$('[data-va]',box),cb=$$('[data-vy]',box);if(va){var n=cb.filter(function(c){return c.checked}).length;va.checked=n>0&&n===cb.length;va.indeterminate=n>0&&n<cb.length}
     e.hidden=!V.length;if(!V.length)return;
     e.innerHTML='<b>Vybráno '+V.length+'</b><span class="rhb-a">'+HA.map(function(a){var c=V.filter(a[2]).length;return c?'<button type="button" class="btn sm" data-ha="'+a[0]+'">'+a[1]+' ('+c+')</button>':''}).join('')+
-      '<button type="button" class="btn sm gh" data-ha="csv">Export CSV</button>'+(adm?'<button type="button" class="btn sm gh rp-d" data-ha="del">Smazat</button>':'')+'</span><button type="button" class="btn sm gh" data-ha="nic">Zrušit výběr</button>'}
+      (adm?'<button type="button" class="btn sm gh rp-d" data-ha="del">Smazat</button>':'')+'</span><button type="button" class="btn sm gh" data-ha="nic">Zrušit výběr</button>'+KKTisk.btn({kde:'vyber'})}
   function hromAkce(k){var V=vybrane();
     if(k==='nic'){VY={};kresli();return}
     if(k==='csv'){csv(V,'vyber');return}
@@ -1233,9 +1249,22 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
   function rezimTyp(k,v){var on=v!=='bez',p0=KKC.p(k)||{},byl=p0.rez!==0,hot=function(){if(on&&R.nast().rezim[k]){var n=R.nast();n.rezim[k]=v;R.ulozNast(n)}KK.zaznam('Rezervace',(p0.n||k)+': '+(v==='bez'?'bez rezervace':v==='ihned'?'okamžitá rezervace':'poptávka'));kresli();toast(v==='bez'?'Uloženo – na webu bude „stačí přijet“.':'Uloženo – platí pro nové rezervace z webu.')};
     if(on===byl){hot();return}
     KK.cenik.nacti().then(function(c){c=c||JSON.parse(JSON.stringify(KKC.vychozi));var p=(c.polozky||[]).filter(function(x){return x.k===k})[0];if(!p){p=JSON.parse(JSON.stringify(KKC.p(k)));c.polozky.push(p)}p.rez=on?1:0;return KK.cenik.uloz(c)}).then(function(){var p=KKC.p(k);if(p)p.rez=on?1:0;hot()}).catch(function(x){toast(x.message,1)})}
+  /* jedno tlačítko „Tisk“: nabídka podle toho, kde stojí (Ubytování, Půjčovna, Doprava, Seznam, výběr) */
+  function tiskMenu(b,kde){var d0=D0(denP),dn=DNY[d0.getDay()]+' '+KR(denP)+(denP===dnes?' (dnes)':''),P;
+    if(kde==='uby')P=[{t:'Příjezdy a odjezdy',p:'Kdo přijede, kdo odjede, úklid a kdo zůstává',akce:function(){tisk('uby')}},
+      {t:'Kdo je ubytován',p:'Všichni, kdo tu noc spí, a volná místa',akce:function(){tisk('ubyt')}},
+      {t:'Chatky, stany a teepee',p:'Kdo kde bude a kdo odjíždí – na jeden list',akce:function(){tisk('chat')}}];
+    else if(kde==='lod')P=[{t:'Výdej a vrácení lodí',p:'Co připravit, komu co vydat, kdo vrací',akce:function(){tisk('lod')}}];
+    else if(kde==='dop')P=[{t:'Doprava dne',p:'Rozvoz na start, vyzvednutí v cíli, svoz lodí',akce:function(){tisk('dop')}},
+      {t:'Přehled pro řidiče',p:'Jízdy podle času – kam, kolik lidí, komu zavolat',akce:function(){if(window.KKO&&KKO.ridicTisk)KKO.ridicTisk(denP,{ptej:ptej,toast:toast})}}];
+    else if(kde==='sez')P=[{t:'Seznam rezervací',p:'Tak, jak je teď vyfiltrovaný ('+posl.length+')',akce:function(){tisk('sez')}},
+      {t:'Seznam do Excelu',p:'Všechny sloupce, otevře se v Excelu',f:'csv',akce:function(){csv(posl)}}];
+    else if(kde==='vyber'){var V=vybrane();P=[{t:'Vybrané rezervace',p:V.length+' '+pl(V.length,'rezervace','rezervace','rezervací'),akce:function(){tisk('sez',vybrane())}},
+      {t:'Vybrané do Excelu',p:'Všechny sloupce, otevře se v Excelu',f:'csv',akce:function(){csv(vybrane(),'vyber')}}]}
+    KKTisk.otevri(b,{nadpis:'Tisk a export',pod:kde==='sez'||kde==='vyber'?'Rezervace':dn,polozky:P})}
   /* tisk přehledu zvoleného dne: příjezdy, odjezdy + úklid, kdo zůstává */
   /* tisk podle části: Ubytování (příjezdy, odjezdy, úklid), Půjčovna (komu co vydat), Doprava (jízdy, návoz, svoz), Seznam (to, co je vyfiltrované) */
-  function tisk(co){co=co||(tab==='lod'||tab==='lodd'?'lod':tab==='dop'?'dop':tab==='sez'&&!q?'sez':'uby');
+  function tisk(co,Lx){co=co||(tab==='lod'||tab==='lodd'?'lod':tab==='dop'?'dop':tab==='sez'&&!q?'sez':'uby');
     var vse=R.vse().filter(function(r){return r.stav!=='zru'&&r.stav!=='blk'}),x=denP,d=D0(x),DL=['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'],den=DL[d.getDay()]+' '+d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getFullYear();
     var os=function(r){var d=R.doplnkyTxt(r);return KKC.osobyTxt(r.osoby,1)+(d?'<br><small class="tk-dl">+ '+esc(d)+'</small>':'')};
     /* poznámka hosta se tiskne na samostatný řádek pod rezervaci, ne do sloupce */
@@ -1292,7 +1321,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
         '<h2>Svoz lodí z cíle ('+SZ.length+')</h2>'+(SZ.length?'<table><thead><tr><th style="width:26px"></th><th>Místo</th><th>Lodě</th><th>Vybavení</th><th>Hosté</th></tr></thead><tbody>'+SZ.map(function(z){
           return '<tr><td><span class="tk-ch"></span></td><td><b>'+esc(R.mistoN(z.misto))+'</b></td><td><b>'+esc(kusyTxt(lodK(z.kusy)))+'</b></td><td>'+esc(R.lodeKusyTxt(vybK(z.kusy)))+'</td><td>'+z.L.map(function(r){return esc(r.jmeno)+(r.telefon?' ('+esc(r.telefon)+')':'')}).join('<br>')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="tk-nic">Nic.</p>')}
     else{
-      h='<h1>Rezervace – seznam ('+posl.length+')</h1>'+TB(posl.filter(function(r){return r.stav!=='blk'}),[['Termín',function(r){return KR(r.od)+' – '+KR(r.do)+' '+r.do.slice(0,4)}],J,T,['Ubytování',function(r){return JL(r)?'–':esc(kratM(r))}],['Lodě',function(r){return esc(LK(r))||'–'}],['Doprava',function(r){var a=[];if(r.doprava)a.push(esc(R.mistoN(r.doprava.misto))+' '+esc(r.doprava.cas||''));if(r.vyzved)a.push('vyzv. '+esc(R.mistoN(r.vyzved.misto))+' '+esc(r.vyzved.cas||''));return a.join('<br>')||'–'}],O,['Cena',function(r){return kc(r.cena)}],['Stav',function(r){return R.STAVY[r.stav]+(r.platba&&r.stav!=='zru'?' · '+R.PLATBA[r.platba.stav].toLowerCase():'')}],PZ])}
+      var LS=Lx||posl;h='<h1>Rezervace – '+(Lx?'vybrané':'seznam')+' ('+LS.length+')</h1>'+TB(LS.filter(function(r){return r.stav!=='blk'}),[['Termín',function(r){return KR(r.od)+' – '+KR(r.do)+' '+r.do.slice(0,4)}],J,T,['Ubytování',function(r){return JL(r)?'–':esc(kratM(r))}],['Lodě',function(r){return esc(LK(r))||'–'}],['Doprava',function(r){var a=[];if(r.doprava)a.push(esc(R.mistoN(r.doprava.misto))+' '+esc(r.doprava.cas||''));if(r.vyzved)a.push('vyzv. '+esc(R.mistoN(r.vyzved.misto))+' '+esc(r.vyzved.cas||''));return a.join('<br>')||'–'}],O,['Cena',function(r){return kc(r.cena)}],['Stav',function(r){return R.STAVY[r.stav]+(r.platba&&r.stav!=='zru'?' · '+R.PLATBA[r.platba.stav].toLowerCase():'')}],PZ])}
     var e=$('#tisk')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'tisk'}));
     e.innerHTML=h+'<p class="tk-pat">Kemp Krumlov · vytištěno '+cas(Date.now())+'</p>';
     window.print()}
@@ -1318,25 +1347,32 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       bezO=b||r.stav==='zru',ls0=LS(r),
       oP=bezO||!maUby(r)?'':osa('Průběh',['Přijato','Potvrzeno','Ubytován','Odjel'],({pop:1,pot:2,uby:3,odj:4})[r.stav]||1),
       oL=bezO||!LK(r)?'':osa('Průběh',['Rezervováno','Vydáno','Vráceno'],ls0==='vra'?3:ls0==='vyd'||ls0==='cast'?2:1,ls0==='cast'?'část lodí je už vrácená':''),
-      oPl=bezO||!r.platba?'':osa('Průběh',['Záloha','Doplaceno'],r.platba.stav==='vse'?2:r.platba.stav==='zal'?1:0);
+      rEf=window.KKP&&KKP.ef?KKP.ef(r):r,oPl=bezO||!rEf.platba?'':osa('Průběh',['Záloha','Doplaceno'],rEf.platba.stav==='vse'?2:rEf.platba.stav==='zal'?1:0);
     /* to hlavní na jednom místě: kdy, kde, kdo, kontakt */
     var kon=[r.telefon?'<a href="tel:'+esc(r.telefon.replace(/\s/g,''))+'">'+esc(r.telefon)+'</a>':'',r.email?'<a href="mailto:'+esc(r.email)+'">'+esc(r.email)+'</a>':''].filter(Boolean);
     h+='<div class="rdn-fc"><ul class="rdn-f">'+(JL(r)&&r.lode?fakt('ka','Termín',R.lodeObdobi(r.lode),'jen lodě'):fakt('ka','Termín',KR(r.od)+' – '+KR(r.do)+' '+r.do.slice(0,4),n+' '+pl(n,'noc','noci','nocí')))+
       (b||maUby(r)?fakt('ub','Místo',esc(mistaTxt(r))):'')+(!b&&r.prijezd&&maUby(r)?fakt('ka','Příjezd kolem',esc(r.prijezd)):'')+(b?'':fakt('os','Osoby',esc(KKC.osobyTxt(o))))+(!b&&R.doplnkyTxt(r)?fakt('dl','Doplňky',esc(R.doplnkyTxt(r))):'')+(kon.length?fakt('tel','Kontakt',kon[0],kon[1]||''):'')+(r.zprava?'<li class="rdn-pz"><span class="rdn-i" title="Poznámka">'+SV(IK.po,16)+'</span><div><span class="sr">Poznámka: </span><p>'+esc(r.zprava)+'</p></div></li>':'')+'</ul>'+(oP?'<div class="rdn-fo">'+oP+'</div>':'')+'</div>';
     /* hlavní akce – co je teď na řadě */
-    h+=(JL(r)&&lodBtn(r)&&!(r.stav==='pop'&&r.platba&&r.platba.stav==='ceka')?lodBtn(r).replace('btn sm pri','btn pri rp-a'):r.stav==='pop'&&r.platba&&r.platba.stav==='ceka'?'<button type="button" class="btn pri rp-a" data-zp="zal">Záloha zaplacena – potvrdit</button><button type="button" class="btn sm gh rp-a2" data-st="pot">Potvrdit bez zálohy</button>':ak?'<button type="button" class="btn pri rp-a" data-st="'+ak[0]+'">'+ak[1]+'</button>':'');
+    h+=(JL(r)&&lodBtn(r)&&!(r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka')?lodBtn(r).replace('btn sm pri','btn pri rp-a'):r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka'?'<button type="button" class="btn pri rp-a" data-zp="zal">Záloha zaplacena – potvrdit</button><button type="button" class="btn sm gh rp-a2" data-st="pot">Potvrdit bez zálohy</button>':ak?'<button type="button" class="btn pri rp-a" data-st="'+ak[0]+'">'+ak[1]+'</button>':'');
     /* PLATBA – jako účtenka: položky, celkem, zaplaceno, zbývá */
-    if(!b){var p=r.platba,ce=+r.cena||0,zp=!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,dop=Math.max(0,ce-zp),pr=ce?Math.round(zp/ce*100):0,
+    if(!b){var r0=r;r=window.KKP&&KKP.ef?KKP.ef(r):r;/* test: spárovaná platba z účtu se jen ZOBRAZÍ jako zaplacená, nic se neukládá */var p=r.platba,ce=+r.cena||0,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,dop=Math.max(0,ce-zp),pr=ce?Math.round(zp/ce*100):0,
         rad=function(cls,a,c,pod){return '<div class="'+cls+'"><dt>'+a+(pod?'<small>'+pod+'</small>':'')+'</dt><dd>'+c+'</dd></div>'};
       h+=blk('pl','pl','Platba',p?'':'<span class="rpl">na místě</span>',oPl+'<dl class="rdn-u">'+
         (cL||cD?(cU?rad('','Ubytování',kc(cU)):'')+(cL?rad('','Lodě',kc(cL)):'')+(cD?rad('','Doprava',kc(cD)):''):'')+
         rad('cel','Celkem',kc(ce))+
-        (zp?rad('zap',p.stav==='vse'?'Zaplaceno':'Zaplacena záloha','− '+kc(zp),p.kdy?cas(p.kdy):''):'')+
-        (ce?rad(dop?'dop':'hot',dop?'Zbývá doplatit':'Vše zaplaceno',dop?kc(dop):'✓',dop?'na místě':''):'')+(function(){var nv=sLod(r)?R.cenaLodi(r.lode,r.doprava).navoz:0;return nv?rad('nav','+ Návoz lodí',kc(nv),'není v ceně – vybrat na místě'):''})()+'</dl>'+
+        (zp&&+p.zaloha>0&&+p.zaloha<ce?(function(){/* se zálohou: rozdělit Záloha + Doplatek, ať je vidět, kolik byla záloha */
+          var zl=+p.zaloha,zZ=Math.min(zl,zp),zD=Math.max(0,zp-zl),dt=window.KKP&&KKP.datyPlateb?KKP.datyPlateb(r):{},kd=p.kdy?cas(p.kdy).replace(/ \d+:\d+$/,''):'';
+          return rad('zap',zZ<zl?'Záloha (zatím '+kc(zZ)+' z '+kc(zl)+')':'Záloha','− '+kc(zZ),dt.zal?KR(dt.zal)+' '+dt.zal.slice(0,4):p.stav==='zal'?kd:'')+
+            (zD?rad('zap',dt.dopHot?'Doplatek hotově':'Doplatek','− '+kc(zD),dt.dop?KR(dt.dop)+' '+dt.dop.slice(0,4):p.stav==='vse'?kd:''):'')})():
+         zp?rad('zap',p.zaplaceno!=null?(p.stav==='vse'?'Zaplaceno':'Zaplaceno z účtu'):p.stav==='vse'?'Zaplaceno':'Zaplacena záloha','− '+kc(zp),p.kdy?cas(p.kdy):''):'')+
+        (ce?rad(dop?'dop':'hot',!dop?'Vše zaplaceno':zp?'Zbývá doplatit':'Zbývá zaplatit',dop?kc(dop):'✓',!dop?'':zp?'na místě':p&&p.stav==='ceka'&&+p.zaloha?(+p.zaloha>=ce?'převodem':'záloha '+kc(+p.zaloha))+(p.splatnost?' do '+KR(p.splatnost):'')+(+p.zaloha<ce?', zbytek na místě':''):'na místě'):'')+(function(){var nv=sLod(r)?R.cenaLodi(r.lode,r.doprava).navoz:0;return nv?rad('nav','+ Návoz lodí',kc(nv),'není v ceně – vybrat na místě'):''})()+'</dl>'+
         (ce&&p?'<div class="rdx-pay-b" role="img" aria-label="Zaplaceno '+pr+' %"><i style="width:'+pr+'%"></i></div>':'')+
         (p&&p.stav==='ceka'&&+p.zaloha?'<p class="rdx-pay-z">Záloha <b>'+kc(p.zaloha)+'</b> – zaplatit do '+KR(p.splatnost)+' '+p.splatnost.slice(0,4)+(p.splatnost<dnes?' – <b class="zle">po splatnosti</b>':'')+'</p>':'')+
         (p?'<p class="rdx-pay-z">Variabilní symbol <b>'+esc(String(r.cislo||'').replace(/\D/g,''))+'</b></p>':'')+
-        (r.stav==='zru'||!p?'':'<div class="rp-pl">'+(p.stav==='zal'?'<button type="button" class="btn sm" data-zp="vse">Doplaceno celé</button>':'')+(p.stav==='ceka'&&r.stav!=='pop'?'<button type="button" class="btn sm" data-zp="zal">Záloha zaplacena</button>':'')+(p.stav!=='ceka'?'<button type="button" class="btn sm gh" data-zp="ceka">Vrátit na nezaplaceno</button>':'')+'</div>'))}
+        (r.stav==='zru'||!p||r._kkpUk?'':'<div class="rp-pl">'+(p.stav==='zal'?'<button type="button" class="btn sm" data-zp="vse">Doplaceno celé</button>':'')+(p.stav==='ceka'&&r.stav!=='pop'?'<button type="button" class="btn sm" data-zp="zal">Záloha zaplacena</button>':'')+(p.stav!=='ceka'?'<button type="button" class="btn sm gh" data-zp="ceka">Vrátit na nezaplaceno</button>':'')+'</div>'))}
+    /* PŘIJATÉ PLATBY (admin/platby.js) – spárované platby, faktura */
+    if(!b)r=r0;
+    if(!b&&window.KKP)h+=KKP.detailBox(r);
     /* LODĚ */
     if(LK(r)){var x=LS(r);
       h+=blk('lo','lo','Lodě',lsBdg(r),
@@ -1363,7 +1399,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       (ob?'<button type="button" class="btn sm gh" data-e="zco">'+SV('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',15)+(ob.co==='lode'?'Obnovit zrušené lodě':'Obnovit zrušené ubytování')+'</button>':'')+
       (r.stav==='zru'&&!b?'<button type="button" class="btn sm gh" data-st="pop">'+SV('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',15)+'Obnovit rezervaci</button>':'')+'</div>'+
       '<div class="rp-fr">'+(zm.length?'<details class="rzm"><summary class="btn sm gh">Zrušit…'+SV('<path d="m6 9 6 6 6-6"/>',14)+'</summary><div class="rzm-m" role="menu">'+zm.join('')+'</div></details>':'')+
-      (adm||b?'<button type="button" class="btn sm gh rp-d" data-e="del">Smazat</button>':'')+'</div></div>';
+      (adm?'<button type="button" class="btn sm gh rp-d" data-e="del">Smazat</button>':'')+'</div></div>';
     dd.innerHTML=h;
     dd.dataset.id=id;dd.hidden=false;
     if(byl){if(tab==='kal'&&!q){kresli();return}$('#rdt',dd).focus({preventScroll:true})}
@@ -1455,6 +1491,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     vdoSync();
     var lodInfo=function(){if(b)return;var den=f.lden.value||f.od.value,dni=Math.max(1,Math.round(+f.ldni.value||1)),v=den?R.lodeVolno(den,dni,r&&r.id):{};$$('[data-lv]',f).forEach(function(e){var x=v[e.dataset.lv];e.textContent=x==null?'':(b?' · ':'')+'volných '+Math.max(0,x)});var l=lodeZ(),ch=l?R.lodeChybi(l,r&&r.id):[];$('#rfls',f).textContent=b?(l?' · '+R.lodePocet(l)+' '+pl(R.lodePocet(l),'loď','lodě','lodí')+(ch.length?' · chybí vybavení':''):' · žádné'):(ch.length?'⚠ Na skladě chybí vybavení (pádla, vesty nebo barely) pro tolik lodí.':'');$('#rfls',f).classList.toggle('zle',!!ch.length)};
     var rucne=!!(r&&r.cena);
+    zamkniCenu(f);
     /* poznámka ke stavu Poptávka: se zálohou přijde hostovi e-mail s výzvou k platbě */
     var autoP=false,nota=function(){if(b)return;var pn=$('#rfpn',f),Z=R.zaloha(),pop=f.stav.value==='pop';
       if(pop&&Z.zap&&!f.platba.value&&!(r&&r.platba)){f.platba.value='ceka';autoP=true}else if(!pop&&autoP&&f.platba.value==='ceka'){f.platba.value='';autoP=false}
@@ -1538,8 +1575,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       else if(s.ft!=null){DRZ={};F.typ=F.typ===s.ft?'':s.ft;lim=100;kresli()}
       else if(s.fr){DRZ={};F.raz=s.fr;lim=100;kresli()}
       else if(s.fo!=null){F.obd=s.fo;F.stav='';lim=100;kresli()}
-      else if(s.a==='ridic'){if(window.KKO&&KKO.ridicTisk)KKO.ridicTisk(denP,{ptej:ptej,toast:toast})}
-      else if(s.a==='csv')csv(posl);
+      else if(s.tiskmenu!=null)tiskMenu(b,s.tiskmenu);
       else if(s.ha)hromAkce(s.ha);
       else if(s.dl){rozb[s.dl]=!rozb[s.dl];var y=b.closest('section').getBoundingClientRect().top;kresli();var bb=box.querySelector('[data-dl="'+s.dl+'"]');if(bb){var sc=bb.closest('section');if(rozb[s.dl])bb.focus({preventScroll:true});else{var dy=sc.getBoundingClientRect().top-y;if(dy)window.scrollBy(0,dy);bb.focus({preventScroll:true})}}}
       else if(s.a==='frst'){F=Object.assign({},F0);vicF=false;lim=100;kresli()}
@@ -1680,7 +1716,7 @@ function uzivatele(m){
       '<td><select class="inp" data-u="role" aria-label="Role – '+esc(u.jmeno)+'"'+(jaJ?' disabled title="Svou roli změnit nemůžete"':'')+'>'+RO.map(function(r){return '<option value="'+r+'"'+(u.role===r?' selected':'')+'>'+KK.ROLE[r]+'</option>'}).join('')+'</select></td>'+
       '<td class="up-t">'+pravaTxt(u)+'</td><td class="c"><label class="sw" title="Zapnutý účet"><input type="checkbox" data-u="aktivni"'+(u.aktivni?' checked':'')+(jaJ?' disabled':'')+' aria-label="Účet zapnutý – '+esc(u.jmeno)+'"><span aria-hidden="true"></span></label></td>'+
       '<td><small class="mut">'+datum(u.posledni)+'</small></td>'+
-      '<td class="c" style="white-space:nowrap"><button type="button" class="btn sm gh" data-a="upr">Upravit</button> <button type="button" class="btn sm gh'+(jaJ&&u.vychozi?' pri':'')+'" data-a="heslo">'+(jaJ?'Změnit heslo':'Nové heslo')+'</button>'+(jaJ?'':' <button type="button" class="btn ic dan" data-a="del" aria-label="Smazat uživatele '+esc(u.jmeno)+'">'+SV(IC.kos,18)+'</button>')+'</td></tr>'};
+      '<td class="c" style="white-space:nowrap"><button type="button" class="btn sm gh" data-a="upr">Upravit</button> <button type="button" class="btn sm gh'+(jaJ&&u.vychozi?' pri':'')+'" data-a="heslo">'+(jaJ?'Změnit heslo':'Nové heslo')+'</button>'+(window.KKD?' <button type="button" class="btn sm gh" data-a="doch" title="Píchačka, úvazek, sazba, PIN">Docházka</button>':'')+(jaJ?'':' <button type="button" class="btn ic dan" data-a="del" aria-label="Smazat uživatele '+esc(u.jmeno)+'">'+SV(IC.kos,18)+'</button>')+'</td></tr>'};
     m.innerHTML='<div class="ph"><div><h1>Uživatelé</h1><p>Kdo smí do administrace a co tam smí dělat. <b>Správce</b> smí všechno včetně uživatelů, u <b>Obsluhy</b> nastavíte sekce každému zvlášť v Upravit.</p></div><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn gh" id="unah" title="Podívejte se, jak vypadá aplikace pro obsluhu">'+SV(IC.lode,18)+' Náhled aplikace obsluhy</button><button type="button" class="btn pri" id="un">+ Přidat uživatele</button></div></div>'+
       (ja.vychozi?'<div class="card" style="border-left:4px solid var(--warn,#e0a100);border-radius:0 var(--r) var(--r) 0;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1"><b>Používáte výchozí heslo „kemp“.</b> Změňte si ho tlačítkem Změnit heslo u svého účtu.</span><button type="button" class="btn pri sm" id="umh">Změnit heslo</button></div>':'')+
       '<section class="card" style="margin-bottom:16px"><div class="tw-wrap"><table class="ct"><thead><tr><th>Uživatel</th><th>Role</th><th>Smí upravovat</th><th class="c">Zapnutý</th><th>Poslední přihlášení</th><th class="c"><span class="sr">Akce</span></th></tr></thead><tbody id="ul">'+U.map(radek).join('')+'</tbody></table></div></section>'+
@@ -1698,6 +1734,10 @@ function uzivatele(m){
         '<label class="sw"><input type="checkbox" name="platby"><span aria-hidden="true"></span>Smí potvrzovat platby</label></div></fieldset>'+
       '<fieldset class="f up-f" data-souh><legend>Citlivé údaje<small>Tržby, částky v Kč za sezónu a kalkulace (Přehled, Kalkulace). Správce je vidí vždy.</small></legend><div class="sw-l"><label class="sw"><input type="checkbox" name="souhrny"><span aria-hidden="true"></span>Smí vidět finanční souhrny a kalkulace</label></div></fieldset>'+
       '<fieldset class="f up-f" data-prava><legend>Co smí upravovat<small>Přehled vidí každý. Správce smí vždy všechno.</small></legend><div class="up-g">'+SKG.map(function(g){var kl=g[1].filter(function(k){return SK.indexOf(k)>=0});return '<div class="up-gs'+(g[2]==='PE-LA'?' pe':g[2]?' ke':'')+'"><b>'+esc(g[0])+'</b><div class="sw-l">'+kl.map(function(k){return '<label class="sw"><input type="checkbox" name="pr_'+k+'"><span aria-hidden="true"></span>'+esc(KK.SEKCE[k])+'</label>'}).join('')+'</div></div>'}).join('')+'</div></fieldset>'+
+      '<fieldset class="f up-f" data-cenaf><legend>Rezervace<small>Správce smí vždy všechno.</small></legend><div class="sw-l"><label class="sw"><input type="checkbox" name="cena"><span aria-hidden="true"></span>Smí měnit cenu rezervace<small style="display:block;color:var(--mut,#6b7a72);font-weight:400">Ruční přepsání ceny. Bez práva se cena počítá jen podle ceníku.</small></label></div></fieldset>'+
+      '<fieldset class="f up-f"><legend>Docházka<small>PIN, úvazek a sazbu nastavíte v Provoz → Docházka.</small></legend><div class="sw-l">'+
+        '<label class="sw dh-sw"><input type="checkbox" name="dh_ev"><span aria-hidden="true"></span><i class="dh-swt">Eviduje docházku<small class="dh-swm">Píchá na recepci PINem</small></i></label>'+
+        '<label class="sw dh-sw"><input type="checkbox" name="dh_pf"><span aria-hidden="true"></span><i class="dh-swt">Smí zapsat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci i v administraci</small></i></label></div></fieldset>'+
       '<label class="f" data-heslo>Heslo<small>Aspoň 8 znaků. Předejte ho uživateli, heslo si pak může změnit kliknutím na své jméno vlevo dole.</small><span class="row" style="gap:8px"><input class="inp" name="heslo" type="text" autocomplete="new-password" spellcheck="false" style="flex:1"><button type="button" class="btn sm gh" id="ug">Vytvořit</button></span></label>'+
       '<p class="err-msg" role="alert" hidden></p></div><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn gh" id="uz">Zrušit</button><button class="btn pri" id="uo" value="ok">Uložit</button></div></form></dialog>';
     var dlg=$('#ud'),f=$('#uf'),er=$('.err-msg',f),edit=null;
@@ -1705,11 +1745,11 @@ function uzivatele(m){
       f.jmeno.value=u?u.jmeno:'';f.login.value=u?u.login:'';f.login.disabled=!!u;f.email.value=u?u.email:'';f.role.value=u?u.role:'obsluha';f.role.disabled=!!(u&&u.id===ja.id);
       $('[data-heslo]',f).hidden=!!u;if(!u)f.heslo.value=KK.uzivatele.heslo();
       var pv=u?u.prava:KK.prava.vse().obsluha;SK.forEach(function(k){f['pr_'+k].checked=!!pv[k]});
-      KK.APP_SEKCE.forEach(function(k){f['ap_'+k].checked=!!pv[k]});f.platby.checked=u?u.platby!==false:true;f.souhrny.checked=u?u.souhrny!==false:true;vzNastav(u?(u.role==='admin'?'aplikace':u.vzhled):'aplikace');prUkaz();
+      KK.APP_SEKCE.forEach(function(k){f['ap_'+k].checked=!!pv[k]});f.platby.checked=u?u.platby!==false:true;f.souhrny.checked=u?u.souhrny!==false:true;f.cena.checked=!!(u&&u.cena&&u.role!=='admin');f.dh_ev.checked=!!(u&&u.dochazka);f.dh_pf.checked=!!(u&&u.dochazkaProfil);vzNastav(u?(u.role==='admin'?'aplikace':u.vzhled):'aplikace');prUkaz();
       if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');f.jmeno.focus()}
     function vzhled(){var x=$('[name=vzhled]:checked',f);return x?x.value:'plna'}
     function vzNastav(v){$$('[name=vzhled]',f).forEach(function(x){x.checked=x.value===v})}
-    function prUkaz(){var ad=f.role.value==='admin',ap=!ad&&vzhled()==='aplikace';$('[data-vz]',f).hidden=ad;$('[data-apsek]',f).hidden=!ap;$('[data-prava]',f).hidden=ad||ap;$('[data-souh]',f).hidden=ad||ap}
+    function prUkaz(){var ad=f.role.value==='admin',ap=!ad&&vzhled()==='aplikace';$('[data-vz]',f).hidden=ad;$('[data-apsek]',f).hidden=!ap;$('[data-prava]',f).hidden=ad||ap;$('[data-souh]',f).hidden=ad||ap;$('[data-cenaf]',f).hidden=ad}
     f.role.addEventListener('change',prUkaz);
     /* přepnutí vzhledu přenese zaškrtnuté sekce Ubytování / Lodě / Doprava */
     $$('[name=vzhled]',f).forEach(function(x){x.addEventListener('change',function(){var ap=vzhled()==='aplikace';KK.APP_SEKCE.forEach(function(k){if(ap)f['ap_'+k].checked=f['pr_'+k].checked;else f['pr_'+k].checked=f['ap_'+k].checked});prUkaz()})});
@@ -1720,15 +1760,19 @@ function uzivatele(m){
     $('#ug').addEventListener('click',function(){f.heslo.value=KK.uzivatele.heslo();f.heslo.select()});
     f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;
       var z={jmeno:f.jmeno.value,login:f.login.value,email:f.email.value,role:f.role.value,heslo:f.heslo.value,prava:{}};SK.forEach(function(k){z.prava[k]=f['pr_'+k].checked?1:0});
-      z.vzhled=z.role==='admin'?'plna':vzhled();z.platby=f.platby.checked;z.souhrny=f.souhrny.checked;if(z.vzhled==='aplikace')KK.APP_SEKCE.forEach(function(k){z.prava[k]=f['ap_'+k].checked?1:0});
+      z.vzhled=z.role==='admin'?'plna':vzhled();z.platby=f.platby.checked;z.souhrny=f.souhrny.checked;z.cena=f.cena.checked;if(z.vzhled==='aplikace')KK.APP_SEKCE.forEach(function(k){z.prava[k]=f['ap_'+k].checked?1:0});
       if(z.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(z.email)){er.textContent='E-mail nevypadá správně.';er.hidden=false;f.email.focus();return}
-      var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny}):KK.uzivatele.pridej(z);
+      var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny,cena:z.cena}):KK.uzivatele.pridej(z);
+      var dhEv=f.dh_ev.checked||f.dh_pf.checked,dhPf=f.dh_pf.checked;
+      pr=pr.then(function(u){var id=edit?edit.id:u&&u.id;if(!id||(edit&&!!edit.dochazka===dhEv&&!!edit.dochazkaProfil===dhPf)||(!edit&&!dhEv))return u;
+        return KKS.post('doch_uziv_prava',{id:id,eviduje:dhEv,profil:dhPf}).then(function(r){if(r&&r.uzivatele)KKS.uloz('uzivatele',r.uzivatele);return u})});
       pr.then(function(u){dlg.close();toast(edit?'Uživatel upraven.':'Uživatel '+u.jmeno+' přidán. Heslo: '+z.heslo);if(edit&&edit.id===ja.id)shell(KK.auth.meSync());else route()}).catch(function(x){er.textContent=x.message;er.hidden=false})});
     var najdi=function(id){return U.filter(function(u){return u.id===id})[0]};
     $('#ul').addEventListener('change',function(e){var t=e.target,id=t.closest('tr').dataset.id,z={};z[t.dataset.u]=t.type==='checkbox'?t.checked:t.value;
       KK.uzivatele.uprav(id,z).then(function(){toast('Uloženo.');route()}).catch(function(x){toast(x.message,1);route()})});
     $('#ul').addEventListener('click',function(e){var b=e.target.closest('button[data-a]');if(!b)return;var id=b.closest('tr').dataset.id,u=najdi(id);
       if(b.dataset.a==='upr')otevri(u);
+      if(b.dataset.a==='doch'&&window.KKD)KKD.uzivatel(u,{toast:toast,ptej:ptej});
       if(b.dataset.a==='heslo'){(id===ja.id?ptej('Změnit vaše heslo\n\nNapište nové heslo, aspoň 8 znaků.',{pole:'',ok:'Změnit heslo'}):ptej('Nové heslo pro '+u.jmeno+'\n\nAspoň 8 znaků. Navržené heslo můžete přepsat.',{pole:KK.uzivatele.heslo(),ok:'Nastavit heslo'})).then(function(h){if(h==null)return;KK.uzivatele.noveHeslo(id,h).then(function(){toast(id===ja.id?'Vaše heslo je změněné.':'Heslo změněno: '+h);if(id===ja.id){var s2=KK.auth.meSync();if(s2)delete s2.vychozi;shell(KK.auth.meSync())}else route()}).catch(function(x){toast(x.message,1)})})}
       if(b.dataset.a==='del')ptej('Smazat uživatele '+u.jmeno+'?\n\nDo administrace se už nepřihlásí. Nejde to vrátit.',{ok:'Smazat',nebezp:1}).then(function(ok){if(ok)KK.uzivatele.smaz(id).then(function(){toast('Uživatel smazán.');route()}).catch(function(x){toast(x.message,1)})})});
   });
@@ -1806,7 +1850,7 @@ function kalkulace(m){var R=window.KKR;if(!R||!window.KKC){m.innerHTML='<div cla
    return '<li><span><b>'+esc(r.cislo||'')+'</b> '+esc(r.jmeno||'')+'<small>'+KR(dk(r))+(r.platba&&r.platba.splatnost&&r.platba.stav==='ceka'?' · splatnost '+KR(r.platba.splatnost):'')+'</small></span><b>'+kc(d)+'</b></li>'}).join('')+'</ul>'+(L.length>8?'<p class="mut" style="margin:6px 0 0;font-size:13px">… a dalších '+(L.length-8)+' – najdete je v Rezervacích</p>':'')+'</details>'}
  function kresli(){var s=spocti(),n=s.L.length,KD=function(t,v,p){return '<div><dt>'+t+'</dt><dd>'+v+'</dd>'+(p?'<small>'+p+'</small>':'')+'</div>'},
    konec=D(s.B);konec.setDate(konec.getDate()-1);
-  m.innerHTML='<div class="ph"><div><h1>Kalkulace</h1><p>Tržby, platby a obsazenost za vybrané období. Rezervace se počítají podle dne příjezdu, zrušené a blokace se do tržeb nepočítají.</p></div><button type="button" class="btn gh" id="klcsv">Stáhnout CSV</button></div>'+
+  m.innerHTML='<div class="ph"><div><h1>Kalkulace</h1><p>Tržby, platby a obsazenost za vybrané období. Rezervace se počítají podle dne příjezdu, zrušené a blokace se do tržeb nepočítají.</p></div>'+KKTisk.btn({kde:'kalk',cls:'kl-tk'})+'</div>'+
    '<div class="kl-top"><div class="rz-seg" role="group" aria-label="Období">'+[['tyd','Tento týden'],['mes','Tento měsíc'],['rok','Rok'],['vl','Vlastní']].map(function(x){return '<button type="button" data-ob="'+x[0]+'" aria-pressed="'+(obd===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'+
    (obd==='rok'?'<select class="inp" id="klrok" aria-label="Rok">'+roky.map(function(y){return '<option'+(y===rok?' selected':'')+'>'+y+'</option>'}).join('')+'</select>':'')+
    (obd==='vl'?'<label class="kl-d">od <input class="inp" type="date" id="klod" value="'+esc(vOd)+'"></label><label class="kl-d">do <input class="inp" type="date" id="kldo" value="'+esc(vDo)+'"></label>':'')+
@@ -1838,9 +1882,23 @@ function kalkulace(m){var R=window.KKR;if(!R||!window.KKC){m.innerHTML='<div cla
  function uloz(){KK.LS.set('kalk',{obd:obd,rok:rok,od:vOd,do:vDo})}
  m.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   if(b.dataset.ob){obd=b.dataset.ob;if(obd==='vl'&&!vOd){vOd=I(new Date(dnes.getFullYear(),dnes.getMonth(),1));vDo=DN}uloz();kresli()}
-  else if(b.id==='klcsv'){var s=m.__s,q=function(v){v=String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},
+  else if(b.dataset.tiskmenu==='kalk'){var s0=m.__s;KKTisk.otevri(b,{nadpis:'Tisk a export',pod:'Kalkulace · '+klObd(s0),polozky:[
+    {t:'Přehled tržeb',p:'Tržby, rozpad, platby, obsazenost a kdo dluží',akce:function(){klTisk(m.__s)}},
+    {t:'Rezervace v období',p:'Po rezervacích: cena, rozpad, zaplaceno, doplatit',f:'csv',akce:function(){klCsv(m.__s)}}]})}});
+ function klCsv(s){var q=function(v){v=String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},
    rows=[['Číslo','Jméno','Příjezd','Odjezd','Stav','Cena','Ubytování','Lodě','Doprava','Zaplaceno','Doplatit']].concat(s.L.map(function(r){var x=rozpad(r),z=zaplaceno(r);return [r.cislo,r.jmeno,r.od||dk(r),r.do||'',R.STAVY[r.stav]||r.stav,+r.cena||0,x.uby,x.lode,x.dop,z,(+r.cena||0)-z]}));
-   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){return r.map(q).join(';')}).join('\r\n')],{type:'text/csv'}));a.download='kemp-krumlov-kalkulace-'+s.A+'.csv';a.click();toast('CSV staženo.')}});
+   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){return r.map(q).join(';')}).join('\r\n')],{type:'text/csv'}));a.download='kemp-krumlov-kalkulace-'+s.A+'.csv';a.click();toast('CSV staženo.')}
+ function klObd(s){var k=D(s.B);k.setDate(k.getDate()-1);return KR(s.A)+' – '+KR(I(k))}
+ /* tisk kalkulace: stejná čísla jako na obrazovce, na jeden list */
+ function klTisk(s){var n=s.L.length,R2=function(t,v,p){return '<tr><td><b>'+t+'</b>'+(p?'<br><small>'+p+'</small>':'')+'</td><td style="text-align:right;white-space:nowrap"><b>'+v+'</b></td></tr>'},
+   LS=function(t,L){return L.length?'<h2>'+t+' ('+L.length+')</h2><table><thead><tr><th>Číslo</th><th>Host</th><th>Termín</th><th>Cena</th></tr></thead><tbody>'+L.map(function(r){return '<tr><td>'+esc(r.cislo||'')+'</td><td><b>'+esc(r.jmeno)+'</b></td><td>'+(r.od?KR(r.od)+' – '+KR(r.do):'')+'</td><td>'+kc(+r.cena||0)+'</td></tr>'}).join('')+'</tbody></table>':''};
+   var h='<h1>Kalkulace · '+klObd(s)+'</h1><p class="tk-sum"><span>Tržby: <b>'+kc(s.trz)+'</b></span><span>Zaplaceno: <b>'+kc(s.zap)+'</b></span><span>Zbývá doplatit: <b>'+kc(s.dopl)+'</b></span><span>Rezervací: <b>'+n+'</b></span><span>Zrušeno: <b>'+s.zru+'</b></span></p>'+
+    '<h2>Rozpad podle druhu</h2><table><tbody>'+R2('Ubytování',kc(s.uby),s.rezU+' '+pl(s.rezU,'pobyt','pobyty','pobytů')+' · '+s.noci+' '+pl(s.noci,'noc','noci','nocí'))+R2('Lodě',kc(s.lode),s.lodi+' '+pl(s.lodi,'loď','lodě','lodí'))+R2('Doprava',kc(s.dop))+'</tbody></table>'+
+    '<h2>Platby</h2><table><tbody>'+R2('Zaplaceno celé',kc(s.zap-s.zal))+R2('Přijaté zálohy',kc(s.zal))+R2('Zbývá doplatit',kc(s.dopl))+'</tbody></table>'+
+    '<h2>Obsazenost</h2><table><tbody>'+Object.keys(s.obs).map(function(t){var o=s.obs[t],kap=o.n*s.nociOtev;return R2(TYP[t]||t,pc(o.obs,kap)+' %','obsazeno '+o.obs+' z '+kap+' možných nocí')}).join('')+'</tbody></table>'+
+    LS('Záloha po splatnosti',s.po)+LS('Odjeli a nemají označeno zaplaceno',s.dluh)+LS('Ubytovaní, kteří ještě doplácejí',s.ceka);
+   var e=document.getElementById('tisk')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'tisk'}));
+   e.innerHTML=h+'<p class="tk-pat">Kemp Krumlov · vytištěno '+new Date().toLocaleString('cs-CZ')+'</p>';window.print()}
  m.addEventListener('change',function(e){var t=e.target;if(t.id==='klrok'){rok=+t.value;uloz();kresli()}else if(t.id==='klod'||t.id==='kldo'){vOd=$('#klod',m).value;vDo=$('#kldo',m).value;if(vOd&&vDo&&vDo<vOd){toast('Konec období musí být po začátku.',1);return}uloz();kresli()}});
  kresli();
 }

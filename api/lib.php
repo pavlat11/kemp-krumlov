@@ -8,12 +8,14 @@
 if (!defined('KK_API')) { http_response_code(403); exit; }
 
 const KK_SCHEMA = 1;
+/* testovací verze (www/test/api): sdílí ostrou databázi, ale e-maily, cron a záznamy o odeslání nesmí zasáhnout hosty */
+define('KK_TEST', basename(dirname(__DIR__)) === 'test');
 
 /* ---------------- nastavení (.env) ---------------- */
 function kk_env_cesty() {
   $c = [];
   if (getenv('KK_ENV')) $c[] = getenv('KK_ENV');
-  $www = dirname(__DIR__);                 // www/
+  $www = dirname(__DIR__, 2);              // www/  (TEST: api leží ve www/test/api)
   $c[] = dirname($www) . '/private/.env';  // <kořen>/private/.env (WEDOS)
   $c[] = $www . '/../private/.env';
   $c[] = $www . '/.env';                   // jen pro vývoj na vlastním počítači
@@ -160,15 +162,81 @@ function kk_instaluj() {
   $a->prepare("REPLACE INTO kk_meta (k, v) VALUES ('schema', ?)")->execute([(string) KK_SCHEMA]);
 }
 
+/* doplňkové tabulky: jen přidávají, verze pod vlastním klíčem v kk_meta (hlavní 'schema' se nemění) */
+function kk_migrace($klic, $verze, $sql) {
+  static $hotovo = [];
+  if (isset($hotovo[$klic])) return; $hotovo[$klic] = 1;
+  $db = kk_db();
+  $s = $db->prepare("SELECT v FROM kk_meta WHERE k = ?"); $s->execute([$klic]);
+  if ((int) $s->fetchColumn() >= $verze) return;
+  try { $a = kk_pdo(true); } catch (PDOException $e) { $a = $db; }
+  foreach ($sql as $q) $a->exec($q);
+  $a->prepare("REPLACE INTO kk_meta (k, v) VALUES (?, ?)")->execute([$klic, (string) $verze]);
+}
+
 function kk_rev() {
+  static $obnov = false;
+  if (!$obnov) { $obnov = true; register_shutdown_function(function () { try { kk_verejna_cache_obnov(true); } catch (Throwable $e) { error_log('KK cache: ' . $e->getMessage()); } }); }
   $db = kk_db();
   $db->exec("UPDATE kk_rev SET r = LAST_INSERT_ID(r + 1) WHERE id = 1");
   return (int) $db->lastInsertId();
 }
 function kk_rev_ted() { return (int) kk_db()->query("SELECT r FROM kk_rev WHERE id = 1")->fetchColumn(); }
 
+/* ---------------- veřejná data webu (texty, ceník, obsazenost) ----------------
+   Návštěvník webu je dřív načítal z PHP a databáze při každém otevření stránky, ještě než se stránka ukázala.
+   Teď leží i jako statický soubor data/cache/verejne.json (obnoví se po každé změně a nejpozději po 10 minutách),
+   který Apache pošle hned. Přihlášení (značka kkp v cookie) dál načítají vše přes API. */
+function kk_verejna_data() {
+  $db = kk_db(); $o = [];
+  foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) {
+    if (kk_klic_soukromy($r['klic'])) continue;
+    $o[$r['klic']] = $r['klic'] === 'rez.nast' ? kk_nast_verejne($r['hodnota']) : $r['hodnota'];
+  }
+  $rez = [];
+  $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav <> 'zru' AND (`do` IS NULL OR `do` >= ?)");
+  $s->execute([date('Y-m-d', strtotime('-40 days'))]);
+  foreach ($s->fetchAll() as $r) $rez[] = kk_rez_verejna(json_decode($r['data'], true) ?: []);
+  $o['rezervace'] = json_encode($rez, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  return $o;
+}
+function kk_verejna_cache_soubor() {
+  $d = kk_data_dir('cache');
+  if (!is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", "<IfModule mod_headers.c>\n  Header set Cache-Control \"no-cache\"\n  Header set X-Robots-Tag \"noindex\"\n</IfModule>\n<IfModule mod_expires.c>\n  ExpiresActive Off\n</IfModule>\n");
+  return $d . (KK_TEST ? '/verejne-test.json' : '/verejne.json'); /* test sdílí složku data s ostrým webem */
+}
+/* $vzdy = po změně dat; jinak jen když soubor chybí nebo je starší než 10 minut */
+function kk_verejna_cache_obnov($vzdy) {
+  $f = kk_verejna_cache_soubor();
+  if (!$vzdy && is_file($f) && filemtime($f) > time() - 540) return;
+  $c = kk_kv('cron', []);
+  $t = json_encode(['ok' => true, 'staticky' => true, 'gen' => time(), 'rev' => kk_rev_ted(), 'cronKdy' => (int) ($c['kdy'] ?? 0), 'data' => kk_verejna_data()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  $tmp = $f . '.' . getmypid() . '.tmp';
+  if (@file_put_contents($tmp, $t) !== false) @rename($tmp, $f); else @unlink($tmp);
+}
+/* značka pro prohlížeč, že je přihlášený (session cookie je httponly a JS ji nevidí) */
+function kk_znacka_prihlaseni($ano) {
+  $jm = KK_TEST ? 'kkp_test' : 'kkp'; $cesta = KK_TEST ? kk_sess_cesta() : '/';
+  if ($ano === !empty($_COOKIE[$jm])) return;
+  setcookie($jm, $ano ? '1' : '', ['expires' => $ano ? 0 : time() - 3600, 'path' => $cesta, 'samesite' => 'Lax']);
+}
+
 /* ---------------- ochrana proti zkoušení (počet pokusů za okno) ---------------- */
+/* limit jen na úspěšné akce: nejdřív kk_limit_plno() (nic nepřičte), po úspěchu kk_limit_pricti() */
+function kk_limit_plno($klic, $max) {
+  if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
+  $s = kk_db()->prepare("SELECT pocet FROM kk_limity WHERE klic = ? AND do_kdy >= ?"); $s->execute([$klic, time()]);
+  if ((int) $s->fetchColumn() >= $max) kk_chyba('Příliš mnoho pokusů. Zkuste to prosím za chvíli znovu.', 429);
+}
+function kk_limit_pricti($klic, $okno) {
+  if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
+  $t = time();
+  kk_db()->prepare("DELETE FROM kk_limity WHERE klic = ? AND do_kdy < ?")->execute([$klic, $t]);
+  kk_db()->prepare("INSERT INTO kk_limity (klic, pocet, do_kdy) VALUES (?, 1, ?) ON DUPLICATE KEY UPDATE pocet = pocet + 1")->execute([$klic, $t + $okno]);
+}
 function kk_limit($klic, $max, $okno) {
+  /* testovací verze: vlastní klíče, ať pokusy v testu neblokují ostrý web (tabulka kk_limity je společná) */
+  if (strpos($klic, KK_TEST_PREFIX) !== 0) $klic = KK_TEST_PREFIX . $klic;
   /* přes web PE-LA navíc společný strop, ať ho nejde obejít podvrženou adresou */
   if (kk_proxy() && strpos($klic, 'pela-celkem:') !== 0) kk_limit('pela-celkem:' . explode(':', $klic)[0], $max * 15, $okno);
   $db = kk_db(); $t = time();
@@ -179,14 +247,19 @@ function kk_limit($klic, $max, $okno) {
   if ($n > $max) kk_chyba('Příliš mnoho pokusů. Zkuste to prosím za chvíli znovu.', 429);
 }
 
-/* ---------------- přihlášení (PHP session) ---------------- */
+/* ---------------- přihlášení (PHP session) ----------------
+   Testovací verze má vlastní session cookie (jiné jméno i cesta /test/),
+   aby se přihlášení a odhlášení v testu nepletlo s ostrou administrací. */
+const KK_TEST_PREFIX = 'test:';
+const KK_SESS_JMENO = 'kksess_test';
+function kk_sess_cesta() { $p = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/test/api/index.php'))), '/'); return ($p === '' ? '' : $p) . '/'; }
 function kk_session($zalozit = false) {
   if (session_status() === PHP_SESSION_ACTIVE) return true;
-  $jm = 'kksess';
+  $jm = KK_SESS_JMENO;
   if (!$zalozit && empty($_COOKIE[$jm])) return false;
   $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
   session_name($jm);
-  session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+  session_set_cookie_params(['lifetime' => 0, 'path' => kk_sess_cesta(), 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
   session_start();
   return true;
 }
@@ -206,12 +279,64 @@ function kk_odhlas() {
   if (session_status() !== PHP_SESSION_ACTIVE) kk_session(false);
   if (session_status() === PHP_SESSION_ACTIVE) {
     $_SESSION = [];
-    setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => '/']);
+    setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => kk_sess_cesta()]);
     session_destroy();
   }
 }
 function kk_musi() { $j = kk_ja(); if (!$j) kk_chyba('Nejste přihlášen.', 401); return $j; }
+/* ruční změna ceny rezervace: správce vždy, ostatní jen se zapnutým právem (Uživatelé → Upravit → Smí měnit cenu rezervace) */
+function kk_smi_cenu($ja) { return $ja && ($ja['role'] === 'admin' || !empty($ja['data']['cena'])); }
+/* porovnání dvou verzí rezervace bez údajů, které doplňuje server (e-maily, historie) */
+function kk_rez_otisk($r) {
+  if (!is_array($r)) return '';
+  unset($r['maily'], $r['_mt'], $r['hist']);
+  $srt = function (&$a) use (&$srt) { if (!is_array($a)) return; if (array_keys($a) !== range(0, count($a) - 1)) ksort($a); foreach ($a as &$v) $srt($v); };
+  $srt($r);
+  return json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+}
 function kk_spravce() { $j = kk_musi(); if ($j['role'] !== 'admin') kk_chyba('Jen pro správce.', 403); return $j; }
+
+/* ---------------- práva (stejná pravidla jako KK.auth.muze v js/kk-data.js) ----------------
+   Prohlížeč podle nich jen schovává menu – tady je skutečná kontrola u každého zápisu. */
+const KK_PRAVA0 = ['obsluha' => ['prehled' => 1, 'upravit' => 1, 'galerie' => 1, 'rezervace' => 1, 'seo' => 0, 'pela_upravit' => 1, 'pela_galerie' => 1, 'pela_seo' => 0,
+  'ubytovani' => 1, 'pujcovna' => 1, 'doprava' => 1, 'rez_nastaveni' => 0, 'cenik' => 0, 'nastaveni' => 0, 'dochazka' => 0]];
+const KK_APP_SEKCE = ['ubytovani', 'pujcovna', 'doprava'];
+const KK_PROVOZ = ['rezervace', 'ubytovani', 'pujcovna', 'doprava'];
+function kk_prava_uz($u) {
+  $g = kk_kv('prava', []); $role = $u['role'] ?? 'obsluha';
+  $o = array_merge(KK_PRAVA0[$role] ?? [], is_array($g[$role] ?? null) ? $g[$role] : []);
+  $vl = $u['data']['prava'] ?? null;
+  if (is_array($vl)) {
+    $o = array_merge($o, $vl);
+    /* starší účty: jedno právo Rezervace pro Ubytování, Půjčovnu i Dopravu */
+    if (isset($vl['rezervace'])) foreach (KK_APP_SEKCE as $k) if (!isset($vl[$k])) $o[$k] = $vl['rezervace'];
+  }
+  $o['prehled'] = 1;
+  return $o;
+}
+function kk_smi($ja, $sekce) {
+  if (!$ja) return false;
+  if ($ja['role'] === 'admin') return true;
+  if ($sekce === 'uzivatele') return false;
+  if ($sekce === 'ucet') return true;
+  if (($ja['data']['vzhled'] ?? 'plna') === 'aplikace' && !in_array($sekce, KK_APP_SEKCE, true)) return false;
+  return !empty(kk_prava_uz($ja)[$sekce]);
+}
+function kk_smi_nekde($ja, $sekce) { foreach ((array) $sekce as $s) if (kk_smi($ja, $s)) return true; return false; }
+function kk_musi_pravo($ja, $sekce, $text = 'Na tuto změnu nemáte oprávnění.') { if (!kk_smi_nekde($ja, $sekce)) kk_chyba($text, 403); }
+/* klíč obsahu → sekce, která ho smí měnit */
+function kk_klic_sekce($k) {
+  $pela = strpos($k, 'pela.') === 0; $b = $pela ? substr($k, 5) : $k; $p = $pela ? 'pela_' : '';
+  if (preg_match('/^((texty|dtexty)(\.(en|de))?|ikony|obrazky)$/', $b)) return [$p . 'upravit'];
+  if ($b === 'seo') return [$p . 'seo'];
+  if ($b === 'galerie' || $b === 'galerie.kat') return [$p . 'galerie'];
+  if ($k === 'cenik') return ['cenik'];
+  if ($k === 'rez.nast') return ['rez_nastaveni'];
+  if ($k === 'rez.cislo') return KK_PROVOZ;
+  return ['uzivatele']; /* prava, rez.archiv (uzavření sezóny) – jen správce */
+}
+/* nastavení rezervací, která mění i obsluha při běžné práci (poškozené vybavení, pořadí v plánku) */
+const KK_NAST_OBSLUHA = ['poskozeno', 'poradi', 'poradi2'];
 
 /* ---------------- uživatelé ---------------- */
 function kk_uzivatel($id) {
@@ -230,8 +355,11 @@ function kk_uzivatel_ven($r) {
         'vzhled' => ($d['vzhled'] ?? 'plna') === 'aplikace' ? 'aplikace' : 'plna',
         'platby' => !isset($d['platby']) || $d['platby'] !== false,
         'souhrny' => !isset($d['souhrny']) || $d['souhrny'] !== false,
+        'cena' => $r['role'] === 'admin' || !empty($d['cena']),
         'posledni' => $d['posledni'] ?? null, 'vytvoren' => $d['vytvoren'] ?? null];
   if (!empty($d['vychozi'])) $o['vychozi'] = true;
+  if (!empty($r['eviduje_dochazku'])) $o['dochazka'] = true;   /* docházka: dlaždice v aplikaci obsluhy */
+  if (!empty($r['pichani_profil'])) $o['dochazkaProfil'] = true; /* smí zaznamenat docházku ze svého účtu */
   if (isset($d['prava']) && is_array($d['prava'])) $o['prava'] = $d['prava'];
   return $o;
 }
@@ -301,7 +429,12 @@ function kk_nast_verejne($json) {
 
 /* ---------------- rezervace ---------------- */
 function kk_datum($s) { return is_string($s) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) ? $s : null; }
+/* číslo rezervace = variabilní symbol (jen číslice, např. 260231). Starý tvar R26-0231 se při čtení i zápisu převede. */
+function kk_cislo_vs($c) { $c = (string) $c; return preg_match('/^R(\d+)-(\d+)$/', $c, $m) ? $m[1] . $m[2] : $c; }
+function kk_rez_cis($r) { if (is_array($r) && isset($r['cislo'])) $r['cislo'] = kk_cislo_vs($r['cislo']); return $r; }
+function kk_cislo_nove($rada, $c) { $rada = preg_replace('/\D/', '', (string) $rada); if ($rada === '') $rada = date('y'); return $rada . str_pad((string) $c, 4, '0', STR_PAD_LEFT); }
 function kk_rez_uloz($r, $rev = null) {
+  $r = kk_rez_cis($r);
   if (!is_array($r) || empty($r['id']) || !preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string) $r['id'])) return false;
   $rev = $rev ?: kk_rev();
   kk_db()->prepare("INSERT INTO kk_rezervace (id, cislo, stav, od, `do`, jmeno, email, stok, data, smazano, rev, created_at, updated_at)
@@ -338,15 +471,17 @@ function kk_kolize($mista, $od, $do, $krome = null) {
   }
   return array_keys($ch);
 }
+function kk_m_datum($d) { $p = explode('-', (string) $d); return count($p) === 3 ? ((int) $p[2]) . '. ' . ((int) $p[1]) . '. ' . $p[0] : (string) $d; }
+function kk_misto_nazev($m) { $p = explode('-', (string) $m); return ['chatka' => 'chatka ', 'podsad' => 'podsadový stan ', 'teepee' => 'teepee'][$p[0]] . ($p[0] === 'teepee' ? '' : ($p[1] ?? '')); }
 function kk_misto_ok($m) {
   if (!preg_match('/^(chatka|podsad|teepee)-(\d{1,2})$/', $m, $x)) return false;
   $n = (int) $x[2];
-  return ($x[1] === 'chatka' && $n >= 1 && $n <= 21) || ($x[1] === 'podsad' && $n >= 1 && $n <= 11) || ($x[1] === 'teepee' && $n === 1);
+  return ($x[1] === 'chatka' && $n >= 1 && $n <= 20) || ($x[1] === 'podsad' && $n >= 1 && $n <= 11) || ($x[1] === 'teepee' && $n === 1);
 }
 
 /* ---------------- soubory (fotky) ---------------- */
 function kk_data_dir($pod) {
-  $d = dirname(__DIR__) . '/data';
+  $d = dirname(__DIR__, 2) . '/data';      // TEST: sdílené fotky z www/data
   if (!is_dir($d)) { @mkdir($d, 0755, true); }
   if (!is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", "# jen obrázky – žádné skripty\n<FilesMatch \"\\.(php|phtml|phar|pl|py|cgi|sh)$\">\n  Require all denied\n</FilesMatch>\nOptions -Indexes\n");
   $p = "$d/$pod";
@@ -372,6 +507,13 @@ function kk_adresa($email, $jmeno = '') {
 }
 function kk_mail($komu, $predmet, $html, $text, $odpovedet = '', $obrazky = [], $odJmeno = '') {
   $komu = trim((string) $komu);
+  if (KK_TEST) {
+    /* test: nic nejde hostům – vše na adresu kempu s označením, komu by e-mail šel */
+    $puv = $komu; $komu = kk_email_kemp();
+    $predmet = '[TEST pro ' . $puv . '] ' . $predmet;
+    $html = '<p style="background:#b3261e;color:#fff;padding:8px 12px;font:600 14px sans-serif;margin:0 0 12px">TESTOVACÍ VERZE – e-mail by šel na ' . htmlspecialchars($puv) . '</p>' . $html;
+    $text = "[TESTOVACÍ VERZE – e-mail by šel na $puv]\n\n" . $text;
+  }
   if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) throw new Exception('Neplatná adresa příjemce.');
   $od = kk_env('MAIL_FROM_ADDRESS', kk_env('MAIL_USERNAME', ''));
   if (!filter_var($od, FILTER_VALIDATE_EMAIL)) throw new Exception('Chybí MAIL_FROM_ADDRESS v .env.');
@@ -445,32 +587,162 @@ function kk_email_kemp() {
   return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : kk_env('KEMP_NOTIFY_EMAIL', kk_env('MAIL_FROM_ADDRESS', ''));
 }
 
+/* ---------------- záznam odeslaných e-mailů ----------------
+   Ostrý web si ho drží v rezervaci (r.maily). Test zapisuje do vlastní tabulky,
+   aby rezervace hostů zůstaly nedotčené a ostrý web e-mail opravdu poslal. */
+function kk_test_maily_tab() {
+  kk_migrace('schema_test_maily', 1, ["CREATE TABLE IF NOT EXISTS kk_test_maily (rez_id VARCHAR(40) NOT NULL, druh VARCHAR(20) NOT NULL, kdy BIGINT NOT NULL,
+    PRIMARY KEY (rez_id, druh)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci"]);
+}
+function kk_maily($r) {
+  $m = (array) ($r['maily'] ?? []);
+  if (KK_TEST && !empty($r['id'])) {
+    kk_test_maily_tab();
+    $s = kk_db()->prepare("SELECT druh, kdy FROM kk_test_maily WHERE rez_id = ?"); $s->execute([$r['id']]);
+    foreach ($s->fetchAll() as $x) $m[$x['druh']] = (int) $x['kdy'];
+  }
+  return $m;
+}
+/* zapíše odeslání; vrací true, když se má rezervace uložit (ostrý web) */
+function kk_maily_zapis(&$r, $druh, $kdy) {
+  if (KK_TEST) {
+    kk_test_maily_tab();
+    kk_db()->prepare("REPLACE INTO kk_test_maily (rez_id, druh, kdy) VALUES (?, ?, ?)")->execute([$r['id'], $druh, $kdy]);
+    return false;
+  }
+  $r['maily'] = (array) ($r['maily'] ?? []); $r['maily'][$druh] = $kdy;
+  return true;
+}
+
+/* ---------------- záloha databáze ----------------
+   Všechny tabulky kk_* jako SQL (gzip) do <kořen FTP>/private/zalohy/ – mimo web.
+   Cron ji dělá jednou denně (ostrý web), správce ji může spustit a stáhnout v Nastavení → Záloha dat. */
+const KK_ZALOHY_DRZET = 30;
+function kk_zalohy_dir() {
+  $www = KK_TEST ? dirname(__DIR__, 2) : dirname(__DIR__);
+  $d = dirname($www) . '/private/zalohy';
+  if (!is_dir($d)) @mkdir($d, 0700, true);
+  if (is_dir($d) && !is_file("$d/.htaccess")) @file_put_contents("$d/.htaccess", "Require all denied\nDeny from all\n");
+  return $d;
+}
+function kk_meta($k, $v = null) {
+  $db = kk_db();
+  if ($v === null) { $s = $db->prepare("SELECT v FROM kk_meta WHERE k = ?"); $s->execute([$k]); $x = $s->fetchColumn(); return $x === false ? null : $x; }
+  $db->prepare("REPLACE INTO kk_meta (k, v) VALUES (?, ?)")->execute([$k, (string) $v]);
+  return $v;
+}
+function kk_zaloha_db($kdo = 'Systém') {
+  @set_time_limit(300);
+  $dir = kk_zalohy_dir();
+  if (!is_dir($dir) || !is_writable($dir)) throw new Exception('Složka pro zálohy není zapisovatelná: ' . $dir);
+  $jm = 'kk-' . date('Y-m-d-Hi') . '.sql.gz'; $cesta = "$dir/$jm"; $tmp = "$cesta.part";
+  $db = kk_pdo(false);
+  $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+  $tab = []; foreach (kk_db()->query("SHOW TABLES LIKE 'kk\\_%'")->fetchAll(PDO::FETCH_NUM) as $x) $tab[] = $x[0];
+  $gz = gzopen($tmp, 'wb6'); if (!$gz) throw new Exception('Nelze zapsat zálohu.');
+  $radku = 0;
+  try {
+    gzwrite($gz, "-- Kemp Krumlov – záloha databáze " . date('Y-m-d H:i:s') . " ($kdo)\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
+    foreach ($tab as $t) {
+      $c = kk_db()->query("SHOW CREATE TABLE `$t`")->fetch(PDO::FETCH_NUM);
+      gzwrite($gz, "DROP TABLE IF EXISTS `$t`;\n" . $c[1] . ";\n");
+      $q = $db->query("SELECT * FROM `$t`"); $buf = []; 
+      while ($r = $q->fetch(PDO::FETCH_NUM)) {
+        $buf[] = '(' . implode(',', array_map(function ($v) { return $v === null ? 'NULL' : kk_db()->quote((string) $v); }, $r)) . ')';
+        $radku++;
+        if (count($buf) >= 100) { gzwrite($gz, "INSERT INTO `$t` VALUES\n" . implode(",\n", $buf) . ";\n"); $buf = []; }
+      }
+      $q->closeCursor();
+      if ($buf) gzwrite($gz, "INSERT INTO `$t` VALUES\n" . implode(",\n", $buf) . ";\n");
+      gzwrite($gz, "\n");
+    }
+    gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n-- konec zálohy\n");
+  } catch (Throwable $e) { gzclose($gz); @unlink($tmp); throw $e; }
+  gzclose($gz);
+  rename($tmp, $cesta);
+  /* staré automatické zálohy pryč – drží se posledních KK_ZALOHY_DRZET */
+  $vse = glob("$dir/kk-*.sql.gz") ?: []; rsort($vse);
+  foreach (array_slice($vse, KK_ZALOHY_DRZET) as $f) @unlink($f);
+  kk_meta('zaloha_posledni', json_encode(['kdy' => time(), 'soubor' => $jm, 'tabulek' => count($tab), 'radku' => $radku, 'kdo' => $kdo], JSON_UNESCAPED_UNICODE));
+  kk_meta('zaloha_chyba', '');
+  return ['soubor' => $jm, 'velikost' => filesize($cesta), 'tabulek' => count($tab), 'radku' => $radku];
+}
+function kk_zalohy_seznam() {
+  $o = [];
+  foreach (glob(kk_zalohy_dir() . '/kk-*.sql.gz') ?: [] as $f) $o[] = ['soubor' => basename($f), 'velikost' => filesize($f), 'kdy' => filemtime($f) * 1000];
+  usort($o, function ($a, $b) { return strcmp($b['soubor'], $a['soubor']); });
+  return $o;
+}
+/* cron: jednou denně po 2. hodině ráno (nebo když poslední záloha je starší než 26 h) */
+function kk_zaloha_cron() {
+  $p = json_decode((string) kk_meta('zaloha_posledni'), true) ?: [];
+  $kdy = (int) ($p['kdy'] ?? 0);
+  if ($kdy && date('Y-m-d', $kdy) === date('Y-m-d')) return 'dnes hotovo';
+  if ((int) date('G') < 2 && $kdy > time() - 26 * 3600) return 'počká na noc';
+  try { $z = kk_zaloha_db(); return 'ok ' . $z['soubor']; }
+  catch (Throwable $e) { kk_meta('zaloha_chyba', date('Y-m-d H:i') . ' ' . $e->getMessage()); error_log('KK zaloha: ' . $e->getMessage()); return 'chyba'; }
+}
+
 /* ---------------- pravidelné úlohy (stav vody, propadlé zálohy) ----------------
    Spouští je samy stránky webu (nejvýš jednou za hodinu, na pozadí),
    případně cron na hostingu: /api/?a=cron&klic=<CRON_KEY z .env> */
-function kk_cron_due() { $c = kk_kv('cron', []); return (time() - (int) ($c['kdy'] ?? 0)) > 3000; }
+function kk_cron_due() { if (KK_TEST) return false; /* test: stránky cron nespouští, jen ručně */ $c = kk_kv('cron', []); return (time() - (int) ($c['kdy'] ?? 0)) > 3000; }
 function kk_cron() {
   $db = kk_db();
   if (!(int) $db->query("SELECT GET_LOCK('kk_cron', 0)")->fetchColumn()) return ['bezi' => true];
   if (!kk_cron_due() && empty($GLOBALS['KK_CRON_VZDY'])) return ['brzy' => true];
-  kk_kv_uloz('cron', json_encode(['kdy' => time()]), 'Systém');
+  @set_time_limit(240); ignore_user_abort(true);
+  require_once __DIR__ . '/maily.php';
   $o = [];
+  if (KK_TEST) {
+    /* test: rezervace nemění; propadlé jen vypíše, e-maily jdou na adresu kempu (nejvýš 5 za běh) */
+    $o['test'] = true;
+    try { $o['propadle'] = kk_propadle(true); } catch (Throwable $e) { $o['propadle'] = 'chyba: ' . $e->getMessage(); }
+    try { $o['maily'] = kk_auto_maily(5); } catch (Throwable $e) { $o['maily'] = 'chyba: ' . $e->getMessage(); }
+    kk_meta('cron_test', json_encode(['kdy' => time(), 'vysledek' => $o], JSON_UNESCAPED_UNICODE));
+    return $o;
+  }
+  kk_kv_uloz('cron', json_encode(['kdy' => time()]), 'Systém');
   try { $o['voda'] = kk_voda(); } catch (Throwable $e) { $o['voda'] = 'chyba: ' . $e->getMessage(); error_log('KK voda: ' . $e->getMessage()); }
+  /* nejdřív platby z banky, až potom rušení – záloha zaplacená v den splatnosti se tak stihne spárovat */
+  try { require_once __DIR__ . '/platby.php'; if (function_exists('kk_platby_cron')) $o['platby'] = kk_platby_cron(); }
+  catch (Throwable $e) { $o['platby'] = 'chyba'; error_log('KK platby cron: ' . $e->getMessage()); }
   try { $o['propadle'] = kk_propadle(); } catch (Throwable $e) { $o['propadle'] = 'chyba'; error_log('KK propadle: ' . $e->getMessage()); }
+  try { $o['maily'] = kk_auto_maily(20); } catch (Throwable $e) { $o['maily'] = 'chyba'; error_log('KK auto maily: ' . $e->getMessage()); }
+  $o['zaloha'] = kk_zaloha_cron();
+  kk_meta('cron_posledni', json_encode(['kdy' => time(), 'vysledek' => $o], JSON_UNESCAPED_UNICODE));
   return $o;
 }
-/* rezervace se zálohou, která nepřišla do splatnosti → zrušit (e-mail „Rezervace propadla“ pošle administrace) */
-function kk_propadle() {
-  $db = kk_db(); $dnes = date('Y-m-d'); $n = 0;
+/* rezervace se zálohou, která nepřišla do splatnosti → zrušit a poslat e-mail „Rezervace propadla“.
+   Když už přišla aspoň část zálohy (spárovaná platba z banky), rezervace se neruší –
+   do historie se zapíše upozornění a e-mail dostane kemp, ať se domluví s hostem. */
+function kk_propadle($nanecisto = false) {
+  $db = kk_db(); $dnes = date('Y-m-d'); $n = 0; $seznam = []; $castecne = [];
+  if (!function_exists('kk_platby_prijato')) { try { require_once __DIR__ . '/platby.php'; } catch (Throwable $e) {} }
   foreach ($db->query("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav = 'pop'")->fetchAll() as $x) {
-    $r = json_decode($x['data'], true);
+    $r = kk_rez_cis(json_decode($x['data'], true));
     $p = $r['platba'] ?? [];
     if (($p['stav'] ?? '') !== 'ceka' || empty($p['splatnost']) || $p['splatnost'] >= $dnes) continue;
+    $prijato = 0.0;
+    if (function_exists('kk_platby_prijato')) { try { $prijato = (float) kk_platby_prijato($r['id']); } catch (Throwable $e) { $prijato = 0.0; } }
+    if ($prijato > 0) {
+      $castecne[] = ($r['cislo'] ?? $r['id']) . ' (přišlo ' . round($prijato) . ' z ' . round(kk_n($p['zaloha'] ?? 0)) . ' Kč)';
+      if ($nanecisto || !empty($p['castecneHlaseno'])) continue;
+      $r['platba']['castecneHlaseno'] = kk_ms();
+      $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Po splatnosti přišlo jen ' . round($prijato) . ' Kč ze zálohy ' . round(kk_n($p['zaloha'] ?? 0)) . ' Kč – rezervace se nezrušila, domluvte se s hostem.']]), -200);
+      kk_rez_uloz($r);
+      try { require_once __DIR__ . '/maily.php'; kk_mail(kk_email_kemp(), 'Částečná záloha po splatnosti: ' . ($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? ''),
+        '<p>Rezervace <b>' . htmlspecialchars((string) ($r['cislo'] ?? '')) . '</b> (' . htmlspecialchars((string) ($r['jmeno'] ?? '')) . ') má po splatnosti zaplaceno jen ' . round($prijato) . ' Kč ze zálohy ' . round(kk_n($p['zaloha'] ?? 0)) . ' Kč.</p><p>Systém ji nezrušil. Domluvte se prosím s hostem a v administraci rezervaci potvrďte nebo zrušte.</p>',
+        'Rezervace ' . ($r['cislo'] ?? '') . ' má po splatnosti zaplaceno jen ' . round($prijato) . ' Kč ze zálohy. Systém ji nezrušil – domluvte se s hostem.'); } catch (Throwable $e) { error_log('KK castecna: ' . $e->getMessage()); }
+      continue;
+    }
+    if ($nanecisto) { $seznam[] = ($r['cislo'] ?? $r['id']) . ' (splatnost ' . $p['splatnost'] . ')'; continue; }
     $r['stav'] = 'zru';
-    $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Propadla – záloha nepřišla do ' . $p['splatnost']]]), -30);
+    $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'Propadla – záloha nepřišla do ' . $p['splatnost']]]), -200);
     kk_rez_uloz($r); $n++;
+    try { require_once __DIR__ . '/maily.php'; kk_posli_maily_rez($r['id'], ['propadla']); } catch (Throwable $e) { error_log('KK propadla mail: ' . $e->getMessage()); }
   }
-  return $n;
+  return $nanecisto ? ['zrusilo_by_se' => $seznam, 'castecne_zaplaceno' => $castecne] : ['zruseno' => $n, 'castecne' => $castecne];
 }
 /* ČHMÚ – operativní data (opendata.chmi.cz/hydrology/now/data/), uloží se jako kkt.voda.data pro web */
 const KK_VODA_STANICE = [['0-203-1-109000', 'Vyšší Brod'], ['0-203-1-CB110100', 'Český Krumlov']];
