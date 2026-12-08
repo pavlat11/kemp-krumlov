@@ -152,7 +152,7 @@ function dnesKresli(b){var d=DN,L=d.lide,PL={},tedM=d.tedMin!=null?d.tedMin:(fun
     var pill=s?s.t:(x.Z.some(function(z){return z.do==null})?'v práci bez směny':'odpracováno bez směny');
     /* ve sloupcích Podle stavu je stav v nadpisu sloupce – štítek jen když říká něco navíc */
     if(stv&&s){if(k==='ne')pill=pill.replace(/^nedorazil\(a\),\s*/,'');else if(k!=='pozde')pill=''}
-    return '<li class="dh-kc st-'+k+'"'+(zid?' data-zaz="'+zid+'"':' data-pich="'+esc(u.id)+'"')+' tabindex="0" role="button" title="'+esc(u.jmeno+(det.length?' · '+det.join(' · '):'')+(pill?' · '+pill:''))+'">'+avatar(u)+'<span class="dh-kt"><span class="dh-kn"><b>'+esc(u.jmeno)+'</b></span><small class="dh-km">'+(u.uvazek?'<i class="dh-uvs">'+esc(u.uvazek)+'</i> ':'')+esc(det.join(' · '))+'</small></span>'+(pill?'<span class="dh-st st-'+k+'">'+esc(pill)+'</span>':'')+((u.stav==='prace'||u.stav==='pauza')?'<button type="button" class="dh-qa" data-qa="'+esc(u.id)+'" title="Zapsat odchod s aktuálním časem">Odchod teď</button>':(s&&s.k==='ne'?'<button type="button" class="dh-qa pri" data-qa="'+esc(u.id)+'" title="Zapsat příchod s aktuálním časem">Příchod teď</button>':''))+'</li>'};
+    return '<li class="dh-kc st-'+k+'"'+(zid?' data-zaz="'+zid+'"':' data-pich="'+esc(u.id)+'"')+' tabindex="0" role="button" title="'+esc(u.jmeno+(det.length?' · '+det.join(' · '):'')+(pill?' · '+pill:''))+'">'+avatar(u)+'<span class="dh-kt"><span class="dh-kn"><b>'+esc(u.jmeno)+'</b></span><small class="dh-km">'+esc(det.join(' · '))+'</small></span>'+(pill?'<span class="dh-st st-'+k+'">'+esc(pill)+'</span>':'')+((u.stav==='prace'||u.stav==='pauza')?'<button type="button" class="dh-qa" data-qa="'+esc(u.id)+'" title="Zapsat odchod s aktuálním časem">Odchod teď</button>':(s&&s.k==='ne'?'<button type="button" class="dh-qa pri" data-qa="'+esc(u.id)+'" title="Zapsat příchod s aktuálním časem">Příchod teď</button>':''))+'</li>'};
   /* sloupec V práci (Podle stavu): podle provozu, pruh průběhu směny, malé „Odchod“ s potvrzením přímo v řádku */
   var fm=function(m){m=((m%1440)+1440)%1440;return Math.floor(m/60)+':'+pad(m%60)};
   var radekVP=function(x){var u=x.u,p=x.p,s=x.s,z=s&&s.z?s.z:(x.Z&&x.Z.length?x.Z[x.Z.length-1]:null),k=s?s.k:'ok',zid=z?z.id:'',pr='',dole='';
@@ -162,7 +162,7 @@ function dnesKresli(b){var d=DN,L=d.lide,PL={},tedM=d.tedMin!=null?d.tedMin:(fun
     else dole=p?'do '+esc(p.do):'bez směny v rozpisu';
     var od=z?fm(z.od):'';
     return '<li class="dh-vp st-'+k+'"'+(zid?' data-zaz="'+zid+'"':' data-pich="'+esc(u.id)+'"')+' tabindex="0" role="button" title="'+esc(u.jmeno+(s&&s.t?' · '+s.t:'')+(p&&p.pozn?' · '+p.pozn:''))+'">'+avatar(u)+
-      '<span class="dh-vpt"><span class="dh-vpn"><b>'+esc(u.jmeno)+'</b>'+(u.uvazek?'<i class="dh-vpu u-'+esc(String(u.uvazek).toLowerCase())+'">'+esc(u.uvazek)+'</i>':'')+'</span>'+pr+
+      '<span class="dh-vpt"><span class="dh-vpn"><b>'+esc(u.jmeno)+'</b></span>'+pr+
       '<span class="dh-vpc"><span>od <b>'+esc(od)+'</b></span><span>'+dole+'</span></span></span>'+
       '<span class="dh-vpa" data-vpa="'+esc(u.id)+'"><button type="button" class="dh-vpo" data-vpo title="Zapsat odchod">Odchod</button></span></li>'};
   var vpHtml=function(X){var G=[],gi={};X.forEach(function(x){var g=x.p&&x.p.profese||(x.p?'':'-');if(gi[g]==null){gi[g]=G.length;G.push({k:g,L:[]})}G[gi[g]].L.push(x)});
