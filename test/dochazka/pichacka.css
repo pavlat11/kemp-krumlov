@@ -312,3 +312,12 @@ html[data-tema="tma"] .pk-hq svg,html[data-tema="tma"] .pk-hq0{color:#9fb0bb}
 html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:color-mix(in srgb,var(--pc) 30%,#111);color:#fff;border-color:transparent}
 .pk-sk .pk-t .pk-tx .pk-pf{font-size:13.5px;padding:3px 11px;background:var(--pc);color:#fff;border:0;letter-spacing:.03em}
 html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff}
+/* štítek profese dole pod směnou, menší */
+.pk-sk .pk-t .pk-tx .pk-pfs{margin:3px 0 0 17px}
+.pk-sk .pk-t .pk-tx .pk-pf{font-size:11.5px;padding:1px 9px;line-height:1.5}
+.pk-sk .pk-t small.pk-sm.pk-smr{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+.pk-sk .pk-t small.pk-smr>span{display:inline}
+.pk-sk .pk-t .pk-tx small.pk-smr .pk-pf{flex:none}
+.pk-sk .pk-t small.pk-sm.pk-smr{flex-wrap:nowrap;overflow:hidden}
+.pk-sk .pk-t .pk-tx small.pk-smr .pk-pf{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%}
+.pk-sk .pk-t small.pk-smr>span{white-space:nowrap}
