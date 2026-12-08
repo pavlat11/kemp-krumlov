@@ -790,3 +790,9 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 /* celé jméno v kartě V práci (zalomí se, štítek úvazku za ním) */
 .dh-vpn{flex-wrap:wrap;row-gap:2px}
 .dh-vpn b{white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+/* záhlaví skupiny podle provozu – výrazný štítek v barvě profese */
+.dh-vpg{margin:14px 0 4px;padding:7px 10px 7px 12px;border-radius:10px;background:color-mix(in srgb,var(--pc,#8a948e) 14%,#fff);border-left:4px solid var(--pc,#8a948e);font-size:13px;letter-spacing:.04em;color:var(--deep2,#173b2a)}
+.dh-vpg span:first-child::before{display:none}
+.dh-vpg span:last-child{min-width:24px;padding:1px 8px;border-radius:99px;background:var(--pc,#8a948e);color:#fff;font-size:12px;text-align:center;letter-spacing:0}
+.dh-colh+.dh-vpg{margin-top:12px}
+.dh-col .dh-lid.dh-vpl li.dh-vp:first-child{padding-top:6px}
