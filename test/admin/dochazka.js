@@ -162,7 +162,7 @@ function dnesKresli(b){var d=DN,L=d.lide,PL={},tedM=d.tedMin!=null?d.tedMin:(fun
     else dole=p?'do '+esc(p.do):'bez směny v rozpisu';
     var od=z?fm(z.od):'';
     return '<li class="dh-vp st-'+k+'"'+(zid?' data-zaz="'+zid+'"':' data-pich="'+esc(u.id)+'"')+' tabindex="0" role="button" title="'+esc(u.jmeno+(s&&s.t?' · '+s.t:'')+(p&&p.pozn?' · '+p.pozn:''))+'">'+avatar(u)+
-      '<span class="dh-vpt"><span class="dh-vpn"><b>'+esc(u.jmeno)+'</b></span>'+pr+
+      '<span class="dh-vpt"><span class="dh-vpn"><b>'+esc(u.jmeno)+'</b>'+(p&&p.profese&&PM[p.profese]?'<i class="dh-vpf" style="--pc:'+esc(PM[p.profese].barva||'#8a948e')+'">'+esc(PM[p.profese].nazev)+'</i>':'')+'</span>'+pr+
       '<span class="dh-vpc"><span>od <b>'+esc(od)+'</b></span><span>'+dole+'</span></span></span>'+
       '<span class="dh-vpa" data-vpa="'+esc(u.id)+'"><button type="button" class="dh-vpo" data-vpo title="Zapsat odchod">Odchod</button></span></li>'};
   var vpHtml=function(X){var G=[],gi={};X.forEach(function(x){var g=x.p&&x.p.profese||(x.p?'':'-');if(gi[g]==null){gi[g]=G.length;G.push({k:g,L:[]})}G[gi[g]].L.push(x)});

@@ -310,3 +310,5 @@ html[data-tema="tma"] .pk-hq svg,html[data-tema="tma"] .pk-hq0{color:#9fb0bb}
 .pk-sk .pk-t .pk-tx .pk-pfs{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;margin-bottom:1px}
 .pk-sk .pk-t .pk-tx .pk-pf{display:inline-block;align-self:auto;font-style:normal;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.5;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--pc) 16%,#fff);color:color-mix(in srgb,var(--pc) 75%,#000);border:1px solid color-mix(in srgb,var(--pc) 35%,#fff)}
 html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:color-mix(in srgb,var(--pc) 30%,#111);color:#fff;border-color:transparent}
+.pk-sk .pk-t .pk-tx .pk-pf{font-size:13.5px;padding:3px 11px;background:var(--pc);color:#fff;border:0;letter-spacing:.03em}
+html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff}

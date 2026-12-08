@@ -796,3 +796,5 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-vpg span:last-child{min-width:24px;padding:1px 8px;border-radius:99px;background:var(--pc,#8a948e);color:#fff;font-size:12px;text-align:center;letter-spacing:0}
 .dh-colh+.dh-vpg{margin-top:12px}
 .dh-col .dh-lid.dh-vpl li.dh-vp:first-child{padding-top:6px}
+/* výrazný štítek profese u jména */
+.dh-vpf{flex:none;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--pc,#8a948e);color:#fff;line-height:1.3}
