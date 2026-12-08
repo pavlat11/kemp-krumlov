@@ -231,7 +231,7 @@ function klient() {
     const demo = y.kod === 200;
     over(demo, 'zkušební data docházky (lidé s PINem)', y.d);
     if (!demo) return;
-    const U = 'dhdemo2', PIN = '2468';
+    const U = 'dhdemo2', PIN = '1111';
     y = await kio('doch_kiosk_moje', { uid: U, pin: '0000' });
     over(y.kod === 401, 'špatný PIN – úpravy se neotevřou', y.d);
     y = await kio('doch_kiosk_moje', { uid: U, pin: PIN });
@@ -379,7 +379,7 @@ function klient() {
   /* změna PINu na píchačce samotným člověkem; volno a nepřítomnost (píchačka, správce, rozpis) */
   async function pinAVolno(obs, kio) {
     console.log('== Docházka – změna PINu na píchačce, volno a nepřítomnost');
-    const U = 'dhdemo5', P0 = '5821', dnes = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Prague' }).slice(0, 10);
+    const U = 'dhdemo5', P0 = '1111', dnes = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Prague' }).slice(0, 10);
     const dd = n => { const d = new Date(dnes + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     let y = await kio('doch_kiosk_pin', { uid: U, pin: '0000', novy: '7314' });
     over(y.kod === 401, 'změna PINu se špatným starým PINem neprojde', y.d);
