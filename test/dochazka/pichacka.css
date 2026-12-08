@@ -298,3 +298,10 @@ html[data-tema="tma"] .pk-hq{background:#16232c;border-color:#2c3d49}
 html[data-tema="tma"] .pk-hqx{background:#2c3d49}
 html[data-tema="tma"] .pk-hq svg,html[data-tema="tma"] .pk-hq0{color:#9fb0bb}
 .pk-hq input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+
+/* V práci: celé jméno (zalomí se) a pruh průběhu směny */
+.pk-sk .pk-t .pk-tx b{white-space:normal;text-wrap:balance;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.pk-sk .pk-t .pk-tx .pk-osa{display:block;height:6px;margin:5px 0 1px 17px;border-radius:3px;background:#dfeee4;overflow:hidden}
+.pk-sk .pk-t .pk-tx .pk-osa i{display:block;width:0;height:100%;border-radius:3px;background:var(--ok)}
+.pk-sk .pk-t .pk-tx .pk-osa.w i{background:#d98b2b}
+.pk-sk.pr .pk-t.pauza .pk-osa i{background:var(--pa)}
