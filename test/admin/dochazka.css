@@ -798,3 +798,17 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-col .dh-lid.dh-vpl li.dh-vp:first-child{padding-top:6px}
 /* výrazný štítek profese u jména */
 .dh-vpf{flex:none;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--pc,#8a948e);color:#fff;line-height:1.3}
+/* upozornění nahoře: úzký pruh, zapomenuté odchody jdou rozbalit/sbalit (pamatuje se) */
+.dh-upo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-bottom:12px}
+.dh-upo .dh-ban{width:auto;margin:0;padding:6px 12px;border-radius:99px;font-size:13.5px;gap:6px}
+.dh-upo .dh-ban b{font-size:15px}.dh-upo .dh-ban span{margin-left:2px}
+.dh-upo .dh-zap{margin:0;padding:0;border-radius:99px;box-shadow:none;background:var(--warnBg)}
+.dh-zap>summary{display:flex;align-items:center;gap:6px;padding:6px 12px;cursor:pointer;list-style:none;color:var(--warn);font-weight:700;font-size:13.5px}
+.dh-zap>summary::-webkit-details-marker{display:none}
+.dh-zap>summary b{font-size:15px}.dh-zap>summary i{font-style:normal;transition:transform .15s}
+.dh-upo .dh-zap[open]{flex-basis:100%;order:2;border-radius:14px;padding:0 10px 10px;box-shadow:inset 4px 0 0 var(--warn)}
+.dh-zap[open]>summary{padding-left:4px}.dh-zap[open]>summary i{transform:rotate(180deg)}
+.dh-zapp{margin:0 0 0 4px;font-size:12.5px;color:var(--warn);opacity:.85}
+.dh-zap ul{margin-top:8px}
+/* Dnes → Podle stavu: provoz u člověka jako barevný štítek (Ještě přijde, Nedorazil(a), Odešli) */
+.dh-kpf{display:inline-block;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:1px 8px;margin-right:4px;border-radius:99px;background:var(--pc,#8a948e);color:#fff;line-height:1.5;vertical-align:1px}
