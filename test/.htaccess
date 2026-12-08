@@ -1,7 +1,0 @@
-# TESTOVACÍ VERZE – stejná databáze jako ostrý web, jen jiný kód.
-# Fotky nahrané v administraci leží ve sdílené složce www/data/.
-RewriteEngine On
-RewriteRule ^data/(.*)$ /data/$1 [L]
-<IfModule mod_headers.c>
-  Header set X-Robots-Tag "noindex, nofollow"
-</IfModule>

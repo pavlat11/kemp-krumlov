@@ -5,13 +5,13 @@
    texty stránky přeloží js/start.js a js/web.js stejně jako dosud (výchozí překlady + překlady z administrace).
    Cesty k souborům řeší <base href="../">, odkazy na kotvy (#cenik …) zůstávají na stejné stránce.
 
-   Použití: node nastroje/jazykove-stranky.js [složka …]        (výchozí: test)
-            node nastroje/jazykove-stranky.js test --kontrola  (jen ověří, že vygenerované stránky odpovídají) */
+   Použití: node nastroje/jazykove-stranky.js [složka …]        (výchozí: . = kořen webu)
+            node nastroje/jazykove-stranky.js . --kontrola  (jen ověří, že vygenerované stránky odpovídají) */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const KOREN = path.resolve(__dirname, '..'), WEB = 'https://www.kemp-krumlov.cz/';
 const args = process.argv.slice(2), kontrola = args.includes('--kontrola');
-const slozky = args.filter(a => !a.startsWith('--')); if (!slozky.length) slozky.push('test');
+const slozky = args.filter(a => !a.startsWith('--')); if (!slozky.length) slozky.push('.');
 const LOC = { cs: 'cs_CZ', en: 'en_GB', de: 'de_DE' };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 let chyby = 0;
