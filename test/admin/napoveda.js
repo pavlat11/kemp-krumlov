@@ -146,7 +146,11 @@ var K=[
   '</ul>'+
   '<p><b>Jak instalace probíhá</b> (platí pro obě aplikace stejně):</p>'+
   '<ul class="np-ul">'+
-   '<li><b>Chrome, Edge a Android</b>: po kliknutí na tlačítko hned vyskočí okno prohlížeče <b>Instalovat</b> – stačí potvrdit.</li>'+
+   '<li><b>Chrome, Edge a Android</b>: po kliknutí na tlačítko většinou hned vyskočí okno prohlížeče <b>Instalovat</b> – stačí potvrdit. Když ho prohlížeč zrovna nenabídne (třeba po dřívějším Zrušit), ukáže se postup pro ruční instalaci:'+
+     '<ul class="np-ul"><li><b>Chrome na počítači:</b> <b>⋮</b> vpravo nahoře → <b>Odeslat, uložit a sdílet</b> → <b>Nainstalovat stránku jako aplikaci…</b> → <b>Nainstalovat</b>.</li>'+
+     '<li><b>Edge:</b> <b>⋯</b> vpravo nahoře → <b>Aplikace</b> → <b>Nainstalovat tento web jako aplikaci</b>.</li>'+
+     '<li><b>Android (Chrome):</b> <b>⋮</b> → <b>Přidat na plochu</b> → <b>Nainstalovat</b>.</li>'+
+     '<li>Když v nabídce místo instalace vidíte <b>Otevřít v aplikaci Kemp Krumlov</b> (nebo <b>Docházka</b>), aplikace už nainstalovaná je – stačí na to kliknout.</li></ul></li>'+
    '<li><b>iPhone a iPad</b> instalační okno nemají. Po kliknutí hned vyskočí krátký postup a <b>šipka ukáže na tlačítko Sdílet</b> (na iPhonu dole, na iPadu nahoře vpravo). Pak <b>Přidat na plochu</b> → <b>Přidat</b>. Nejlépe v Safari. Když v liště Sdílet není, je schované pod <b>•••</b>.</li>'+
    '<li><b>Mac v Safari</b>: <b>Soubor → Přidat do Docku</b> – postup se také ukáže po kliknutí.</li>'+
    '<li>Firefox na počítači instalaci aplikací neumí – použijte Chrome nebo Edge.</li>'+

@@ -26,7 +26,7 @@
 (function(){try{var q=(location.search.match(/[?&]web=(kemp|pela)/)||[])[1];if(q){localStorage.setItem('kkt.admin-web',JSON.stringify(q));history.replaceState(null,'',location.pathname+location.hash)}
 var w=JSON.parse(localStorage.getItem('kkt.admin-web')||'"kemp"');window.KK_WEB=w==='pela'?'pela':'kemp'}catch(e){window.KK_WEB='kemp'}
 document.documentElement.classList.add('w-'+window.KK_WEB);if(window.KK_WEB==='pela'){document.title='Administrace · PE-LA';var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#0a2229'}})();</script>
-<script src="../js/aplikace.js?v=2"></script>
+<script src="../js/aplikace.js?v=3"></script>
 <script src="../js/server.js?v=11o1"></script>
 <script src="../js/kk-data.js?v=23mfa"></script>
 <script src="../js/preklady.js?v=33gixNXYZTUVo1"></script>
@@ -37,7 +37,7 @@ document.documentElement.classList.add('w-'+window.KK_WEB);if(window.KK_WEB==='p
 <script src="platby.js?v=14o1"></script>
 <script src="zalohy.js?v=2o1"></script>
 <script src="mfa.js?v=2"></script>
-<script src="napoveda.js?v=5app"></script>
+<script src="napoveda.js?v=6app"></script>
 <script src="admin.js?v=286app"></script>
 </body>
 </html>

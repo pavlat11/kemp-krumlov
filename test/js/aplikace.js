@@ -25,6 +25,7 @@ var ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator
 var iosSafari=ios&&!/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA\//.test(ua);
 var macSafari=!ios&&/Macintosh/.test(ua)&&/Version\/[\d.]+.*Safari/.test(ua)&&!/Chrome|Chromium|Edg\//.test(ua);
 var firefox=/Firefox\//.test(ua)&&!ios;
+var android=/Android/.test(ua),edge=/Edg[A]?\//.test(ua),samsung=/SamsungBrowser/.test(ua);
 function spusteno(){try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true}catch(e){return false}}
 
 /* service worker – jen pro tuto část (admin/ nebo dochazka/) */
@@ -66,10 +67,14 @@ function navod(s,nazev){styl();var d=document.createElement('dialog');d.classNam
       ['Ťukněte na <b>Sdílet</b> '+SDILET+' (v Chromu vpravo v adresním řádku).','Zvolte <b>Přidat na plochu</b> '+PLUS+'. Když tam není, otevřete tuto stránku v <b>Safari</b> a zkuste to tam.','Potvrďte <b>Přidat</b>. Ikona se objeví na ploše.'])
     :s==='mac'?['V horní liště Safari klikněte na <b>Soubor</b>.','Zvolte <b>Přidat do Docku…</b>','Potvrďte <b>Přidat</b>. Aplikace se objeví v Docku a v Launchpadu.']
     :s==='firefox'?['Firefox instalaci aplikací na počítači neumí.','Otevřete tuto stránku v <b>Chrome</b> nebo <b>Edge</b>.','Tam klikněte na <b>Nainstalovat aplikaci</b> znovu.']
-    :['V prohlížeči otevřete nabídku <b>⋮</b> (vpravo nahoře).','Zvolte <b>Nainstalovat aplikaci</b> nebo <b>Přidat na plochu</b>.','Potvrďte instalaci. Pokud tam položka není, prohlížeč instalaci nepodporuje – zkuste Chrome, Edge nebo Safari.'];
+    :android?(samsung?['Dole ťukněte na nabídku <b>≡</b>.','Zvolte <b>Přidat stránku do</b> → <b>Domovská obrazovka</b>.','Potvrďte <b>Přidat</b>. Ikona se objeví na ploše.']
+      :['Vpravo nahoře ťukněte na <b>⋮</b>.','Zvolte <b>Přidat na plochu</b> (nebo <b>Nainstalovat aplikaci</b>) a pak <b>Nainstalovat</b>.','Potvrďte. Ikona se objeví na ploše.'])
+    :edge?['Vpravo nahoře klikněte na <b>⋯</b> (Nastavení a další).','Zvolte <b>Aplikace</b> → <b>Nainstalovat tento web jako aplikaci</b>.','Klikněte na <b>Nainstalovat</b>. Aplikace se otevře v samostatném okně a přidá se do nabídky Start.']
+    :['Vpravo nahoře klikněte na <b>⋮</b> (tři tečky).','Zvolte <b>Odeslat, uložit a sdílet</b> → <b>Nainstalovat stránku jako aplikaci…</b> (ve starším Chromu přímo <b>Nainstalovat aplikaci</b>).','Klikněte na <b>Nainstalovat</b>. Aplikace se otevře v samostatném okně a přidá se na plochu a do nabídky Start.'];
   d.innerHTML='<form method="dialog"><h2 id="kkah">'+(s==='ios'?(ipad?'Přidat na plochu iPadu':'Přidat na plochu iPhonu'):s==='mac'?'Přidat do Docku na Macu':'Nainstalovat aplikaci')+'</h2>'+
     (nazev?'<p class="kka-pz" style="opacity:1">Instalujete aplikaci <b>'+esc(nazev)+'</b>.</p>':'')+
     '<ol class="kka-kr">'+K.map(function(x){return '<li><span>'+x+'</span></li>'}).join('')+'</ol>'+
+    (s==='rucne'?'<p class="kka-pz"><b>Už nainstalováno?</b> Když v nabídce místo instalace vidíte <b>Otevřít v aplikaci '+esc(nazev||'Kemp Krumlov')+'</b>, aplikace už v počítači je – stačí na to kliknout. Instalaci prohlížeč nabízí jen jednou.</p>':'')+
     (s==='ios'?'<p class="kka-pz">Aplikace se pak otevírá z ikony na ploše přes celou obrazovku, bez adresního řádku. Může se stát, že se v ní budete muset jednou přihlásit znovu.</p>':'')+
     '<div class="kka-b"><button value="ok">Rozumím</button></div></form>'+
     (s==='ios'&&iosSafari?'<div class="kka-sip" aria-hidden="true"><span>Sdílet je tady</span><svg viewBox="0 0 24 24" fill="none" stroke="#f4a64a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+(ipad?'<path d="M12 20V4M5 11l7-7 7 7"/>':'<path d="M12 4v16M5 13l7 7 7-7"/>')+'</svg></div>':'');
@@ -82,7 +87,7 @@ function vykresli(x){var el=x.el,o=x.o,s=stav();
   el.innerHTML=(o.text?'<p>'+o.text+'</p>':'')+
     (s==='spusteno'?'<p class="kka-ok">✓ Právě ji používáte jako nainstalovanou aplikaci.</p>'
      :'<div><button type="button" class="'+esc(tl)+'" data-kka>'+esc(o.tlText||'Nainstalovat aplikaci')+'</button></div>'+
-      '<p class="kka-st">'+(s==='lze'?'Prohlížeč nabídne instalaci – stačí potvrdit.':s==='ios'?'Na iPhonu a iPadu se aplikace přidává ručně – ukážeme jak.':'Ukážeme, jak aplikaci přidat v tomto prohlížeči.')+
+      '<p class="kka-st">'+(s==='lze'?'Po kliknutí se otevře okno instalace – stačí potvrdit.':s==='ios'?'Na iPhonu a iPadu se aplikace přidává ručně – ukážeme jak.':'Ukážeme přesně, kde v tomto prohlížeči instalaci najdete.')+
       (o.pozn?' '+o.pozn:'')+'</p>');
   var b=el.querySelector('[data-kka]');if(b)b.onclick=function(){
     if(odlozeny){var e=odlozeny;odlozeny=null;e.prompt();(e.userChoice||Promise.resolve({})).then(function(){vykresli(x)});return}
