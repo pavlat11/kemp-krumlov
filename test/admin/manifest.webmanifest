@@ -1,8 +1,8 @@
 {
-  "name": "Kemp Krumlov – administrace",
+  "name": "Kemp Krumlov – celý systém",
   "short_name": "Kemp Krumlov",
-  "description": "Rezervace, ubytování, lodě, doprava, platby a docházka kempu.",
-  "id": "./",
+  "description": "Celý systém kempu. Po přihlášení se sám otevře jako administrace, nebo jako aplikace pro obsluhu – podle toho, kdo se přihlásí.",
+  "id": "kemp-krumlov-system",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
