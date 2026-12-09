@@ -67,11 +67,12 @@ function snapZ(json){snapRez={};var a;try{a=JSON.parse(json||'[]')||[]}catch(e){
 function histZ(json){var a;try{a=JSON.parse(json||'[]')||[]}catch(e){a=[]}histPrvni=a.length?JSON.stringify(a[0]):''}
 
 /* ---------- načtení dat při otevření stránky ---------- */
-/* návštěvník webu (nepřihlášený): veřejná data ze statického souboru – Apache ho pošle hned, bez PHP a databáze */
+/* návštěvník webu (nepřihlášený): veřejná data ze statického souboru – Apache ho pošle hned, bez PHP a databáze.
+   Složka data je sdílená a leží v kořeni webu (www/data), proto ../ (jen ve verzi v /test/, v kořeni bez ../). */
 function staticka(q){
   if(ADMIN||window.KK_WEB==='pela'||/[&]r=/.test(q)||/(^|; )kkp_test=1/.test(document.cookie))return null;
   try{var x=new XMLHttpRequest();
-    x.open('GET',ROOT+'data/cache/verejne-test.json?t='+Math.floor(Date.now()/60000),false);x.send(null);
+    x.open('GET',ROOT+'../data/cache/verejne-test.json?t='+Math.floor(Date.now()/60000),false);x.send(null);
     if(x.status!==200)return null;var d=JSON.parse(x.responseText);
     if(!d||!d.data||Date.now()-d.gen*1000>600000)return null;
     return{ok:true,rev:d.rev,prihlasen:false,autoMaily:'server',cron:Date.now()/1000-d.cronKdy>3000,data:d.data}}catch(e){return null}}
