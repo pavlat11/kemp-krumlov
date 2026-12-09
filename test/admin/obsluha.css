@@ -863,3 +863,4 @@ dialog .ob-vo,.ob-dlg .ob-vo{margin:0 0 12px;box-shadow:none;border:1px solid va
 .ob-cas{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:99px;background:#E3F1E7;color:#1f5f38;font-size:13px;font-weight:800;text-decoration:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ob-cas[hidden]{display:none}.ob-cas i{width:7px;height:7px;border-radius:99px;background:#2f7d4c;animation:obcas 2s ease-in-out infinite}
 @keyframes obcas{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.ob-cas i{animation:none}}
+.ob-app [data-app]{margin-top:10px}

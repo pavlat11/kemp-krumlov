@@ -1,0 +1,18 @@
+{
+  "name": "Kemp Krumlov – administrace",
+  "short_name": "Kemp Krumlov",
+  "description": "Rezervace, ubytování, lodě, doprava, platby a docházka kempu.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "cs",
+  "background_color": "#0f2219",
+  "theme_color": "#0f2219",
+  "icons": [
+    {"src": "../img/app/admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "../img/app/admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "../img/app/admin-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
