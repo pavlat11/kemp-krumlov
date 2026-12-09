@@ -1180,7 +1180,7 @@ function rezervace(m,sekV){
   function nas(){
     var n=R.nast();
     var ub=(window.KKC?KKC.kat('ubytovani'):[]).filter(function(p){return p.skryt!==1}),vy=R.vyp(),dis=adm||KK.auth.muze('rez_nastaveni')?'':' disabled';
-    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(adm&&window.KKZ?[['zal','Záloha a úlohy']]:[]).concat(adm?[['data','Zkušební data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
+    var NT=[['rez','Rezervování'],['pujc','Půjčovna a zálohy'],['mista','Místa a blokace'],['mail','E-maily']].concat(window.KKR&&KK.auth.muze('uzivatele')?[['szn','Uzavření sezóny']]:[]).concat(window.KKA?[['app','Aplikace']]:[]).concat(adm&&window.KKZ?[['zal','Záloha a úlohy']]:[]).concat(adm?[['data','Zkušební data']]:[]);if(!NT.some(function(x){return x[0]===nT}))nT='rez';
     var h='<div class="rnt-tabs" role="tablist" aria-label="Části nastavení">'+NT.map(function(x){return '<button type="button" role="tab" data-nt="'+x[0]+'" aria-selected="'+(x[0]===nT)+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(nT==='zal'){h+='<div id="kkzal"></div>';setTimeout(function(){var b=document.getElementById('kkzal');if(b&&!b.childNodes.length)KKZ.view(b,{ptej:ptej,toast:toast})},0)}
     if(nT==='szn'){h+='<div id="szn"></div>';setTimeout(function(){var b=document.getElementById('szn');if(b&&!b.childNodes.length)sezona(b)},0)}
@@ -1232,6 +1232,16 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
         '<div class="sb-2"><label class="sb-l sb-em">E-mail kempu pro upozornění<input class="inp" type="email" id="sbem" placeholder="např. info@kemp-krumlov.cz" value="'+esc(n.emailKemp||'')+'"'+dis+'></label><label class="sb-l sb-em">Odkaz na hodnocení na Googlu<input class="inp" type="url" id="sbrc" placeholder="https://g.page/r/…/review" value="'+esc(n.recenzeUrl||'')+'"'+dis+'><small class="mut">Najdete ho v Google Firmě → Požádat o recenze.</small></label></div>'+(window.KKS&&KKS.on?'<p style="margin:10px 0 0"><button type="button" class="btn btn-g" id="kk-test-mail">Poslat zkušební e-mail na adresu kempu</button></p>':'')+
         '<div class="sb-ty" role="tablist" aria-label="Druh e-mailu">'+R.SABL_TYPY.map(function(x){return '<button type="button" role="tab" data-sb="'+x.k+'" aria-selected="'+(x.k===sbT)+'"><b>'+esc(x.n)+'</b><small>'+(x.kdo==='kemp'?'pro kemp':x.auto?'automaticky · pro hosta':'pro hosta')+'</small></button>'}).join('')+'</div>'+
         '<div id="sbed">'+sbHtml()+'</div></section>';
+    /* instalace administrace jako aplikace (js/aplikace.js) + jak nainstalovat píchačku na tabletu */
+    if(nT==='app'){var pkUrl=new URL('../dochazka/',location.href).href;
+      setTimeout(function(){var b=document.getElementById('kkapp');if(b&&!b.childNodes.length)KKA.karta(b,{text:'Administraci si můžete nainstalovat jako aplikaci na plochu počítače, telefonu nebo tabletu. Otevírá se z ikony v samostatném okně, bez adresního řádku a záložek prohlížeče. Obsluze se v ní otevře rovnou aplikace pro obsluhu.',pozn:'Aplikace potřebuje internet – data se v zařízení neukládají.',
+        po:function(){KK.zaznam('Nastavení','administrace nainstalována jako aplikace v zařízení');toast('Aplikace je nainstalovaná.')}})},0);
+      return h+'<section class="card"><h2>Aplikace v tomto zařízení</h2><div id="kkapp"></div></section>'+
+        '<section class="card" style="margin-top:16px"><h2>Píchačka jako aplikace na tabletu</h2><p class="mut" style="margin:0 0 12px">Píchačka na recepci se instaluje zvlášť, přímo na tabletu nebo počítači, kde se píchá. Ikona se jmenuje <b>Docházka</b>.</p>'+
+        '<ol class="np-ol" style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li>Na tabletu otevřete <a href="'+esc(pkUrl)+'" target="_blank" rel="noopener">'+esc(pkUrl.replace(/^https?:\/\//,''))+'</a>.</li>'+
+        '<li>Když píchačku na zařízení teprve povolujete, je tlačítko <b>Nainstalovat aplikaci</b> přímo na obrazovce povolení.</li>'+
+        '<li>Na už povoleném zařízení zvolte v nabídce prohlížeče <b>⋮ → Nainstalovat aplikaci</b> (Android, Chrome, Edge), na iPadu <b>Sdílet → Přidat na plochu</b>.</li></ol>'+
+        '<p class="mut" style="margin:0;font-size:13.5px">Povolení zařízení zůstane – nainstalovaná píchačka ho přebírá z prohlížeče. Na iPadu může aplikace z plochy začít s čistým prohlížečem – pak ji jednou povolte znovu.</p></section>'}
     if(nT!=='data')return h;
     var nZk=R.vse().filter(function(x){return x.ukazka}).length;
     return h+'<section class="card zk"><h2>Zkušební data</h2><p class="mut" style="margin:0 0 12px">Jedním tlačítkem nahrajete ukázkový provoz kempu, na kterém si můžete vše vyzkoušet nebo ho ukázat obsluze: '+

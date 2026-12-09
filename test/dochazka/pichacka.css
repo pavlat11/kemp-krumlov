@@ -321,3 +321,6 @@ html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff
 .pk-sk .pk-t small.pk-sm.pk-smr{flex-wrap:nowrap;overflow:hidden}
 .pk-sk .pk-t .pk-tx small.pk-smr .pk-pf{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%}
 .pk-sk .pk-t small.pk-smr>span{white-space:nowrap}
+/* instalace jako aplikace – pod formulářem povolení zařízení */
+.pk-msg.pk-app{flex:0 0 auto;max-width:480px;width:100%;gap:10px;border-top:1px solid var(--line);padding-top:18px;margin-top:6px}
+.pk-app h2{margin:0;font-size:20px}.pk-app .kka p{font-size:15px;margin:0 0 12px}.pk-app .kka-st{font-size:13.5px}

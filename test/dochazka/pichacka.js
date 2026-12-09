@@ -46,6 +46,8 @@ function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
     (d.muzeParovat?'<p>Přihlášen(a): <b>'+esc(d.jmeno)+'</b></p>':'<label data-hl>Přihlašovací jméno<input name="u" autocomplete="username" autocapitalize="none"></label><label data-hl>Heslo<input name="p" type="password" autocomplete="current-password"></label>'+
       '<label data-kl style="display:none">Ověřovací kód z aplikace<small style="display:block;font-weight:400;opacity:.75">nebo záložní kód</small><input name="k" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label>')+
     '<label>Název zařízení<input name="n" value="Recepce"></label><p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Povolit píchačku</button></form>';
+  /* instalace píchačky jako aplikace (../js/aplikace.js) – jen tady, kde je správce */
+  if(window.KKA&&!KKA.spusteno()){box.insertAdjacentHTML('beforeend','<div class="pk-msg pk-app"><h2>Aplikace na plochu</h2><div data-app></div></div>');KKA.karta($('[data-app]',box),{tl:'pk-b',text:'Píchačku si můžete na tomto zařízení nainstalovat jako aplikaci s ikonou <b>Docházka</b> – otevře se přes celou obrazovku bez adresního řádku.'})}
   var f=$('form',box),er=$('.pk-err',box),mfa=false;
   /* správce se zapnutým dvoufázovým ověřením: po hesle ještě kód z aplikace */
   var kodKrok=function(ano){mfa=ano;[].forEach.call(f.querySelectorAll('[data-hl]'),function(l){l.style.display=ano?'none':''});var k=f.querySelector('[data-kl]');if(k){k.style.display=ano?'':'none';if(ano){f.k.value='';f.k.focus()}}};
