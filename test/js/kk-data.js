@@ -62,7 +62,7 @@ function ulozU(u){LS.set('uzivatele',u)}
 KK.VZHLED={aplikace:'Aplikace pro obsluhu',plna:'Plná administrace'};
 KK.APP_SEKCE=['ubytovani','pujcovna','doprava'];
 function vzhledU(x){return x&&x.role!=='admin'&&x.vzhled==='aplikace'?'aplikace':'plna'}
-function verejny(x){return{id:x.id,jmeno:x.jmeno,login:x.login,email:x.email||'',role:x.role,prava:KK.prava.uzivatel(x),vzhled:vzhledU(x),platby:x.platby!==false,souhrny:x.souhrny!==false,cena:x.role==='admin'||!!x.cena,aktivni:x.aktivni!==false,vychozi:!!x.vychozi,posledni:x.posledni||null,vytvoren:x.vytvoren||null,dochazka:!!x.dochazka,dochazkaProfil:!!x.dochazkaProfil}}
+function verejny(x){return{id:x.id,jmeno:x.jmeno,login:x.login,email:x.email||'',role:x.role,prava:KK.prava.uzivatel(x),vzhled:vzhledU(x),platby:x.platby!==false,souhrny:x.souhrny!==false,cena:x.role==='admin'||!!x.cena,aktivni:x.aktivni!==false,vychozi:!!x.vychozi,posledni:x.posledni||null,vytvoren:x.vytvoren||null,dochazka:!!x.dochazka,dochazkaProfil:!!x.dochazkaProfil,mfa:!!x.mfa,mfaZap:!!x.mfaZap,mfaOd:x.mfaOd||null,mfaKody:x.mfaKody||0}}
 function overHeslo(u,heslo){if(u.vychozi&&!u.hash)return Promise.resolve(heslo==='kemp');return otisk(u.sul,heslo).then(function(h){return h===u.hash})}
 function nastavHeslo(u,heslo){u.sul=novaSul();return otisk(u.sul,heslo).then(function(h){u.hash=h;delete u.vychozi;return u})}
 function pelaHned(){if(KK.WEB==='pela'&&window.fetch)try{fetch('https://www.pe-la.cz/?obnovit='+Date.now(),{mode:'no-cors',cache:'no-store'}).catch(function(){})}catch(e){}}
@@ -79,7 +79,8 @@ KK.prava={
 };
 KK.auth={
   login:function(user,pass){
-    if(SRV())return KKS.post('login',{login:String(user||'').trim(),heslo:pass||''}).then(function(){KKS.nacti();var s=KK.auth.meSync();if(!s)throw new Error('Přihlášení se nepodařilo.');historie('Přihlášení','přihlášen');return s});
+    /* se zapnutým dvoufázovým ověřením vrátí {mfa:true} – pak KK.auth.loginKod(kód) */
+    if(SRV())return KKS.post('login',{login:String(user||'').trim(),heslo:pass||''}).then(function(d){if(d&&d.mfa)return {mfa:true,nastavit:!!d.nastavit};KKS.nacti();var s=KK.auth.meSync();if(!s)throw new Error('Přihlášení se nepodařilo.');historie('Přihlášení','přihlášen');return s});
     if(KK.MODE==='server')return api('POST','/login',{login:user,heslo:pass});
     var u=seznamU(),q=String(user||'').trim().toLowerCase(),x=u.filter(function(y){return y.login.toLowerCase()===q||(y.email&&y.email.toLowerCase()===q)})[0];
     var chyba=function(){return Promise.reject(new Error('Špatné přihlašovací jméno nebo heslo.'))};
@@ -90,6 +91,9 @@ KK.auth={
       x.posledni=Date.now();ulozU(u);
       var s={id:x.id,jmeno:x.jmeno,role:x.role,od:Date.now(),do:Date.now()+12*3600e3};LS.set('session',s);historie('Přihlášení','přihlášen');return s});
   },
+  /* druhý krok přihlášení: kód z aplikace nebo záložní kód; s.zalozni = kolik záložních kódů zbývá (jen když byl použit) */
+  loginKod:function(kod){return KKS.post('login_kod',{kod:String(kod||'').trim()}).then(function(d){KKS.nacti();var s=KK.auth.meSync();if(!s)throw new Error('Přihlášení se nepodařilo.');
+    historie('Přihlášení',d.zalozni?'přihlášen záložním kódem (zbývá '+d.zbyva+')':'přihlášen (s ověřovacím kódem)');if(d.zalozni)s.zalozni=d.zbyva;return s})},
   logout:function(){if(SRV()){if(KK.auth.meSync())historie('Odhlášení','odhlášen');return KKS.post('logout').catch(function(){}).then(function(){try{KKS.nacti()}catch(e){}LS.del('session')})}
     if(KK.MODE==='server')return api('POST','/logout');if(KK.auth.meSync())historie('Odhlášení','odhlášen');LS.del('session');return Promise.resolve()},
   me:function(){if(KK.MODE==='server')return api('GET','/me').catch(function(){return null});return Promise.resolve(KK.auth.meSync())},
@@ -97,7 +101,7 @@ KK.auth={
   meSync:function(){var s=LS.get('session',null);if(!s||s.do<=Date.now()){if(s)LS.del('session');return null}
     var x=seznamU().filter(function(y){return y.id===s.id})[0];
     if(!x||x.aktivni===false){LS.del('session');return null}
-    s.jmeno=x.jmeno;s.role=x.role;s.vychozi=!!x.vychozi;s.login=x.login;s.email=x.email||'';s.vzhled=vzhledU(x);s.platby=x.role==='admin'||x.platby!==false;s.souhrny=x.role==='admin'||x.souhrny!==false;s.cena=x.role==='admin'||!!x.cena;s.dochazka=!!x.dochazka;s.dochazkaProfil=!!x.dochazkaProfil;return s},
+    s.jmeno=x.jmeno;s.role=x.role;s.vychozi=!!x.vychozi;s.login=x.login;s.email=x.email||'';s.vzhled=vzhledU(x);s.platby=x.role==='admin'||x.platby!==false;s.souhrny=x.role==='admin'||x.souhrny!==false;s.cena=x.role==='admin'||!!x.cena;s.dochazka=!!x.dochazka;s.dochazkaProfil=!!x.dochazkaProfil;s.mfa=!!x.mfa;s.mfaZap=!!x.mfaZap;s.mfaOd=x.mfaOd||null;s.mfaKody=x.mfaKody||0;return s},
   /* přihlášený má jednoduchou aplikaci pro obsluhu (ne celou administraci) */
   aplikace:function(){var s=KK.auth.meSync();return !!s&&s.vzhled==='aplikace'},
   /* smí uživatel spravovat daný web (aspoň jednu sekci Upravit web / Galerie / SEO)? */
@@ -112,6 +116,16 @@ KK.auth={
   overSebe:function(heslo){if(SRV())return heslo?KKS.post('me_over',{heslo:heslo}).then(function(){return true},function(){return false}):Promise.resolve(false);if(KK.MODE==='server')return api('POST','/me/over',{heslo:heslo}).then(function(){return true},function(){return false});var s=KK.auth.meSync();if(!s||!heslo)return Promise.resolve(false);var x=seznamU().filter(function(y){return y.id===s.id})[0];return x?overHeslo(x,heslo):Promise.resolve(false)},
   upravSebe:function(z){var s=KK.auth.meSync();if(!s)return Promise.reject(new Error('Nejste přihlášen.'));return KK.uzivatele.uprav(s.id,{jmeno:z.jmeno,email:z.email},true)}
 };
+/* dvoufázové ověření (jen na serveru); zapíná a vypíná ho správce v Uživatelé (KK.uzivatele.uprav {mfa}) */
+KK.mfa={
+  zap:function(){return SRV()},
+  /* první nastavení při přihlášení: bez kódu vrátí {tajne,uri}, s kódem přihlásí a vrátí záložní kódy */
+  nastav:function(kod){if(kod==null)return KKS.post('login_nastav',{});
+    return KKS.post('login_nastav',{kod:String(kod).trim()}).then(function(d){KKS.nacti();historie('Přihlášení','nastaveno dvoufázové ověření (nový telefon)');return d.kody})},
+  kody:function(heslo){return KKS.post('me_mfa_kody',{heslo:heslo||''}).then(zeServeru).then(function(d){historie('Účet','nové záložní kódy dvoufázového ověření');return d.kody})},
+  /* nový telefon: ověření zůstane zapnuté, uživatel si ho při dalším přihlášení nastaví znovu */
+  znovu:function(id){var x=seznamU().filter(function(y){return y.id===id})[0];return KKS.post('uziv_mfa_zrus',{id:id}).then(zeServeru).then(function(){historie('Uživatelé','dvoufázové ověření pro '+(x?x.jmeno:id)+' – nastavit znovu (nový telefon)')})}
+};
 KK.uzivatele={
   seznam:function(){return Promise.resolve(seznamU().map(verejny))},
   pridej:function(z){if(!KK.auth.muze('uzivatele'))return Promise.reject(new Error('Uživatele spravuje jen správce.'));
@@ -120,7 +134,7 @@ KK.uzivatele={
     if(!/^[a-z0-9._@-]{3,}$/i.test(login))return Promise.reject(new Error('Přihlašovací jméno: aspoň 3 znaky, bez mezer a diakritiky.'));
     if(u.some(function(y){return y.login.toLowerCase()===login.toLowerCase()}))return Promise.reject(new Error('Toto přihlašovací jméno už existuje.'));
     var e=kontrolaHesla(z.heslo);if(e)return Promise.reject(new Error(e));
-    if(SRV())return KKS.post('uziv_pridej',{jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),heslo:z.heslo,role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled,platby:z.platby!==false,souhrny:z.souhrny!==false,cena:!!z.cena,prava:z.prava&&typeof z.prava==='object'?z.prava:undefined})
+    if(SRV())return KKS.post('uziv_pridej',{jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),heslo:z.heslo,role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled,platby:z.platby!==false,souhrny:z.souhrny!==false,cena:!!z.cena,mfa:!!z.mfa,prava:z.prava&&typeof z.prava==='object'?z.prava:undefined})
       .then(zeServeru).then(function(d){var x=seznamU().filter(function(y){return y.id===d.id})[0];historie('Uživatelé','přidán '+z.jmeno.trim()+' ('+KK.ROLE[x?x.role:'obsluha']+')');return x?verejny(x):null});
     var x={id:'u'+Date.now().toString(36),jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled==='aplikace'?'aplikace':'plna',platby:z.platby!==false,souhrny:z.souhrny!==false,aktivni:true,vytvoren:Date.now()};if(z.prava&&typeof z.prava==='object'){x.prava={};Object.keys(KK.SEKCE).forEach(function(k){if(k!=='prehled')x.prava[k]=z.prava[k]?1:0})}
     return nastavHeslo(x,z.heslo).then(function(){u.push(x);ulozU(u);historie('Uživatelé','přidán '+x.jmeno+' ('+KK.ROLE[x.role]+')');return verejny(x)})},

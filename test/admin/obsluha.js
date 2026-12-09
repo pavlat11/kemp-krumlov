@@ -172,10 +172,12 @@ function kostra(){var nah=ja.role==='admin',M=moduly();
 function ucetMenu(){var d=document.createElement('dialog');d.className='dlg ob-dlg';d.setAttribute('aria-labelledby','obuh');
   d.innerHTML='<form method="dialog" novalidate><h2 id="obuh">'+esc(ja.jmeno)+'</h2><p class="mut">Přihlášen jako '+esc(ja.login||'')+'</p>'+
    voda()+(spravce('d')?'<p>'+spravce('d')+'</p>':'')+'<details><summary>Změnit heslo</summary><div class="ob-hes"><label class="f">Současné heslo<input class="inp" type="password" name="s" autocomplete="current-password"></label><label class="f">Nové heslo<small>Aspoň 8 znaků</small><input class="inp" type="password" name="n" autocomplete="new-password"></label><p class="err-msg" role="alert" hidden></p><button type="button" class="btn pri" data-h>Uložit heslo</button></div></details>'+
+   (window.KKM&&KK.mfa&&KK.mfa.zap()?'<p class="ob-mfa"><button type="button" class="btn gh" data-mfa style="width:100%">Dvoufázové ověření: '+(ja.mfa?'zapnuto':ja.mfaZap?'čeká na nastavení':'vypnuto')+'</button></p>':'')+
    '<div class="ob-dlg-b"><button type="button" class="btn gh" data-z>Zavřít</button><button type="button" class="btn dan2" data-o>Odhlásit se</button></div></form>';
   document.body.appendChild(d);var zav=function(){try{d.close()}catch(e){}d.remove()};
   d.addEventListener('cancel',function(e){e.preventDefault();zav()});d.addEventListener('click',function(e){if(e.target===d)zav()});
   $('[data-z]',d).onclick=zav;
+  if($('[data-mfa]',d))$('[data-mfa]',d).onclick=function(){zav();KKM.okno({toast:A.toast,po:function(){ja=KK.auth.meSync()||ja}})};
   $('[data-o]',d).onclick=function(){zav();KK.LS.del('o.nahled');KK.auth.logout().then(function(){onhashchange=null;document.documentElement.classList.remove('ob-on');A.login()})};
   $('[data-h]',d).onclick=function(){var f=$('form',d),er=$('.err-msg',d);er.hidden=true;KK.auth.zmenHeslo(f.s.value,f.n.value).then(function(){zav();A.toast('Heslo je změněné.')}).catch(function(x){er.textContent=x.message;er.hidden=false})};
   d.showModal();$('[data-z]',d).focus()}

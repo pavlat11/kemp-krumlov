@@ -43,15 +43,22 @@ function nacti(){return req(kioskUrl()).then(function(d){D=d;d._t=Date.now();if(
 /* ---------- zařízení ještě není povolené ---------- */
 function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
   box.innerHTML='<form class="pk-msg pk-pov" novalidate><h1>Píchačka na tomto zařízení</h1><p>Aby nešla otevřít odkudkoli z internetu, musí ji tady jednou povolit <b>správce</b> svým přihlášením. Zařízení si to pak zapamatuje.</p>'+
-    (d.muzeParovat?'<p>Přihlášen(a): <b>'+esc(d.jmeno)+'</b></p>':'<label>Přihlašovací jméno<input name="u" autocomplete="username" autocapitalize="none"></label><label>Heslo<input name="p" type="password" autocomplete="current-password"></label>')+
+    (d.muzeParovat?'<p>Přihlášen(a): <b>'+esc(d.jmeno)+'</b></p>':'<label data-hl>Přihlašovací jméno<input name="u" autocomplete="username" autocapitalize="none"></label><label data-hl>Heslo<input name="p" type="password" autocomplete="current-password"></label>'+
+      '<label data-kl style="display:none">Ověřovací kód z aplikace<small style="display:block;font-weight:400;opacity:.75">nebo záložní kód</small><input name="k" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label>')+
     '<label>Název zařízení<input name="n" value="Recepce"></label><p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Povolit píchačku</button></form>';
-  var f=$('form',box),er=$('.pk-err',box);
+  var f=$('form',box),er=$('.pk-err',box),mfa=false;
+  /* správce se zapnutým dvoufázovým ověřením: po hesle ještě kód z aplikace */
+  var kodKrok=function(ano){mfa=ano;[].forEach.call(f.querySelectorAll('[data-hl]'),function(l){l.style.display=ano?'none':''});var k=f.querySelector('[data-kl]');if(k){k.style.display=ano?'':'none';if(ano){f.k.value='';f.k.focus()}}};
   f.onsubmit=function(e){e.preventDefault();er.hidden=true;var b=$('button',f);b.disabled=true;
-    var krok=d.muzeParovat?Promise.resolve():req('login',{login:f.u.value.trim(),heslo:f.p.value});
+    var krok=d.muzeParovat?Promise.resolve():mfa?req('login_kod',{kod:f.k.value.trim()}):req('login',{login:f.u.value.trim(),heslo:f.p.value}).then(function(r){if(r&&r.nastavit)throw new Error('Máte zapnuté dvoufázové ověření, ale ještě nenastavené. Přihlaste se nejdřív do administrace a nastavte ho.');if(r&&r.mfa){kodKrok(true);var x=new Error('');x.mfa=1;throw x}});
     krok.then(function(){return req('doch_parovat',{nazev:f.n.value.trim()})})
       /* správce se na recepčním PC hned zase odhlásí – píchačka přihlášení nepotřebuje */
       .then(function(){return req('logout',{}).catch(function(){})}).then(function(){$('#pkpod').textContent='Ťukněte na své jméno';nacti()})
-      .catch(function(x){b.disabled=false;er.textContent=x.kod===403?'Píchačku smí povolit jen správce.':x.message;er.hidden=false;if(!d.muzeParovat)req('logout',{}).catch(function(){})})}}
+      .catch(function(x){b.disabled=false;if(x.mfa)return;
+        /* špatný kód: zkusit znovu bez odhlášení; vypršelo (401) → znovu jméno a heslo */
+        if(mfa&&x.kod!==401&&x.kod!==403){er.textContent=x.message;er.hidden=false;f.k.select();return}
+        if(mfa)kodKrok(false);
+        er.textContent=x.kod===403&&!/vypnutý/.test(x.message)?'Píchačku smí povolit jen správce.':x.message;er.hidden=false;if(!d.muzeParovat)req('logout',{}).catch(function(){})})}}
 
 /* ---------- výběr jména ---------- */
 function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textContent='Ťukněte na své jméno';if(!D||!D.zarizeni)return;
@@ -326,7 +333,7 @@ function formular(u,r){var d=UP;casovac(120000);
 var $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
 
 /* jména a stavy se obnovují každých 30 s (kdyby někdo píchal z jiného zařízení) */
-function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskUrl()).then(function(d){D=d;d._t=Date.now();if(!d.zarizeni)return povolit(d);if(!vyb&&!HQ&&$('.pk-g',box))jmena()}).catch(function(){})}
+function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskUrl()).then(function(d){D=d;d._t=Date.now();if(!d.zarizeni){if(!$('.pk-pov',box))povolit(d);return}if(!vyb&&!HQ&&$('.pk-g',box))jmena()}).catch(function(){})}
 clearInterval(obnovT);obnovT=setInterval(obnov,30000);
 /* doba v práci, pruh směny a „končí za“ běží průběžně i mezi obnovami dat (bez obnovení stránky) */
 function tikej(){if(!D||!D._t)return;var dt=Math.floor((Date.now()-D._t)/60000);
