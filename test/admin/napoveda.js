@@ -173,6 +173,33 @@ var K=[
  ['tisk','Tisk a export','Všechno pod jedním tlačítkem',function(){return ''+
   '<p>Všechny tisky a exporty jsou v každé sekci pod tlačítkem <b>Tisk ▾</b> vpravo nahoře (rezervace, příjezdy, lodě, doprava, platby, výkazy a rozpis docházky, výplatní podklady…). Po kliknutí se ukáže nabídka, co jde vytisknout nebo uložit jako PDF, Excel či CSV.</p>'}],
 
+ ['kontrola','Kontrola systému','Jedním tlačítkem ověří, že vše funguje',function(){return ''+
+  '<p>V <b>Nastavení → Kontrola systému</b> spustíte tlačítkem <b>Spustit kontrolu</b> prohlídku celého systému. Za pár vteřin uvidíte u každé věci <b style="color:var(--ok)">zelenou</b> (v pořádku), <b style="color:var(--warn)">oranžovou</b> (funguje, ale něco doporučujeme upravit) nebo <b style="color:var(--err)">červenou</b> (nefunguje, nebo hrozí problém). U oranžové a červené je vždy rada <b>Co s tím</b> a tlačítko <b>Otevřít →</b>, které vás pošle přímo na místo, kde se to opraví.</p>'+
+  '<h3>Co se kontroluje</h3>'+
+  '<ul class="np-ul">'+
+   '<li><b>Server a hosting</b> – verze PHP a potřebná rozšíření, zabezpečené spojení (HTTPS), čas serveru, volné místo na disku.</li>'+
+   '<li><b>Nastavení serveru (.env)</b> – jestli jsou vyplněné údaje k databázi, e-mailu, klíč aplikace, klíč pro cron a údaje banky. Hodnoty (hesla) se nikde neukazují, jen jestli jsou vyplněné.</li>'+
+   '<li><b>Databáze</b> – připojení, všechny tabulky rezervací, plateb a docházky a jejich verze.</li>'+
+   '<li><b>Složky a soubory</b> – jestli jde zapisovat do složky s fotkami a zálohami, jestli nějaká nahraná fotka nechybí, jestli je čerstvá rychlá kopie dat pro web.</li>'+
+   '<li><b>Automatické úlohy a zálohy</b> – kdy naposledy běžel cron a jestli bez chyb, kdy proběhla noční záloha, jestli nečeká rezervace na zrušení.</li>'+
+   '<li><b>E-maily</b> – nastavení odesílání a <b>ověření spojení s poštovním serverem</b> (systém se přihlásí a hned odpojí, nic neodešle), e-mail kempu, chyby automatických e-mailů.</li>'+
+   '<li><b>Platby</b> – ruční zadávání nebo banka, nespárované platby starší než týden, údaje na fakturách.</li>'+
+   '<li><b>Stav řeky</b> – jak stará jsou data na webu a jestli odpovídá server ČHMÚ.</li>'+
+   '<li><b>Nastavení rezervací a e-mailů</b> – zálohy, číslo účtu a <b>zkušební QR platba</b> (vytvoří se jen v paměti), storno hostem, odkaz na recenze, všechny šablony e-mailů ve všech jazycích, kontakt na správce, sklad půjčovny.</li>'+
+   '<li><b>Rezervace a ceník</b> – sezóna, ceny a kapacity, dvojí obsazení stejného místa, zkušební data.</li>'+
+   '<li><b>Docházka</b> – profese, šablony, nastavení, limit DPP, lidé bez PINu, píchačka, zapomenuté odchody.</li>'+
+   '<li><b>Uživatelé a zabezpečení</b> – aspoň jeden správce, účty s výchozím heslem, správci bez dvoufázového ověření, zablokovaná přihlášení.</li>'+
+   '<li><b>API a stránky webu</b> – server se zeptá sám sebe přes internet jako běžný návštěvník: jestli odpovídá API webu, PE-LA a galerie ve správném tvaru, jestli neprozradí nic neveřejného a jestli <b>bez přihlášení odmítne</b> administraci, platby, zálohy, cron se špatným klíčem a zápis z cizí stránky. Ověří i, že se otevřou všechny stránky (úvod, rezervace, EN, DE, administrace, píchačka, rozpis).</li>'+
+   '<li><b>Aplikace a prohlížeč</b> – soubory pro instalaci jako aplikace a jestli se ve vašem prohlížeči načetly všechny části administrace.</li>'+
+  '</ul>'+
+  '<h3>Je to bezpečné?</h3>'+
+  '<p>Ano. Kontrola <b>jen čte</b> – nemění ani nemaže rezervace, platby, docházku ani nastavení, neposílá e-maily a nic neplatí. Můžete ji pouštět kdykoli i v plném provozu. Jediné, co uloží, je samotný výsledek kontroly.</p>'+
+  '<p>Tlačítko <b>Poslat zkušební e-mail</b> (u spojení s poštovním serverem) pošle jeden krátký e-mail na vaši adresu z Můj účet, jinak na e-mail kempu – ale jen když na něj sami kliknete.</p>'+
+  '<h3>Výsledek</h3>'+
+  '<p>Poslední výsledek zůstane uložený i s datem a jménem, kdo kontrolu spustil, a zapíše se do <b>Záznamu akcí</b>. Přepínač <b>Jen problémy</b> schová vše zelené. Tlačítkem <b>Vytisknout</b> si výsledek vytisknete nebo uložíte jako PDF, <b>Kopírovat výsledek</b> ho zkopíruje jako text – hodí se ho vložit do e-mailu správci webu.</p>'+
+  '<p class="np-tip"><b>Kdy ji pustit:</b> na začátku sezóny, po změně hostingu nebo nastavení serveru, po nahrání nové verze webu a vždy, když se vám něco nezdá (nechodí e-maily, nesedí stav řeky). Kontrola je jen pro správce.</p>'+
+  '<div class="np-go">'+jdi('rez_nastaveni','Kontrola systému','kont')+'</div>'}],
+
  ['hosting','Pro správce hostingu','Technické nastavení na WEDOSu',function(){return ''+
   '<p>Tato část je jen pro toho, kdo spravuje hosting. Běžně ji nepotřebujete.</p>'+
   '<ul class="np-ul">'+
@@ -184,7 +211,7 @@ var K=[
 ];
 
 function view(m){
-  var vid=K.filter(function(k){return k[0]!=='hosting'||admin()});
+  var vid=K.filter(function(k){return (k[0]!=='hosting'&&k[0]!=='kontrola')||admin()});
   m.innerHTML='<div class="ph"><div><h1>Nápověda</h1><p>Jak fungují věci, které se dějí samy na pozadí nebo nejsou na první pohled vidět.</p></div></div>'+
    '<nav class="card np-obs" aria-label="Obsah nápovědy"><h2>Obsah</h2><ol>'+vid.map(function(k){return '<li><button type="button" data-np="'+k[0]+'"><b>'+esc(k[1])+'</b><small>'+esc(k[2])+'</small></button></li>'}).join('')+'</ol></nav>'+
    vid.map(function(k){return '<section class="card np-k" id="np-'+k[0]+'" aria-labelledby="np-h-'+k[0]+'"><h2 id="np-h-'+k[0]+'">'+esc(k[1])+'</h2>'+k[3]()+'</section>'}).join('');
