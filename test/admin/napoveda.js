@@ -89,35 +89,34 @@ var K=[
   '<ul class="np-ul">'+
    '<li><b>Odhlášení po 12 hodinách.</b> Přihlášení do administrace platí nejvýš 12 hodin, pak se musíte přihlásit znovu. Zavřením prohlížeče se odhlásíte také.</li>'+
    '<li><b>Ochrana proti hádání hesla.</b> Po 10 pokusech o přihlášení z jednoho připojení během 15 minut se přihlašování na zbytek té čtvrthodiny zablokuje.</li>'+
-   '<li><b>Dvoufázové ověření.</b> Kdo chce, zapne si k heslu ještě kód z aplikace v telefonu – viz kapitola Dvoufázové ověření.</li>'+
+   '<li><b>Dvoufázové ověření.</b> Správce může komukoli zapnout, že se k heslu přidává i kód z aplikace v telefonu – viz kapitola Dvoufázové ověření.</li>'+
    '<li><b>Práva hlídá server.</b> Co kdo smí (sekce, souhrny, docházka), nastavíte v <b>Uživatelé</b>. Bez práva se člověk do sekce nedostane ani přímým odkazem.</li>'+
    '<li><b>Píchačka jen na povolených zařízeních.</b> Píchačku na recepci musí na daném tabletu či počítači jednou odemknout správce. Seznam povolených zařízení je v Docházka → Nastavení, kde je jde i zrušit.</li>'+
    '<li><b>PIN.</b> Pětkrát špatný PIN zablokuje zadávání pro toho člověka na 5 minut. PINy jsou v databázi zašifrované; správce je smí zobrazit, ale ze zálohy je nikdo nepřečte.</li>'+
   '</ul>'+
   '<div class="np-go">'+jdi('uzivatele','Uživatelé')+'</div>'}],
 
- ['dvoufazove','Dvoufázové ověření','Kód z telefonu navíc k heslu – dobrovolné',function(){return ''+
-  '<p>Každý si může k účtu zapnout <b>dvoufázové ověření</b>. Při přihlášení pak kromě hesla opíše i <b>6místný kód z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. Je to <b>dobrovolné</b> – kdo ho nezapne, přihlašuje se dál jen heslem.</p>'+
-  '<h3>Jak ho zapnout</h3>'+
+ ['dvoufazove','Dvoufázové ověření','Kód z telefonu navíc k heslu – zapíná správce',function(){return ''+
+  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. Je to <b>volitelné</b> a <b>rozhoduje o něm jen správce</b> – u každého uživatele zvlášť. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
+  '<h3>Zapnutí a vypnutí (správce)</h3>'+
   '<ol class="np-ol">'+
-   '<li>Do telefonu si nainstalujte autentikační aplikaci, třeba <b>Google Authenticator</b> nebo <b>Microsoft Authenticator</b> (zdarma v Google Play i App Store).</li>'+
-   '<li>V administraci klikněte vlevo dole na své jméno (<b>Můj účet</b>) a v kartě <b>Dvoufázové ověření</b> na <b>Zapnout</b>. V aplikaci obsluhy je to v nabídce účtu (kolečko vpravo nahoře).</li>'+
-   '<li>Zadejte své heslo a v telefonu <b>naskenujte QR kód</b>. Když to nejde, opište do aplikace klíč ručně.</li>'+
-   '<li>Opište kód, který aplikace ukáže. Tím ověříte, že vše sedí, a ověření se zapne.</li>'+
-   '<li>Ukáže se <b>10 záložních kódů</b>. Stáhněte si je, vytiskněte nebo opište a schovejte mimo telefon – <b>znovu už je neuvidíte</b>.</li>'+
+   '<li>V <b>Uživatelé</b> klikněte u člověka na <b>Upravit</b>.</li>'+
+   '<li>V části <b>Dvoufázové ověření</b> zapněte <b>Vyžadovat kód z telefonu</b> a uložte.</li>'+
+   '<li>Při <b>příštím přihlášení</b> si ho uživatel sám nastaví: po hesle naskenuje QR kód do aplikace <b>Google Authenticator</b> nebo <b>Microsoft Authenticator</b>, opíše první kód a dostane <b>10 záložních kódů</b>. Bez nastavení se dovnitř nedostane.</li>'+
   '</ol>'+
+  '<p>Vypnutí: stejné místo, přepínač vypněte. Tím se smaže i spárovaný telefon a záložní kódy. Uživatel sám ověření vypnout nemůže.</p>'+
+  '<p>V seznamu <b>Uživatelé</b> je u jména štítek <b>2FA</b> (nastaveno) nebo <b>2FA čeká</b> (zapnuto, ale ještě se nepřihlásil a nenastavil si ho).</p>'+
   '<h3>Přihlášení</h3>'+
   '<p>Po zadání jména a hesla se objeví okénko <b>Ověřovací kód</b>. Otevřete aplikaci v telefonu a opište aktuální kód u Kemp Krumlov – mění se každých 30 sekund. Na zadání kódu je 5 minut, pak je potřeba znovu jméno a heslo. Stejně to funguje i při povolování píchačky na novém zařízení.</p>'+
-  '<h3>Ztracený nebo zapomenutý telefon</h3>'+
+  '<h3>Ztracený nebo nový telefon</h3>'+
   '<ul class="np-ul">'+
-   '<li>Klikněte na <b>Nemám telefon – použít záložní kód</b> a zadejte jeden ze záložních kódů. Každý jde použít <b>jen jednou</b>; po přihlášení uvidíte, kolik jich zbývá.</li>'+
-   '<li>Když dochází, vytvořte si v Můj účet <b>Nové záložní kódy</b> – staré tím přestanou platit.</li>'+
-   '<li>Nový telefon: v Můj účet ověření <b>vypněte</b> (heslo + kód nebo záložní kód) a hned zase <b>zapněte</b> s novým telefonem.</li>'+
-   '<li>Když člověk nemá telefon ani záložní kódy, <b>správce</b> mu ověření zruší v <b>Uživatelé → Upravit → Zrušit dvoufázové ověření</b>. Přihlásí se pak jen heslem a ověření si může zapnout znovu. Správce svoje vlastní ověření takhle zrušit nemůže – na to musí být v systému ještě druhý správce.</li>'+
+   '<li>Při přihlášení klikněte na <b>Nemám telefon – použít záložní kód</b> a zadejte jeden ze záložních kódů. Každý jde použít <b>jen jednou</b>; po přihlášení uvidíte, kolik jich zbývá.</li>'+
+   '<li>Když kódy dochází, vytvoří si uživatel v <b>Můj účet</b> nové (<b>Nové záložní kódy</b>) – staré tím přestanou platit.</li>'+
+   '<li>Nový nebo ztracený telefon: správce v <b>Uživatelé → Upravit</b> klikne na <b>Nový telefon – nastavit znovu</b>. Starý telefon i záložní kódy přestanou platit a uživatel si při příštím přihlášení nastaví nový.</li>'+
   '</ul>'+
-  '<p class="np-tip"><b>Kdo ho má zapnuté:</b> v seznamu Uživatelé má štítek <b>2FA</b>. Zapnutí, vypnutí, nové záložní kódy, přihlášení záložním kódem i zrušení správcem se zapisují do <b>Záznamu akcí</b>.</p>'+
+  '<p class="np-tip"><b>Záznam akcí:</b> zapnutí, vypnutí, nastavení telefonu, nové záložní kódy i přihlášení záložním kódem se zapisují do Záznamu akcí.</p>'+
   '<p class="mut">PIN na píchačce a v docházce se dvoufázového ověření netýká – zůstává stejný.</p>'+
-  '<div class="np-go">'+jdi('ucet','Můj účet')+jdi('uzivatele','Uživatelé')+'</div>'}],
+  '<div class="np-go">'+jdi('uzivatele','Uživatelé')+jdi('ucet','Můj účet')+'</div>'}],
 
  ['historie','Historie změn a vrácení zpět','Kdo, kdy a co změnil',function(){return ''+
   '<ul class="np-ul">'+
@@ -157,7 +156,7 @@ var K=[
   '<ul class="np-ul">'+
    '<li><b>Cron na WEDOSu</b> (Webhosting → Cron úlohy): spouštět <b>každou hodinu</b> adresu<br><code>'+esc(api())+'?a=cron&amp;klic=…&amp;hned=1</code><br>Místo tří teček patří hodnota <code>CRON_KEY</code> ze souboru <code>.env</code> na hostingu (ve složce private). Bez správného klíče server odpoví „Špatný klíč“.</li>'+
    '<li><b>Zálohy</b> se ukládají do <code>private/zalohy</code> vedle složky www. Složka musí být zapisovatelná; když není, ukáže se chyba v Nastavení → Záloha a úlohy.</li>'+
-   '<li><b>Dvoufázové ověření</b> – klíče z autentikačních aplikací jsou v databázi zašifrované klíčem odvozeným z <code>APP_KEY</code>, <code>DB_PASSWORD</code> a <code>DB_DATABASE</code> v <code>.env</code>. Když se některá z těchto hodnot změní, kódy z aplikací přestanou sedět (záložní kódy fungují dál) a lidé si ověření musí vypnout a zapnout znovu. Kdyby se jediný správce zamkl bez telefonu i záložních kódů: v phpMyAdminu v tabulce <code>kk_users</code> u jeho řádku smažte ze sloupce <code>data</code> část <code>"mfa":{…}</code>.</li>'+
+   '<li><b>Dvoufázové ověření</b> – klíče z autentikačních aplikací jsou v databázi zašifrované klíčem odvozeným z <code>APP_KEY</code>, <code>DB_PASSWORD</code> a <code>DB_DATABASE</code> v <code>.env</code>. Když se některá z těchto hodnot změní, kódy z aplikací přestanou sedět (záložní kódy fungují dál) a správce musí lidem v Uživatelé → Upravit dát „Nový telefon – nastavit znovu“. Kdyby se jediný správce zamkl bez telefonu i záložních kódů: v phpMyAdminu v tabulce <code>kk_users</code> u jeho řádku smažte ze sloupce <code>data</code> části <code>"mfa":{…}</code> a <code>"mfaPovinne":true</code>.</li>'+
    '<li><b>E-maily</b> odcházejí přes poštovní účet nastavený v <code>.env</code>. Adresa kempu pro upozornění je v Nastavení → E-maily.</li>'+
   '</ul>'}]
 ];

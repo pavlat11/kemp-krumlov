@@ -1923,3 +1923,4 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .mfa-kb{gap:8px;flex-wrap:wrap}.mfa-ul{margin-top:14px}
 .mfa-st{margin:0 0 8px}.mfa-malo{color:var(--warn);font-weight:600}
 .mfa-lo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px;font-size:14px}.mfa-lo .lnk{color:var(--mut);font-weight:600}
+.login .mfa-ul{margin-bottom:16px}.login .mfa-kr{margin-bottom:6px}

@@ -50,7 +50,7 @@ function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
   /* správce se zapnutým dvoufázovým ověřením: po hesle ještě kód z aplikace */
   var kodKrok=function(ano){mfa=ano;[].forEach.call(f.querySelectorAll('[data-hl]'),function(l){l.style.display=ano?'none':''});var k=f.querySelector('[data-kl]');if(k){k.style.display=ano?'':'none';if(ano){f.k.value='';f.k.focus()}}};
   f.onsubmit=function(e){e.preventDefault();er.hidden=true;var b=$('button',f);b.disabled=true;
-    var krok=d.muzeParovat?Promise.resolve():mfa?req('login_kod',{kod:f.k.value.trim()}):req('login',{login:f.u.value.trim(),heslo:f.p.value}).then(function(r){if(r&&r.mfa){kodKrok(true);var x=new Error('');x.mfa=1;throw x}});
+    var krok=d.muzeParovat?Promise.resolve():mfa?req('login_kod',{kod:f.k.value.trim()}):req('login',{login:f.u.value.trim(),heslo:f.p.value}).then(function(r){if(r&&r.nastavit)throw new Error('Máte zapnuté dvoufázové ověření, ale ještě nenastavené. Přihlaste se nejdřív do administrace a nastavte ho.');if(r&&r.mfa){kodKrok(true);var x=new Error('');x.mfa=1;throw x}});
     krok.then(function(){return req('doch_parovat',{nazev:f.n.value.trim()})})
       /* správce se na recepčním PC hned zase odhlásí – píchačka přihlášení nepotřebuje */
       .then(function(){return req('logout',{}).catch(function(){})}).then(function(){$('#pkpod').textContent='Ťukněte na své jméno';nacti()})

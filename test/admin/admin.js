@@ -72,7 +72,7 @@ function login(zprava){
   f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;
     KK.auth.login(f.u.value.trim(),f.p.value).then(function(s){
       /* zapnuté dvoufázové ověření → druhý krok s kódem z aplikace */
-      if(s&&s.mfa&&window.KKM)return KKM.prihlaseni(f,hotovo,function(m){login(m)});
+      if(s&&s.mfa&&window.KKM)return KKM.prihlaseni(f,hotovo,function(m){login(m)},s.nastavit);
       hotovo(s)}).catch(function(x){er.textContent=x.message;er.hidden=false;f.p.setAttribute('aria-invalid','true');f.p.focus()})});
   if(zprava){er.textContent=zprava;er.hidden=false}
   f.u.focus();
@@ -1736,7 +1736,7 @@ function uzivatele(m){
       return '<div class="up-ap"><span class="up-apv">'+svg('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>')+'Aplikace pro obsluhu</span>'+(u.platby?'':'<span class="up-apn" title="Nesmí potvrzovat platby">bez plateb</span>')+'</div>'+
         '<div class="up-ap">'+(ap.length?ap.map(function(k){return '<span class="up-aps up-aps-'+k+'">'+svg(API[k]||'')+esc(APN[k])+'</span>'}).join(''):'<span class="mut">žádná sekce</span>')+'</div>'}var a=SK.filter(function(k){return u.prava[k]});return a.length?a.map(function(k){var pe=k.indexOf('pela_')===0;return '<span class="up-c'+(pe?' pe':'')+'">'+esc(SKL(k))+'</span>'}).join(''):'<span class="mut">jen Přehled</span>'};
     var pravaTxt=function(u){return pravaTxt0(u)+(u.role!=='admin'&&u.vzhled!=='aplikace'&&u.souhrny===false?'<div class="up-ap"><span class="up-apn" title="Nevidí finanční souhrny a kalkulace">bez souhrnů</span></div>':'')};
-    var radek=function(u){var jaJ=u.id===ja.id;return '<tr data-id="'+u.id+'"'+(u.aktivni?'':' class="skr"')+'><td><b>'+esc(u.jmeno)+'</b>'+(jaJ?' <span class="badge">vy</span>':'')+(u.vychozi?' <span class="badge warn">výchozí heslo</span>':'')+(u.mfa?' <span class="badge ok" title="Při přihlášení zadává i kód z aplikace v telefonu">'+SV(IC.zamek,12)+' 2FA</span>':'')+'<br><small class="mut">'+esc(u.login)+(u.email?' · '+esc(u.email):'')+'</small></td>'+
+    var radek=function(u){var jaJ=u.id===ja.id;return '<tr data-id="'+u.id+'"'+(u.aktivni?'':' class="skr"')+'><td><b>'+esc(u.jmeno)+'</b>'+(jaJ?' <span class="badge">vy</span>':'')+(u.vychozi?' <span class="badge warn">výchozí heslo</span>':'')+(u.mfa?' <span class="badge ok" title="Při přihlášení zadává i kód z aplikace v telefonu">'+SV(IC.zamek,12)+' 2FA</span>':u.mfaZap?' <span class="badge warn" title="Telefon si nastaví při příštím přihlášení">'+SV(IC.zamek,12)+' 2FA čeká</span>':'')+'<br><small class="mut">'+esc(u.login)+(u.email?' · '+esc(u.email):'')+'</small></td>'+
       '<td><select class="inp" data-u="role" aria-label="Role – '+esc(u.jmeno)+'"'+(jaJ?' disabled title="Svou roli změnit nemůžete"':'')+'>'+RO.map(function(r){return '<option value="'+r+'"'+(u.role===r?' selected':'')+'>'+KK.ROLE[r]+'</option>'}).join('')+'</select></td>'+
       '<td class="up-t">'+pravaTxt(u)+'</td><td class="c"><label class="sw" title="Zapnutý účet"><input type="checkbox" data-u="aktivni"'+(u.aktivni?' checked':'')+(jaJ?' disabled':'')+' aria-label="Účet zapnutý – '+esc(u.jmeno)+'"><span aria-hidden="true"></span></label></td>'+
       '<td><small class="mut">'+datum(u.posledni)+'</small></td>'+
@@ -1762,14 +1762,17 @@ function uzivatele(m){
       '<fieldset class="f up-f"><legend>Docházka<small>PIN, úvazek a sazbu nastavíte v Provoz → Docházka.</small></legend><div class="sw-l">'+
         '<label class="sw dh-sw"><input type="checkbox" name="dh_ev"><span aria-hidden="true"></span><i class="dh-swt">Eviduje docházku<small class="dh-swm">Píchá na recepci PINem</small></i></label>'+
         '<label class="sw dh-sw"><input type="checkbox" name="dh_pf"><span aria-hidden="true"></span><i class="dh-swt">Smí zapsat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci i v administraci</small></i></label></div></fieldset>'+
-      '<fieldset class="f up-f" data-mfa hidden><legend>Dvoufázové ověření<small>Uživatel si ho zapnul sám v Můj účet. Když ztratí telefon i záložní kódy, ověření mu tady zrušte – přihlásí se pak jen heslem a ověření si může zapnout znovu.</small></legend><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><span class="badge ok" data-mfat></span><button type="button" class="btn sm gh" id="umfa">Zrušit dvoufázové ověření</button></div></fieldset>'+
+      ((window.KKS&&KKS.on)?'<fieldset class="f up-f" data-mfa><legend>Dvoufázové ověření<small>Při přihlášení navíc 6místný kód z aplikace v telefonu (Google / Microsoft Authenticator). Po zapnutí si uživatel telefon nastaví při příštím přihlášení. Zapíná a vypíná jen správce.</small></legend><div class="sw-l">'+
+        '<label class="sw"><input type="checkbox" name="mfa"><span aria-hidden="true"></span>Vyžadovat kód z telefonu</label></div>'+
+        '<div class="row" data-mfas hidden style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="badge" data-mfat></span><button type="button" class="btn sm gh" id="umfa" title="Ztracený nebo nový telefon">Nový telefon – nastavit znovu</button></div></fieldset>':'')+
       '<label class="f" data-heslo>Heslo<small>Aspoň 8 znaků. Předejte ho uživateli, heslo si pak může změnit kliknutím na své jméno vlevo dole.</small><span class="row" style="gap:8px"><input class="inp" name="heslo" type="text" autocomplete="new-password" spellcheck="false" style="flex:1"><button type="button" class="btn sm gh" id="ug">Vytvořit</button></span></label>'+
       '<p class="err-msg" role="alert" hidden></p></div><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn gh" id="uz">Zrušit</button><button class="btn pri" id="uo" value="ok">Uložit</button></div></form></dialog>';
     var dlg=$('#ud'),f=$('#uf'),er=$('.err-msg',f),edit=null;
     function otevri(u){edit=u||null;er.hidden=true;f.reset();$('#udt').textContent=u?'Upravit uživatele':'Nový uživatel';
       f.jmeno.value=u?u.jmeno:'';f.login.value=u?u.login:'';f.login.disabled=!!u;f.email.value=u?u.email:'';f.role.value=u?u.role:'obsluha';f.role.disabled=!!(u&&u.id===ja.id);
       $('[data-heslo]',f).hidden=!!u;if(!u)f.heslo.value=KK.uzivatele.heslo();
-      $('[data-mfa]',f).hidden=!(u&&u.mfa&&u.id!==ja.id);if(u&&u.mfa)$('[data-mfat]',f).textContent='zapnuto'+(u.mfaOd?' od '+new Date(u.mfaOd).toLocaleDateString('cs-CZ'):'')+' · záložních kódů '+(u.mfaKody||0);
+      if(f.mfa){f.mfa.checked=!!(u&&u.mfaZap);var ms=$('[data-mfas]',f),mt=$('[data-mfat]',f);ms.hidden=!(u&&u.mfaZap);
+        if(u&&u.mfaZap){mt.className='badge '+(u.mfa?'ok':'warn');mt.textContent=u.mfa?'nastaveno'+(u.mfaOd?' '+new Date(u.mfaOd).toLocaleDateString('cs-CZ'):'')+' · záložních kódů '+(u.mfaKody||0):'čeká na nastavení při přihlášení';$('#umfa').hidden=!u.mfa}}
       var pv=u?u.prava:KK.prava.vse().obsluha;SK.forEach(function(k){f['pr_'+k].checked=!!pv[k]});
       KK.APP_SEKCE.forEach(function(k){f['ap_'+k].checked=!!pv[k]});f.platby.checked=u?u.platby!==false:true;f.souhrny.checked=u?u.souhrny!==false:true;f.cena.checked=!!(u&&u.cena&&u.role!=='admin');f.dh_ev.checked=!!(u&&u.dochazka);f.dh_pf.checked=!!(u&&u.dochazkaProfil);vzNastav(u?(u.role==='admin'?'aplikace':u.vzhled):'aplikace');prUkaz();
       if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');f.jmeno.focus()}
@@ -1783,15 +1786,17 @@ function uzivatele(m){
     $('#un').addEventListener('click',function(){otevri(null)});
     var umh=$('#umh');if(umh)umh.addEventListener('click',function(){var b=$('#ul tr[data-id="'+ja.id+'"] [data-a=heslo]');if(b)b.click()});
     $('#uz').addEventListener('click',function(){dlg.close()});
-    $('#umfa').addEventListener('click',function(){var u=edit;if(!u)return;
-      ptej('Zrušit dvoufázové ověření pro '+u.jmeno+'?\n\nPřihlásí se pak jen heslem. Jeho záložní kódy přestanou platit. Ověření si může znovu zapnout v Můj účet.',{ok:'Zrušit ověření',ne:'Ponechat',nebezp:1}).then(function(ok){if(!ok)return;
-        KK.mfa.zrus(u.id).then(function(){dlg.close();toast('Dvoufázové ověření pro '+u.jmeno+' je zrušené.');route()}).catch(function(x){er.textContent=x.message;er.hidden=false})})});
+    if($('#umfa'))$('#umfa').addEventListener('click',function(){var u=edit;if(!u)return;
+      ptej('Nový telefon pro '+u.jmeno+'?\n\nDosavadní telefon a záložní kódy přestanou platit. Ověření zůstane zapnuté – při příštím přihlášení si '+(u.id===ja.id?'ho nastavíte':'ho uživatel nastaví')+' znovu s novým telefonem.',{ok:'Nastavit znovu',ne:'Ponechat'}).then(function(ok){if(!ok)return;
+        KK.mfa.znovu(u.id).then(function(){dlg.close();toast('Hotovo. '+u.jmeno+' si ověření nastaví při příštím přihlášení.');route()}).catch(function(x){er.textContent=x.message;er.hidden=false})})});
     $('#ug').addEventListener('click',function(){f.heslo.value=KK.uzivatele.heslo();f.heslo.select()});
     f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;
       var z={jmeno:f.jmeno.value,login:f.login.value,email:f.email.value,role:f.role.value,heslo:f.heslo.value,prava:{}};SK.forEach(function(k){z.prava[k]=f['pr_'+k].checked?1:0});
       z.vzhled=z.role==='admin'?'plna':vzhled();z.platby=f.platby.checked;z.souhrny=f.souhrny.checked;z.cena=f.cena.checked;if(z.vzhled==='aplikace')KK.APP_SEKCE.forEach(function(k){z.prava[k]=f['ap_'+k].checked?1:0});
       if(z.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(z.email)){er.textContent='E-mail nevypadá správně.';er.hidden=false;f.email.focus();return}
-      var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny,cena:z.cena}):KK.uzivatele.pridej(z);
+      var mfaZm=f.mfa&&(edit?!!edit.mfaZap!==f.mfa.checked:f.mfa.checked);if(f.mfa)z.mfa=f.mfa.checked;
+      var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny,cena:z.cena,mfa:mfaZm?z.mfa:undefined}):KK.uzivatele.pridej(z);
+      if(mfaZm)pr=pr.then(function(u){KK.zaznam('Uživatelé',(z.mfa?'zapnuto':'vypnuto')+' dvoufázové ověření pro '+z.jmeno.trim());return u});
       var dhEv=f.dh_ev.checked||f.dh_pf.checked,dhPf=f.dh_pf.checked;
       pr=pr.then(function(u){var id=edit?edit.id:u&&u.id;if(!id||(edit&&!!edit.dochazka===dhEv&&!!edit.dochazkaProfil===dhPf)||(!edit&&!dhEv))return u;
         return KKS.post('doch_uziv_prava',{id:id,eviduje:dhEv,profil:dhPf}).then(function(r){if(r&&r.uzivatele)KKS.uloz('uzivatele',r.uzivatele);return u})});

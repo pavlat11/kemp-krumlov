@@ -361,6 +361,7 @@ function kk_uzivatel_ven($r) {
         'cena' => $r['role'] === 'admin' || !empty($d['cena']),
         'posledni' => $d['posledni'] ?? null, 'vytvoren' => $d['vytvoren'] ?? null];
   if (!empty($d['vychozi'])) $o['vychozi'] = true;
+  if (kk_mfa_povinne($r)) $o['mfaZap'] = true;
   if (kk_mfa_zap($r)) { $o['mfa'] = true; $o['mfaOd'] = $d['mfa']['od'] ?? null; $o['mfaKody'] = count((array) ($d['mfa']['z'] ?? [])); }
   if (!empty($r['eviduje_dochazku'])) $o['dochazka'] = true;   /* docházka: dlaždice v aplikaci obsluhy */
   if (!empty($r['pichani_profil'])) $o['dochazkaProfil'] = true; /* smí zaznamenat docházku ze svého účtu */
@@ -401,6 +402,7 @@ function kk_aktivnich_spravcu() {
 
 /* ---------------- dvoufázové ověření (volitelné, každý uživatel zvlášť) ----------------
    Kód z autentikační aplikace (Google / Microsoft Authenticator…) podle RFC 6238: 6 číslic, 30 s.
+   Zapíná a vypíná ho jen správce (data.mfaPovinne), telefon si uživatel nastaví při dalším přihlášení.
    Uloženo v kk_users.data.mfa = {t: šifrovaný klíč, z: [otisky záložních kódů], od: ms, krok: poslední použitý krok}.
    Klíč je zašifrovaný klíčem odvozeným z .env (jako PINy), takže ho samotná záloha DB neprozradí. */
 const KK_B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -445,7 +447,8 @@ function kk_totp_over($b32, $kod, $posledni = -1) {
   foreach ([0, -1, 1] as $d) if ($t + $d > $posledni && hash_equals(kk_totp($b32, $t + $d), $kod)) return $t + $d;
   return null;
 }
-function kk_mfa_zap($u) { return !empty($u['data']['mfa']['t']); }
+function kk_mfa_zap($u) { return !empty($u['data']['mfa']['t']); }            /* nastavené (telefon spárovaný) */
+function kk_mfa_povinne($u) { return !empty($u['data']['mfaPovinne']) || kk_mfa_zap($u); } /* zapnul správce */
 /* 10 záložních kódů ve tvaru abcd-efgh; vrací [kódy k zobrazení, otisky k uložení] */
 function kk_mfa_zalozni() {
   $a = 'abcdefghjkmnpqrstuvwxyz23456789'; $k = []; $h = [];
