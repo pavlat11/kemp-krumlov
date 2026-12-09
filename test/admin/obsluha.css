@@ -689,7 +689,6 @@ select[data-u=role]{min-width:132px}
 .ob-vo .kv-kb{grid-template-columns:1fr;gap:6px;margin-top:0}
 .ob-vo .kv-kb>div{padding:6px 8px}.ob-vo .kv-kb b{font-size:15px}
 .ob-vo .kv-kb>.kv-kg{display:grid}.ob-vo .kv-sp{width:100%}
-dialog .ob-vo,.ob-dlg .ob-vo{margin:0 0 12px;box-shadow:none;border:1px solid var(--line)}
 @media print{.ob-vo{display:none}}
 /* platba v kartě */
 .ob-plx{margin:10px 0 0;border-radius:14px;border:1px solid rgba(16,36,27,.1);background:#f7f5ef;padding:10px 12px}
