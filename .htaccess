@@ -50,3 +50,11 @@ RewriteRule ^subdom/[^/]+/(.+[^/])$ /$1/ [R]
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# Instalace jako aplikace (manifest + service worker, viz js/aplikace.js)
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+  <FilesMatch "^sw\.js$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

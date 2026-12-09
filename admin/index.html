@@ -6,8 +6,17 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Administrace · Kemp Krumlov</title>
 <meta name="theme-color" content="#0f2219">
-<link rel="stylesheet" href="admin.css?v=204NQTUVabcdefghijklmmnopT">
-<link rel="stylesheet" href="obsluha.css?v=79Wdoqrs">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="../img/app/admin-192.png">
+<link rel="apple-touch-icon" href="../img/app/admin-apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kemp Krumlov">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="admin.css?v=212dlg">
+<link rel="stylesheet" href="obsluha.css?v=83app">
+<link rel="stylesheet" href="platby.css?v=11o1">
+<link rel="stylesheet" href="dochazka.css?v=72vp">
 </head>
 <body>
 <a class="skip" href="#main">Přeskočit na obsah</a>
@@ -17,11 +26,19 @@
 (function(){try{var q=(location.search.match(/[?&]web=(kemp|pela)/)||[])[1];if(q){localStorage.setItem('kkt.admin-web',JSON.stringify(q));history.replaceState(null,'',location.pathname+location.hash)}
 var w=JSON.parse(localStorage.getItem('kkt.admin-web')||'"kemp"');window.KK_WEB=w==='pela'?'pela':'kemp'}catch(e){window.KK_WEB='kemp'}
 document.documentElement.classList.add('w-'+window.KK_WEB);if(window.KK_WEB==='pela'){document.title='Administrace · PE-LA';var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#0a2229'}})();</script>
-<script src="../js/server.js?v=7"></script>
-<script src="../js/kk-data.js?v=21S6"></script>
-<script src="../js/preklady.js?v=33gixNXYZTU"></script>
-<script src="../js/cenik.js?v=61defNXZdS6T"></script>
-<script src="obsluha.js?v=81NTWdqrs"></script>
-<script src="admin.js?v=274NOPSTacdemmS3T"></script>
+<script src="../js/aplikace.js?v=3"></script>
+<script src="../js/server.js?v=12cache"></script>
+<script src="../js/kk-data.js?v=23mfa"></script>
+<script src="../js/preklady.js?v=33gixNXYZTUVo1"></script>
+<script src="../js/cenik.js?v=61defNXZdS6Tm3o1"></script>
+<script src="tisk.js?v=1o1"></script>
+<script src="dochazka.js?v=72vp"></script>
+<script src="obsluha.js?v=89app"></script>
+<script src="platby.js?v=14o1"></script>
+<script src="zalohy.js?v=2o1"></script>
+<script src="kontrola.js?v=1"></script>
+<script src="mfa.js?v=2"></script>
+<script src="napoveda.js?v=7kont"></script>
+<script src="admin.js?v=288kont"></script>
 </body>
 </html>

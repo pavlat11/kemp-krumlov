@@ -1,6 +1,6 @@
 /* Kontrola, že cena rezervace vychází v prohlížeči (js/cenik.js, KKR.cenaRez) stejně jako na serveru (api/cena.php).
    Vygeneruje stovky náhodných rezervací (pevné semínko), spočítá je v JS i v PHP a porovná.
-   Použití: node nastroje/test-ceny.js [test]   (test = složka test/) – spouští se i v GitHub Actions před nasazením. */
+   Použití: node nastroje/test-ceny.js – spouští se i v GitHub Actions před nasazením. */
 const vm = require('vm'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const koren = path.join(__dirname, '..', process.argv.includes('test') ? 'test' : '');
 let chyb = 0;

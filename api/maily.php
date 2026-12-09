@@ -82,7 +82,7 @@ function kk_storno_muze($r) {
   if ($st !== 'pot' && $st !== 'pop') return false; if (!empty($r['lode']['vydano'])) return false;
   $od = $r['od'] ?? ($r['lode']['od'] ?? ''); return !($od && $od < date('Y-m-d', strtotime('+' . $N['dni'] . ' days')));
 }
-function kk_web_url() { return rtrim(kk_env('APP_URL', 'https://www.kemp-krumlov.cz'), '/') . '/test/'; }
+function kk_web_url() { return rtrim(kk_env('APP_URL', 'https://www.kemp-krumlov.cz'), '/') . '/'; }
 function kk_storno_odkaz($r, $j) { return kk_web_url() . 'storno.html?r=' . rawurlencode($r['id']) . '&k=' . rawurlencode((string) ($r['stok'] ?? '')) . ($j && $j !== 'cs' ? '&lang=' . $j : ''); }
 function kk_m_zaloha_ucet() { $z = kk_rnast()['zaloha'] ?? []; return (string) ($z['ucet'] ?? ''); }
 

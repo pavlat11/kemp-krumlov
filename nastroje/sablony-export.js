@@ -1,6 +1,6 @@
 /* Vytáhne výchozí šablony e-mailů (KKR.SABL_VYCH) a kontakty z js/cenik.js do api/sablony-vychozi.json,
-   aby je server skládal stejně jako prohlížeč.  Použití: node nastroje/sablony-export.js [test]
-   Kontrola (GitHub Actions): node nastroje/sablony-export.js test --kontrola  → chyba, když JSON nesedí */
+   aby je server skládal stejně jako prohlížeč.  Použití: node nastroje/sablony-export.js
+   Kontrola (GitHub Actions): node nastroje/sablony-export.js --kontrola  → chyba, když JSON nesedí */
 const fs = require('fs'), path = require('path');
 const args = process.argv.slice(2), koren = path.join(__dirname, '..', args.includes('test') ? 'test' : '');
 const js = fs.readFileSync(path.join(koren, 'js/cenik.js'), 'utf8');

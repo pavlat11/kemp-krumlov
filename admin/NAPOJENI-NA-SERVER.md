@@ -283,10 +283,10 @@ V náhledu to řeší `KK.WEB` v `js/kk-data.js` (klíče s předponou `pela.`).
   Mapa klíčů PE-LA → položky ceníku je v repozitáři PE-LA v `inc/cenik-sdileny.php`
   (stejná je v `js/pela-web.js`).
 
-Náhled webu PE-LA je v `test/pela/` – vygenerovaný z repozitáře `pavlat11/pela`:
+Náhled webu PE-LA je v `pela/` – vygenerovaný z repozitáře `pavlat11/pela`:
 
 ```
-cd pela && php nastroje/nahled.php ../kemp-krumlov/test/pela
+cd pela && php nastroje/nahled.php ../kemp-krumlov/pela
 ```
 
 Každý text PE-LA má `data-t="klic"` (stejný klíč jako v `lang/cs.php`), každá cena `data-pc="klic"`.
@@ -327,7 +327,7 @@ Upravený text s cenou se ukládá se značkou `{price:klic}`, takže se cena d�
 - `test/sitemap.xml` zkopírovat do kořene a do `robots.txt` přidat `Sitemap: https://www.kemp-krumlov.cz/sitemap.xml`.
 - Ukázková data (generátor v `cenik.js`) na ostrém webu nesmí běžet – při prvním načtení zabírají asi 1 s. Bez nich vychází web v Lighthouse kolem 80 bodů výkonu.
 
-## Stav vody na Vltavě (KKV v js/cenik.js)
+- Cron každou hodinu stáhne aktuální data ČHMÚ (opendata.chmi.cz, adresář hydrology /now/) pro stanice **Vyšší Brod** (objekt 307036) a **Český Krumlov**: stav [cm], průtok [m³/s], teplota vody; uloží poslední hodnotu a denní hodnoty za 7 dní. Dokud první data nepřijdou, web ukáže odhad.
 - Testovací verze ukazuje **ukázková data**. Naostro: cron každou hodinu stáhne aktuální data ČHMÚ (opendata.chmi.cz, adresář hydrology /now/) pro stanice **Vyšší Brod** (objekt 307036) a **Český Krumlov**: stav [cm], průtok [m³/s], teplota vody; uloží poslední hodnotu a denní hodnoty za 7 dní.
 - Endpoint `GET /api/voda` → `{cas:"10:00", st:[{n,q,h,t,tr}], hist:[{d,q}]}` (tr = -1 klesá / 0 / 1 stoupá). Frontend ho jen vloží do `kkt.voda.data` (stejný tvar), zbytek už je hotový.
 - Hranice semaforu `kkt.voda.prahy` {nizky, vysoky, nebezp} v m³/s (výchozí 5 / 30 / 60) – nastaví správce.
