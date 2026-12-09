@@ -1924,3 +1924,18 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .mfa-st{margin:0 0 8px}.mfa-malo{color:var(--warn);font-weight:600}
 .mfa-lo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px;font-size:14px}.mfa-lo .lnk{color:var(--mut);font-weight:600}
 .login .mfa-ul{margin-bottom:16px}.login .mfa-kr{margin-bottom:6px}
+/* dvoufázové ověření na přihlašovací obrazovce: vše na střed */
+.login form.mfa-c{text-align:center}
+.mfa-c .logo{justify-content:center}
+.mfa-c .mfa-kr{list-style:none;padding:0;counter-reset:mk;gap:18px}
+.mfa-c .mfa-kr>li{counter-increment:mk}
+.mfa-c .mfa-kr>li::before{content:counter(mk);display:grid;place-items:center;width:28px;height:28px;margin:0 auto 6px;border-radius:50%;background:var(--okBg);color:var(--ok);font-weight:800;font-size:14px}
+.mfa-c .mfa-qr{margin:12px auto 8px}
+.mfa-c .mfa-ruc p{margin:8px 0 0}.mfa-c .mfa-klic{justify-content:center}.mfa-c .mfa-klic code{display:block;width:100%;text-align:center}
+.mfa-c .f{text-align:center}
+.mfa-c .mfa-kody{justify-items:center}
+.mfa-c .mfa-kb{justify-content:center}
+.mfa-c .mfa-ul{justify-content:center;display:flex}
+.mfa-c .mfa-kody{grid-template-columns:auto auto;justify-content:center;column-gap:28px}
+.login .mfa-c .mfa-ul,.mfa-c .mfa-ul{width:fit-content;margin-left:auto;margin-right:auto}
+.mfa-c .mfa-klic code{word-break:normal}
