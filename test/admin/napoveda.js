@@ -137,17 +137,22 @@ var K=[
   '</ul>'+
   '<div class="np-go">'+(admin()?jdi('rez_nastaveni','Zkušební data','data'):'')+'</div>'}],
 
- ['aplikace','Aplikace na plochu','Administrace a píchačka jako aplikace v telefonu a počítači',function(){return ''+
-  '<p>Administraci i píchačku si můžete <b>nainstalovat jako aplikaci</b> – na plochu počítače (Windows, Mac), telefonu nebo tabletu (Android, iPhone, iPad). Aplikace se pak otevírá z vlastní ikony v samostatném okně, bez adresního řádku a záložek prohlížeče. Uvnitř je to pořád stejná administrace: stejné přihlášení, stejná data, stejná práva.</p>'+
+ ['aplikace','Aplikace na plochu','Dvě aplikace: Kemp Krumlov (celý systém) a Docházka',function(){return ''+
+  '<p>Systém si můžete <b>nainstalovat jako aplikaci</b> – na plochu počítače (Windows, Mac), telefonu nebo tabletu (Android, iPhone, iPad). Aplikace se pak otevírá z vlastní ikony v samostatném okně, bez adresního řádku a záložek prohlížeče. Uvnitř je to pořád stejný systém: stejné přihlášení, stejná data, stejná práva.</p>'+
+  '<p>V <b>Nastavení → Aplikace</b> jsou dvě instalace. Na jednom zařízení můžete mít obě vedle sebe – každá má svou ikonu a název a navzájem se nepřepisují.</p>'+
   '<ul class="np-ul">'+
-   '<li><b>Administrace</b> (ikona <b>Kemp Krumlov</b>): v <b>Nastavení → Aplikace</b> klikněte na <b>Nainstalovat aplikaci</b>. Obsluha s aplikací pro obsluhu najde stejné tlačítko v menu účtu (ťuknutí na své iniciály / jméno) pod <b>Aplikace do telefonu</b>.</li>'+
-   '<li><b>Píchačka</b> (ikona <b>Docházka</b>) se instaluje zvlášť přímo na tabletu na recepci. Při povolování zařízení je tlačítko <b>Nainstalovat aplikaci</b> hned pod formulářem. Na už povoleném tabletu použijte nabídku prohlížeče <b>⋮ → Nainstalovat aplikaci</b>, na iPadu <b>Sdílet → Přidat na plochu</b>.</li>'+
-   '<li><b>Chrome, Edge a Android</b> ukážou po kliknutí vlastní okno <b>Instalovat</b> – stačí potvrdit.</li>'+
-   '<li><b>iPhone a iPad</b> instalační okno nemají. Po kliknutí se ukáže krátký návod: <b>Sdílet</b> → <b>Přidat na plochu</b> → <b>Přidat</b> (nejlépe v Safari). Na Macu v Safari: <b>Soubor → Přidat do Docku</b>.</li>'+
+   '<li><b>Kemp Krumlov – celý systém</b> (ikona <b>Kemp Krumlov</b>): jedna aplikace pro všechny, kdo se přihlašují jménem a heslem. Po přihlášení se sama rozhodne, co ukáže: správci a obsluze s plnou administrací <b>administraci</b>, obsluze se vzhledem <b>Aplikace pro obsluhu</b> jednoduchou <b>aplikaci pro obsluhu</b> (Ubytování, Lodě, Doprava). Řídí se to nastavením v <b>Uživatelé → Upravit</b>. Instaluje se tlačítkem <b>Nainstalovat celý systém</b>; obsluha najde stejnou instalaci i v menu účtu (ťuknutí na své jméno) pod <b>Aplikace do telefonu</b>.</li>'+
+   '<li><b>Docházka</b> (ikona <b>Docházka</b>): samostatná píchačka na tablet nebo počítač na recepci – ťuknout na jméno, zadat PIN. Nikdo se do ní nepřihlašuje, zařízení jednou povolí správce. Tlačítko <b>Nainstalovat Docházku</b> otevře píchačku v nové záložce a ta hned nabídne instalaci. Nejlépe to udělejte přímo na tabletu na recepci. Tlačítko instalace je i na obrazovce povolení zařízení.</li>'+
+  '</ul>'+
+  '<p><b>Jak instalace probíhá</b> (platí pro obě aplikace stejně):</p>'+
+  '<ul class="np-ul">'+
+   '<li><b>Chrome, Edge a Android</b>: po kliknutí na tlačítko hned vyskočí okno prohlížeče <b>Instalovat</b> – stačí potvrdit.</li>'+
+   '<li><b>iPhone a iPad</b> instalační okno nemají. Po kliknutí hned vyskočí krátký postup a <b>šipka ukáže na tlačítko Sdílet</b> (na iPhonu dole, na iPadu nahoře vpravo). Pak <b>Přidat na plochu</b> → <b>Přidat</b>. Nejlépe v Safari. Když v liště Sdílet není, je schované pod <b>•••</b>.</li>'+
+   '<li><b>Mac v Safari</b>: <b>Soubor → Přidat do Docku</b> – postup se také ukáže po kliknutí.</li>'+
    '<li>Firefox na počítači instalaci aplikací neumí – použijte Chrome nebo Edge.</li>'+
   '</ul>'+
-  '<p><b>Bez internetu aplikace nefunguje.</b> Data se v zařízení neukládají, vše jde vždy přímo na server. Když vypadne připojení, ukáže se místo chyby prohlížeče hláška <b>Nejste připojeni k internetu</b> s tlačítkem <b>Zkusit znovu</b>; po návratu internetu se stránka načte sama.</p>'+
-  '<p>Na iPhonu a iPadu může aplikace z plochy začít s „čistým“ prohlížečem – pak se v ní jednou přihlaste znovu (u píchačky ji správce jednou znovu povolí). Nainstalování administrace se zapíše do <b>Záznamu akcí</b>. Aplikaci odinstalujete jako každou jinou (podržet ikonu → Odstranit, na počítači v okně aplikace nabídka <b>⋮ → Odinstalovat</b>).</p>'+
+  '<p><b>Bez internetu aplikace nefungují.</b> Data se v zařízení neukládají, vše jde vždy přímo na server. Když vypadne připojení, ukáže se místo chyby prohlížeče hláška <b>Nejste připojeni k internetu</b> s tlačítkem <b>Zkusit znovu</b>; po návratu internetu se stránka načte sama.</p>'+
+  '<p>Na iPhonu a iPadu může aplikace z plochy začít s „čistým“ prohlížečem – pak se v ní jednou přihlaste znovu (u Docházky ji správce jednou znovu povolí). Instalace se zapíše do <b>Záznamu akcí</b>. Aplikaci odinstalujete jako každou jinou (podržet ikonu → Odstranit, na počítači v okně aplikace nabídka <b>⋮ → Odinstalovat</b>).</p>'+
   '<div class="np-go">'+jdi('rez_nastaveni','Nastavení → Aplikace','app')+'</div>'}],
 
  ['prohlizec','Co si pamatuje váš prohlížeč','Volby zobrazení, které zůstanou',function(){return ''+

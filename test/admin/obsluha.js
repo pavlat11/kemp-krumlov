@@ -178,7 +178,7 @@ function ucetMenu(){var d=document.createElement('dialog');d.className='dlg ob-d
   document.body.appendChild(d);var zav=function(){try{d.close()}catch(e){}d.remove()};
   d.addEventListener('cancel',function(e){e.preventDefault();zav()});d.addEventListener('click',function(e){if(e.target===d)zav()});
   $('[data-z]',d).onclick=zav;
-  if($('[data-app]',d))KKA.karta($('[data-app]',d),{tl:'btn pri',text:'Nainstalujte si aplikaci na plochu telefonu – otevře se z ikony přes celou obrazovku, bez adresního řádku.',po:function(){KK.zaznam('Nastavení','aplikace pro obsluhu nainstalována v zařízení')}});
+  if($('[data-app]',d))KKA.karta($('[data-app]',d),{tl:'btn pri',text:'Nainstalujte si aplikaci <b>Kemp Krumlov</b> na plochu telefonu – otevře se z ikony přes celou obrazovku, bez adresního řádku.',po:function(){KK.zaznam('Nastavení','aplikace pro obsluhu nainstalována v zařízení')}});
   if($('[data-mfa]',d))$('[data-mfa]',d).onclick=function(){zav();KKM.okno({toast:A.toast,po:function(){ja=KK.auth.meSync()||ja}})};
   $('[data-o]',d).onclick=function(){zav();KK.LS.del('o.nahled');KK.auth.logout().then(function(){onhashchange=null;document.documentElement.classList.remove('ob-on');A.login()})};
   $('[data-h]',d).onclick=function(){var f=$('form',d),er=$('.err-msg',d);er.hidden=true;KK.auth.zmenHeslo(f.s.value,f.n.value).then(function(){zav();A.toast('Heslo je změněné.')}).catch(function(x){er.textContent=x.message;er.hidden=false})};

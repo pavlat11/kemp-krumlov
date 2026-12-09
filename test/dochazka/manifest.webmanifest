@@ -2,7 +2,7 @@
   "name": "Docházka Kemp Krumlov",
   "short_name": "Docházka",
   "description": "Píchačka – příchod a odchod obsluhy kempu.",
-  "id": "./",
+  "id": "kemp-krumlov-dochazka",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
