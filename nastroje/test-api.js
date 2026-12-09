@@ -216,6 +216,51 @@ function klient() {
     }
   }
 
+  console.log('== Dvoufázové ověření (volitelné)');
+  if (uid) {
+    const crypto = require('crypto');
+    const b32 = t => { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bity = ''; for (const c of t) bity += A.indexOf(c).toString(2).padStart(5, '0'); const o = []; for (let i = 0; i + 8 <= bity.length; i += 8) o.push(parseInt(bity.slice(i, i + 8), 2)); return Buffer.from(o); };
+    const totp = (t, krok) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(krok)); const h = crypto.createHmac('sha1', b32(t)).update(b).digest(); const o = h[19] & 15; return String(((h.readUInt32BE(o) & 0x7fffffff) % 1e6)).padStart(6, '0'); };
+    const krok = () => Math.floor(Date.now() / 30000);
+    let y = await obs('me_mfa_start', { heslo: 'spatne' });
+    over(y.kod === 403, 'zapnutí ověření chce správné heslo', y.d);
+    y = await obs('me_mfa_start', { heslo: 'CiObsluha123' });
+    const T = y.d.tajne;
+    over(y.kod === 200 && /^[A-Z2-7]{32}$/.test(T || '') && /^otpauth:\/\/totp\//.test(y.d.uri || ''), 'klíč a odkaz pro QR kód', y.d);
+    y = await obs('me_mfa_zapni', { kod: '000000' === totp(T, krok()) ? '111111' : '000000' });
+    over(y.kod === 400, 'špatný kód ověření nezapne', y.d);
+    y = await obs('me_mfa_zapni', { kod: totp(T, krok()) });
+    const kody = y.d.kody || [];
+    over(y.kod === 200 && kody.length === 10 && kody.every(k => /^[a-z2-9]{4}-[a-z2-9]{4}$/.test(k)), 'ověření se zapne a vrátí 10 záložních kódů', y.d);
+    const ven = (y.d.uzivatele || []).filter(u => u.id === uid)[0] || {};
+    over(ven.mfa === true && ven.mfaKody === 10 && !JSON.stringify(y.d.uzivatele).includes(T), 'seznam uživatelů ukáže 2FA, ale ne klíč', ven);
+    const o2 = klient();
+    y = await o2('login', { login, heslo: 'CiObsluha123' });
+    over(y.kod === 200 && y.d.mfa === true, 'po hesle server chce kód', y.d);
+    y = await o2('data');
+    over(y.d.prihlasen === false, 'bez kódu člověk přihlášený není', y.d.prihlasen);
+    y = await o2('login_kod', { kod: '12345' });
+    over(y.kod === 400, 'špatný kód nepřihlásí', y.d);
+    y = await o2('login_kod', { kod: totp(T, krok()) });
+    over(y.kod === 400, 'už použitý kód nejde použít znovu', y.d);
+    y = await o2('login_kod', { kod: kody[0].toUpperCase().replace('-', ' ') });
+    over(y.kod === 200 && y.d.zalozni === true && y.d.zbyva === 9, 'záložní kód přihlásí (zbývá 9)', y.d);
+    y = await o2('data');
+    over(y.d.prihlasen === true, 'po kódu je přihlášený', y.d.prihlasen);
+    const o3 = klient();
+    await o3('login', { login, heslo: 'CiObsluha123' });
+    y = await o3('login_kod', { kod: kody[0] });
+    over(y.kod === 400, 'záložní kód jde použít jen jednou', y.d);
+    y = await obs('me_mfa_vypni', { heslo: 'CiObsluha123', kod: '' });
+    over(y.kod === 400, 'vypnutí chce kód', y.d);
+    y = await spr('uziv_mfa_zrus', { id: uid });
+    over(y.kod === 200 && !((y.d.uzivatele || []).filter(u => u.id === uid)[0] || {}).mfa, 'správce ověření zruší', y.d);
+    y = await o3('login', { login, heslo: 'CiObsluha123' });
+    over(y.kod === 200 && !y.d.mfa, 'po zrušení stačí heslo', y.d);
+    y = await obs('uziv_mfa_zrus', { id: uid });
+    over(y.kod === 403, 'obsluha nesmí rušit ověření jiným', y.d);
+  }
+
   await uklid(uid);
   console.log(`\n${ok} v pořádku, ${chyb} chyb`);
   process.exit(chyb ? 1 : 0);

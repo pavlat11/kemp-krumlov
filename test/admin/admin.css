@@ -1907,3 +1907,19 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .np-pdf:hover{background:rgba(0,0,0,.03)}
 .np-pdf b{display:block}.np-pdf small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
 .np-pdf-i{flex:none;width:44px;height:52px;border-radius:6px;background:#b3261e;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}
+
+/* ---------- dvoufázové ověření (mfa.js) ---------- */
+.dlg.mfa-d{width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+.mfa-d p{margin:0 0 10px;line-height:1.5}
+.mfa-d .f{margin:10px 0}
+.mfa-b{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.mfa-kr{margin:0;padding-left:22px;display:grid;gap:12px;line-height:1.5}
+.mfa-qr{display:flex;justify-content:center;margin:10px 0 6px}.mfa-qr svg{width:200px;height:200px;background:#fff;border-radius:10px;box-shadow:0 0 0 1px var(--line,#e3e0d6)}
+.mfa-ruc summary{cursor:pointer;font-weight:700;color:var(--sunText);font-size:14px}.mfa-ruc p{margin:8px 0 0}
+.mfa-klic{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mfa-klic code{font-size:15px;letter-spacing:.04em;background:var(--bg);padding:6px 10px;border-radius:8px;word-break:break-all}
+.inp.mfa-kod{font-size:22px;font-weight:800;letter-spacing:.18em;text-align:center;font-variant-numeric:tabular-nums}
+.mfa-kody{list-style:none;margin:12px 0;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;background:var(--bg);border-radius:12px}
+.mfa-kody code{font-size:17px;font-weight:700;letter-spacing:.06em}
+.mfa-kb{gap:8px;flex-wrap:wrap}.mfa-ul{margin-top:14px}
+.mfa-st{margin:0 0 8px}.mfa-malo{color:var(--warn);font-weight:600}
+.mfa-lo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px;font-size:14px}.mfa-lo .lnk{color:var(--mut);font-weight:600}

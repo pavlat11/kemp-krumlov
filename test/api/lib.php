@@ -277,6 +277,15 @@ function kk_odhlas() {
     session_destroy();
   }
 }
+/* dokončení přihlášení (po heslu, případně po kódu dvoufázového ověření) */
+function kk_prihlas($u) {
+  $u['data']['posledni'] = kk_ms();
+  kk_uloz_uzivatele($u);
+  kk_session(true);
+  session_regenerate_id(true);
+  $_SESSION = ['uid' => $u['id'], 'od' => time()];
+  kk_znacka_prihlaseni(true);
+}
 function kk_musi() { $j = kk_ja(); if (!$j) kk_chyba('Nejste přihlášen.', 401); return $j; }
 /* ruční změna ceny rezervace: správce vždy, ostatní jen se zapnutým právem (Uživatelé → Upravit → Smí měnit cenu rezervace) */
 function kk_smi_cenu($ja) { return $ja && ($ja['role'] === 'admin' || !empty($ja['data']['cena'])); }
@@ -352,6 +361,7 @@ function kk_uzivatel_ven($r) {
         'cena' => $r['role'] === 'admin' || !empty($d['cena']),
         'posledni' => $d['posledni'] ?? null, 'vytvoren' => $d['vytvoren'] ?? null];
   if (!empty($d['vychozi'])) $o['vychozi'] = true;
+  if (kk_mfa_zap($r)) { $o['mfa'] = true; $o['mfaOd'] = $d['mfa']['od'] ?? null; $o['mfaKody'] = count((array) ($d['mfa']['z'] ?? [])); }
   if (!empty($r['eviduje_dochazku'])) $o['dochazka'] = true;   /* docházka: dlaždice v aplikaci obsluhy */
   if (!empty($r['pichani_profil'])) $o['dochazkaProfil'] = true; /* smí zaznamenat docházku ze svého účtu */
   if (isset($d['prava']) && is_array($d['prava'])) $o['prava'] = $d['prava'];
@@ -387,6 +397,80 @@ function kk_aktivnich_spravcu() {
     if ($r['role'] === 'admin' && (!isset($d['aktivni']) || $d['aktivni'] !== false)) $n++;
   }
   return $n;
+}
+
+/* ---------------- dvoufázové ověření (volitelné, každý uživatel zvlášť) ----------------
+   Kód z autentikační aplikace (Google / Microsoft Authenticator…) podle RFC 6238: 6 číslic, 30 s.
+   Uloženo v kk_users.data.mfa = {t: šifrovaný klíč, z: [otisky záložních kódů], od: ms, krok: poslední použitý krok}.
+   Klíč je zašifrovaný klíčem odvozeným z .env (jako PINy), takže ho samotná záloha DB neprozradí. */
+const KK_B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function kk_b32($bin) {
+  $bity = ''; foreach (str_split($bin) as $c) $bity .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
+  $o = ''; foreach (str_split($bity, 5) as $k) $o .= KK_B32[bindec(str_pad($k, 5, '0'))];
+  return $o;
+}
+function kk_b32_zpet($t) {
+  $t = strtoupper(preg_replace('/[\s=-]/', '', (string) $t)); $bity = '';
+  foreach (str_split($t) as $c) { $i = strpos(KK_B32, $c); if ($i === false) return ''; $bity .= str_pad(decbin($i), 5, '0', STR_PAD_LEFT); }
+  $o = ''; foreach (str_split($bity, 8) as $k) if (strlen($k) === 8) $o .= chr(bindec($k));
+  return $o;
+}
+function kk_mfa_klic() { return hash('sha256', 'kk-mfa|' . kk_env('APP_KEY', '') . '|' . kk_env('DB_PASSWORD', '') . '|' . kk_env('DB_DATABASE', ''), true); }
+function kk_mfa_zasifruj($b32) {
+  if (!function_exists('openssl_encrypt')) return 'p:' . $b32;
+  $iv = random_bytes(12); $tag = '';
+  $c = openssl_encrypt($b32, 'aes-256-gcm', kk_mfa_klic(), OPENSSL_RAW_DATA, $iv, $tag);
+  return $c === false ? 'p:' . $b32 : 's:' . base64_encode($iv . $tag . $c);
+}
+function kk_mfa_desifruj($s) {
+  $s = (string) $s;
+  if (strpos($s, 'p:') === 0) return substr($s, 2);
+  if (strpos($s, 's:') !== 0 || !function_exists('openssl_decrypt')) return '';
+  $b = base64_decode(substr($s, 2), true); if ($b === false || strlen($b) < 29) return '';
+  $p = openssl_decrypt(substr($b, 28), 'aes-256-gcm', kk_mfa_klic(), OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16));
+  return $p === false ? '' : $p;
+}
+/* 6místný kód pro daný 30s krok */
+function kk_totp($b32, $krok) {
+  $h = hash_hmac('sha1', pack('J', $krok), kk_b32_zpet($b32), true);
+  $o = ord($h[19]) & 0x0f;
+  $n = ((ord($h[$o]) & 0x7f) << 24) | (ord($h[$o + 1]) << 16) | (ord($h[$o + 2]) << 8) | ord($h[$o + 3]);
+  return str_pad((string) ($n % 1000000), 6, '0', STR_PAD_LEFT);
+}
+/* kód z aplikace: tolerance ±1 krok (hodiny v telefonu), stejný kód nejde použít dvakrát; vrací krok nebo null */
+function kk_totp_over($b32, $kod, $posledni = -1) {
+  $kod = preg_replace('/\D/', '', (string) $kod);
+  if (strlen($kod) !== 6 || $b32 === '') return null;
+  $t = intdiv(time(), 30);
+  foreach ([0, -1, 1] as $d) if ($t + $d > $posledni && hash_equals(kk_totp($b32, $t + $d), $kod)) return $t + $d;
+  return null;
+}
+function kk_mfa_zap($u) { return !empty($u['data']['mfa']['t']); }
+/* 10 záložních kódů ve tvaru abcd-efgh; vrací [kódy k zobrazení, otisky k uložení] */
+function kk_mfa_zalozni() {
+  $a = 'abcdefghjkmnpqrstuvwxyz23456789'; $k = []; $h = [];
+  for ($i = 0; $i < 10; $i++) {
+    $x = ''; for ($j = 0; $j < 8; $j++) $x .= $a[random_int(0, strlen($a) - 1)];
+    $k[] = substr($x, 0, 4) . '-' . substr($x, 4); $h[] = password_hash($x, PASSWORD_DEFAULT);
+  }
+  return [$k, $h];
+}
+/* ověří kód z aplikace nebo záložní kód a upraví $u (poslední krok / spotřebovaný kód) – uložit musí volající.
+   Vrací 'kod', 'zalozni' nebo false. */
+function kk_mfa_over(&$u, $kod) {
+  $m = $u['data']['mfa'] ?? null; if (!$m || empty($m['t'])) return false;
+  $kod = trim((string) $kod);
+  if (preg_match('/^\d{6}$/', preg_replace('/\s/', '', $kod))) {
+    $k = kk_totp_over(kk_mfa_desifruj($m['t']), $kod, (int) ($m['krok'] ?? -1));
+    if ($k === null) return false;
+    $u['data']['mfa']['krok'] = $k; return 'kod';
+  }
+  $z = strtolower(preg_replace('/[^a-z0-9]/i', '', $kod));
+  if (strlen($z) !== 8) return false;
+  foreach ((array) ($m['z'] ?? []) as $i => $h) if (password_verify($z, $h)) {
+    array_splice($u['data']['mfa']['z'], $i, 1); return 'zalozni';
+  }
+  return false;
 }
 
 /* ---------------- klíče obsahu (stejné jako kkt.* v prohlížeči) ---------------- */

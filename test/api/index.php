@@ -110,13 +110,30 @@ try {
     $u = kk_uzivatel($x['id']);
     if (isset($u['data']['aktivni']) && $u['data']['aktivni'] === false) kk_chyba('Účet je vypnutý. Obraťte se na správce.', 403);
     if (password_needs_rehash($u['heslo'], PASSWORD_DEFAULT)) $u['heslo'] = password_hash($h, PASSWORD_DEFAULT);
-    $u['data']['posledni'] = kk_ms();
-    kk_uloz_uzivatele($u);
-    kk_session(true);
-    session_regenerate_id(true);
-    $_SESSION['uid'] = $u['id']; $_SESSION['od'] = time();
-    kk_znacka_prihlaseni(true);
+    /* zapnuté dvoufázové ověření: heslo sedí, ale přihlášený bude až po kódu (a=login_kod, do 5 minut) */
+    if (kk_mfa_zap($u)) {
+      kk_uloz_uzivatele($u);
+      kk_session(true);
+      session_regenerate_id(true);
+      $_SESSION = ['mfa_uid' => $u['id'], 'mfa_od' => time()];
+      kk_out(['ok' => true, 'mfa' => true]);
+    }
+    kk_prihlas($u);
     kk_out(['ok' => true]);
+
+  case 'login_kod':
+    if (!$POST) kk_chyba('POST', 405);
+    kk_session(false);
+    $uid = (string) ($_SESSION['mfa_uid'] ?? '');
+    if ($uid === '' || ($_SESSION['mfa_od'] ?? 0) < time() - 300) { kk_odhlas(); kk_chyba('Čas na zadání kódu vypršel. Zadejte prosím znovu jméno a heslo.', 401); }
+    kk_limit('mfa:' . $uid, 8, 900);
+    $u = kk_uzivatel($uid);
+    if (!$u || (isset($u['data']['aktivni']) && $u['data']['aktivni'] === false)) { kk_odhlas(); kk_chyba('Účet je vypnutý. Obraťte se na správce.', 403); }
+    if (!kk_mfa_zap($u)) { kk_prihlas($u); kk_out(['ok' => true]); }   /* správce mezitím ověření zrušil */
+    $jak = kk_mfa_over($u, (string) (kk_vstup()['kod'] ?? ''));
+    if (!$jak) { usleep(300000); kk_chyba('Kód nesouhlasí. Opište ho prosím znovu – kód v aplikaci platí jen 30 sekund.', 400); }
+    kk_prihlas($u);
+    kk_out(['ok' => true, 'zalozni' => $jak === 'zalozni', 'zbyva' => count((array) ($u['data']['mfa']['z'] ?? []))]);
 
   case 'logout':
     kk_odhlas(); kk_znacka_prihlaseni(false);
@@ -140,6 +157,50 @@ try {
     kk_uloz_uzivatele($ja);
     kk_out(['uzivatele' => kk_uzivatele_ven()]);
 
+  /* ---------- dvoufázové ověření vlastního účtu ---------- */
+  case 'me_mfa_start':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_musi(); $V = kk_vstup();
+    kk_limit('over:' . $ja['id'], 10, 900);
+    if (!password_verify((string) ($V['heslo'] ?? ''), $ja['heslo'])) kk_chyba('Heslo nesouhlasí.', 403);
+    if (kk_mfa_zap($ja)) kk_chyba('Dvoufázové ověření už máte zapnuté.');
+    $t = kk_b32(random_bytes(20));
+    $_SESSION['mfa_nove'] = $t; $_SESSION['mfa_nove_od'] = time();
+    $ucet = rawurlencode('Kemp Krumlov:' . $ja['login']);
+    kk_out(['tajne' => $t, 'uri' => "otpauth://totp/$ucet?secret=$t&issuer=" . rawurlencode('Kemp Krumlov') . '&algorithm=SHA1&digits=6&period=30']);
+
+  case 'me_mfa_zapni':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_musi();
+    kk_limit('over:' . $ja['id'], 10, 900);
+    $t = (string) ($_SESSION['mfa_nove'] ?? '');
+    if ($t === '' || ($_SESSION['mfa_nove_od'] ?? 0) < time() - 1800) kk_chyba('Nastavení vypršelo. Začněte prosím znovu tlačítkem Zapnout.');
+    $k = kk_totp_over($t, (string) (kk_vstup()['kod'] ?? ''));
+    if ($k === null) kk_chyba('Kód nesouhlasí. Zkontrolujte, že jste naskenovali správný QR kód, a opište aktuální kód z aplikace.');
+    [$kody, $otisky] = kk_mfa_zalozni();
+    $ja['data']['mfa'] = ['t' => kk_mfa_zasifruj($t), 'z' => $otisky, 'od' => kk_ms(), 'krok' => $k];
+    kk_uloz_uzivatele($ja);
+    unset($_SESSION['mfa_nove'], $_SESSION['mfa_nove_od']);
+    kk_out(['kody' => $kody, 'uzivatele' => kk_uzivatele_ven()]);
+
+  case 'me_mfa_kody':
+  case 'me_mfa_vypni':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_musi(); $V = kk_vstup();
+    kk_limit('over:' . $ja['id'], 10, 900);
+    if (!kk_mfa_zap($ja)) kk_chyba('Dvoufázové ověření nemáte zapnuté.');
+    if (!password_verify((string) ($V['heslo'] ?? ''), $ja['heslo'])) kk_chyba('Heslo nesouhlasí.', 403);
+    if ($A === 'me_mfa_kody') {
+      [$kody, $otisky] = kk_mfa_zalozni();
+      $ja['data']['mfa']['z'] = $otisky;
+      kk_uloz_uzivatele($ja);
+      kk_out(['kody' => $kody, 'uzivatele' => kk_uzivatele_ven()]);
+    }
+    if (!kk_mfa_over($ja, (string) ($V['kod'] ?? ''))) kk_chyba('Kód nesouhlasí. Zadejte aktuální kód z aplikace nebo jeden ze záložních kódů.');
+    unset($ja['data']['mfa']);
+    kk_uloz_uzivatele($ja);
+    kk_out(['uzivatele' => kk_uzivatele_ven()]);
+
   case 'me_uprav':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_musi(); $V = kk_vstup();
@@ -153,6 +214,7 @@ try {
   case 'uziv_uprav':
   case 'uziv_heslo':
   case 'uziv_smaz':
+  case 'uziv_mfa_zrus':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_spravce(); $V = kk_vstup();
     $sekce = ['prehled','upravit','galerie','seo','pela_upravit','pela_galerie','pela_seo','ubytovani','pujcovna','doprava','rez_nastaveni','rezervace','cenik','nastaveni','zaznam','kalkulace','dochazka','platby'];
@@ -178,6 +240,12 @@ try {
     if ($A === 'uziv_heslo') {
       if (mb_strlen((string) ($V['heslo'] ?? '')) < 8) kk_chyba('Heslo musí mít aspoň 8 znaků.');
       $u['heslo'] = password_hash((string) $V['heslo'], PASSWORD_DEFAULT); unset($u['data']['vychozi']);
+      kk_uloz_uzivatele($u);
+      kk_out(['uzivatele' => kk_uzivatele_ven()]);
+    }
+    if ($A === 'uziv_mfa_zrus') {
+      if ($u['id'] === $ja['id']) kk_chyba('Své dvoufázové ověření vypnete v Můj účet.');
+      unset($u['data']['mfa']);
       kk_uloz_uzivatele($u);
       kk_out(['uzivatele' => kk_uzivatele_ven()]);
     }
