@@ -171,10 +171,10 @@ html.ob-on,html.ob-on body{background:#F2F4F1}
 @media (min-width:640px){
   .ob-c{padding:20px 24px 120px}
   .ob-tiles.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .ob-tiles.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ob-tiles.n2 .ob-tile,.ob-tiles.n3 .ob-tile{flex-direction:column;align-items:flex-start;min-height:200px;padding:22px}
+  .ob-tiles.n2,.ob-tiles.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ob-tiles.n2 .ob-tile,.ob-tiles.n3 .ob-tile,.ob-tiles.n4 .ob-tile{flex-direction:column;align-items:flex-start;min-height:200px;padding:22px}
   .ob-tiles .ob-tile-n{position:absolute;top:18px;right:18px}
-  .ob-tiles.n2 .ob-tile-t,.ob-tiles.n3 .ob-tile-t{margin-top:auto}
+  .ob-tiles.n2 .ob-tile-t,.ob-tiles.n3 .ob-tile-t,.ob-tiles.n4 .ob-tile-t{margin-top:auto}
   .ob-list{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-items:start}
   .ob-nl{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
   .ob-tl{max-width:760px}
@@ -431,6 +431,9 @@ select[data-u=role]{min-width:132px}
 .ob-hb{min-height:48px;padding:0 18px}
 .ob-hb svg{flex:none}
 @media (max-width:640px){.ob-top .ob-zpet{display:none}.ob-hb{min-width:44px;width:44px;min-height:44px;padding:0;border-radius:999px}.ob-hb span{display:none}.ob-ha{gap:6px}}
+/* sekce s tlačítky v hlavičce (Ubytování, Lodě, Doprava, Pro řidiče): když je hlavička úzká, nadpis má vlastní řádek a tlačítka jsou pod ním – nikdy ho nepřekryjí */
+.ob-top.s-akce{container:obtop/inline-size;flex-wrap:wrap;row-gap:4px}
+@container obtop (max-width:860px){.ob-top.s-akce>.ob-zpet,.ob-top.s-akce>.ob-tt{order:-2}.ob-top.s-akce::after{content:'';order:-1;flex-basis:100%;height:0}.ob-top.s-akce>.ob-ha{margin-right:auto}}
 @media print{.ob-ha{display:none!important}}
 .ob-rz .rz-ak{display:none!important}
 
@@ -686,7 +689,6 @@ select[data-u=role]{min-width:132px}
 .ob-vo .kv-kb{grid-template-columns:1fr;gap:6px;margin-top:0}
 .ob-vo .kv-kb>div{padding:6px 8px}.ob-vo .kv-kb b{font-size:15px}
 .ob-vo .kv-kb>.kv-kg{display:grid}.ob-vo .kv-sp{width:100%}
-dialog .ob-vo,.ob-dlg .ob-vo{margin:0 0 12px;box-shadow:none;border:1px solid var(--line)}
 @media print{.ob-vo{display:none}}
 /* platba v kartě */
 .ob-plx{margin:10px 0 0;border-radius:14px;border:1px solid rgba(16,36,27,.1);background:#f7f5ef;padding:10px 12px}
@@ -855,3 +857,9 @@ dialog .ob-vo,.ob-dlg .ob-vo{margin:0 0 12px;box-shadow:none;border:1px solid va
 @media (max-width:380px){.ob-telc{font-size:12.5px}}
 .ob-k-r1{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
 .ob-k-r1 .ob-telc{margin-left:auto}
+
+/* běžící čas v práci (docházka) v horní liště */
+.ob-cas{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:99px;background:#E3F1E7;color:#1f5f38;font-size:13px;font-weight:800;text-decoration:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ob-cas[hidden]{display:none}.ob-cas i{width:7px;height:7px;border-radius:99px;background:#2f7d4c;animation:obcas 2s ease-in-out infinite}
+@keyframes obcas{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.ob-cas i{animation:none}}
+.ob-app [data-app]{margin-top:10px}

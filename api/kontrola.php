@@ -58,7 +58,7 @@ function kk_kontrola($ja, $P) {
   $zkus = function ($n, $f) use ($k) { try { $f(); } catch (Throwable $e) { $k($n, 'err', 'Kontrolu se nepodařilo provést: ' . $e->getMessage(), 'Pošlete tento výsledek správci webu.'); } };
   $tabulky = []; foreach ($db->query("SHOW TABLES LIKE 'kk\\_%'")->fetchAll(PDO::FETCH_NUM) as $x) $tabulky[$x[0]] = 1;
   $meta = function ($kl) use ($db) { $s = $db->prepare("SELECT v FROM kk_meta WHERE k = ?"); $s->execute([$kl]); $v = $s->fetchColumn(); return $v === false ? null : $v; };
-  $www = dirname(__DIR__, 2); $web = dirname(__DIR__);
+  $www = dirname(__DIR__); $web = dirname(__DIR__);
 
   /* ================= SERVER ================= */
   $sk('Server a hosting');
@@ -103,7 +103,7 @@ function kk_kontrola($ja, $P) {
   $sk('Nastavení serveru (.env)');
   $zkus('Soubor .env', function () use ($k) {
     $f = null; foreach (kk_env_cesty() as $p) if (is_file($p) && is_readable($p)) { $f = $p; break; }
-    $www = dirname(__DIR__, 2);
+    $www = dirname(__DIR__);
     if (!$f) $k('Soubor .env', 'err', 'Soubor s nastavením serveru nebyl nalezen', 'Nahrajte private/.env (vedle složky www) – Deploy na FTP to dělá sám ze secretu ENV_FILE.');
     elseif (strpos(realpath($f), realpath($www) . DIRECTORY_SEPARATOR) === 0) $k('Soubor .env', 'warn', 'Soubor leží uvnitř webu (www/) – mohl by být vidět z internetu', 'Přesuňte ho do složky private vedle www.');
     else $k('Soubor .env', 'ok', 'Nalezen mimo web (private/.env)');
@@ -466,7 +466,7 @@ function kk_kontrola($ja, $P) {
     else $k('Dvoufázové ověření', 'ok', 'Všichni správci mají dvoufázové ověření');
   });
   $zkus('Zablokovaná přihlášení', function () use ($k, $db) {
-    $s = $db->prepare("SELECT COUNT(*) FROM kk_limity WHERE (klic LIKE 'login:%' OR klic LIKE 'test:login:%' OR klic LIKE 'mfa:%' OR klic LIKE 'test:mfa:%') AND pocet >= 8 AND do_kdy >= ?"); $s->execute([time()]); $n = (int) $s->fetchColumn();
+    $s = $db->prepare("SELECT COUNT(*) FROM kk_limity WHERE (klic LIKE 'login:%' OR klic LIKE 'mfa:%') AND pocet >= 8 AND do_kdy >= ?"); $s->execute([time()]); $n = (int) $s->fetchColumn();
     if ($n) $k('Zablokovaná přihlášení', 'warn', kk_kt_n($n, ['přihlašování je', 'přihlašování jsou', 'přihlašování je']) . ' teď dočasně zablokované kvůli opakovanému špatnému heslu', 'Blokace sama zmizí do 15 minut. Když se to opakuje u neznámé adresy, někdo zkouší hesla – zapněte dvoufázové ověření.');
     else $k('Zablokovaná přihlášení', 'ok', 'Teď není nikdo zablokovaný kvůli špatnému heslu');
   });
@@ -514,10 +514,7 @@ function kk_kontrola($ja, $P) {
       $r = $q($c); $ms = max($ms, $r[2]); if ($r[0] !== 200 || strlen($r[1]) < 50) $chybi[] = "$n ({$r[0]})"; }
     if ($chybi) $k('Stránky webu', 'err', 'Neotevře se: ' . implode(', ', $chybi), 'Nahrajte web znovu (Deploy na FTP). Když chyba trvá, pošlete výsledek správci webu.');
     else $k('Stránky webu', $ms > 3000 ? 'warn' : 'ok', 'Úvod, rezervace, storno, EN, DE, administrace, píchačka, rozpis směn i service worker se otevřou (nejpomalejší ' . $ms . ' ms)');
-    /* složka data je sdílená a leží v kořeni webu (www/data), i když API běží v podsložce */
-    $pod = str_replace('\\', '/', substr(dirname(__DIR__), strlen(dirname(__DIR__, 2))));
-    $kw = $pod !== '' && substr($koren, -strlen($pod) - 1) === $pod . '/' ? substr($koren, 0, -strlen($pod)) : $koren;
-    $f = basename(kk_verejna_cache_soubor()); $r = $q('data/cache/' . $f, false, [], $kw); $j = $J($r[1]);
+    $f = basename(kk_verejna_cache_soubor()); $r = $q('data/cache/' . $f); $j = $J($r[1]);
     if ($r[0] === 200 && $j && !empty($j['staticky']) && isset($j['data']['rezervace'])) $k('Rychlá kopie dat přes web', 'ok', 'Je dostupná a ve správném tvaru · ' . $r[2] . ' ms');
     else $k('Rychlá kopie dat přes web', 'warn', 'Nedostupná nebo poškozená (kód ' . $r[0] . ') – web se načte přes API pomaleji', 'Kopie se obnoví sama při další návštěvě webu. Když to trvá, zkontrolujte složku data/cache.');
   });
