@@ -631,11 +631,24 @@ try {
     readfile(kk_zalohy_dir() . "/$f");
     exit;
 
-  /* ---------- zkušební e-mail (Nastavení) ---------- */
+  /* ---------- kontrola systému (Nastavení → Kontrola systému) – jen čte, výsledek se uloží ---------- */
+  case 'kontrola':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_spravce(); kk_limit('kontrola:' . $ja['id'], 30, 3600);
+    @set_time_limit(120);
+    require_once __DIR__ . '/kontrola.php'; require_once __DIR__ . '/platby.php'; require_once __DIR__ . '/dochazka.php'; require_once __DIR__ . '/maily.php';
+    $V = kk_vstup(); $v = kk_kontrola($ja, (array) ($V['prohlizec'] ?? []));
+    kk_meta('kontrola_posledni', json_encode($v, JSON_UNESCAPED_UNICODE));
+    kk_out(['ok' => true, 'vysledek' => $v]);
+  case 'kontrola_posledni':
+    kk_spravce();
+    kk_out(['vysledek' => json_decode((string) kk_meta('kontrola_posledni'), true)]);
+
+  /* ---------- zkušební e-mail (Nastavení, Kontrola systému) – na zadanou adresu, jinak na e-mail správce, jinak kempu ---------- */
   case 'mail_test':
     if (!$POST) kk_chyba('POST', 405);
-    $ja = kk_spravce();
-    $komu = (string) (kk_vstup()['komu'] ?? '') ?: kk_email_kemp();
+    $ja = kk_spravce(); kk_limit('mailtest:' . $ja['id'], 10, 3600);
+    $komu = (string) (kk_vstup()['komu'] ?? '') ?: (filter_var((string) $ja['email'], FILTER_VALIDATE_EMAIL) ? (string) $ja['email'] : kk_email_kemp());
     try { kk_mail($komu, 'Zkušební e-mail – Kemp Krumlov', '<p>Odesílání e-mailů z webu funguje.</p>', 'Odesílání e-mailů z webu funguje.'); }
     catch (Exception $e) { kk_chyba('Nepodařilo se: ' . $e->getMessage(), 502); }
     kk_out(['ok' => true, 'komu' => $komu]);
