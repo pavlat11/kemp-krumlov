@@ -1,0 +1,153 @@
+/* =====================================================================
+   Kemp Krumlov – NÁPOVĚDA „Jak to funguje“ (Systém → Nápověda)
+   Popis věcí, které se dějí samy na pozadí nebo nejsou na první pohled
+   vidět: automatické úlohy (cron), noční záloha, hlídání docházky,
+   historie změn, zkušební data, co si pamatuje prohlížeč…
+   Jen text – nic nemění. Odkazy „Otevřít“ vedou do příslušné sekce
+   (ukážou se jen tomu, kdo do ní má přístup).
+   Při změně chování na serveru (api/lib.php kk_cron, api/maily.php
+   kk_auto_maily, api/dochazka.php) upravit i text tady.
+   ===================================================================== */
+(function(){
+'use strict';
+var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+function ja(){try{return KK.auth.meSync()||{}}catch(e){return {}}}
+function smi(s){try{return KK.auth.muze(s)}catch(e){return false}}
+function admin(){return ja().role==='admin'}
+/* tlačítko do sekce administrace; nt = záložka v Nastavení */
+function jdi(hash,text,nt){var s=hash.split('/')[0];if(s==='dochazka'?!smi('dochazka'):!smi(s))return '';
+  return '<button type="button" class="btn sm gh" data-jdi="'+esc(hash)+'"'+(nt?' data-nt="'+esc(nt)+'"':'')+'>'+esc(text)+' →</button>'}
+function api(){try{return new URL((window.KKS&&KKS.root||'../')+'api/',location.href).href}catch(e){return '/api/'}}
+
+/* kapitoly: [id, nadpis, krátký popis, obsah (funkce → HTML)] */
+var K=[
+ ['navody','Návody ke stažení','Celé návody s obrázky v PDF',function(){var N=function(f,t,p,v){return '<li><a class="np-pdf" href="navody/'+f+'" download target="_blank" rel="noopener"><span class="np-pdf-i" aria-hidden="true">PDF</span><span><b>'+t+'</b><small>'+p+' · '+v+'</small></span></a></li>'};return ''+
+  '<p>Podrobné návody krok za krokem s obrázky. Můžete si je stáhnout, vytisknout nebo poslat obsluze.</p>'+
+  '<ul class="np-dl">'+
+   N('navod-administrace-kemp-krumlov.pdf','Návod k administraci','pro správce a vedoucí – rezervace, ubytování, lodě, platby, docházka, nastavení','1,8 MB')+
+   N('navod-aplikace-obsluhy-kemp-krumlov.pdf','Návod k aplikaci obsluhy a píchačce','pro obsluhu – aplikace v telefonu, příchod a odchod, volno, výměny směn','12 MB')+
+  '</ul>'}],
+
+ ['ulohy','Automatické úlohy (každou hodinu)','Co server dělá sám bez vás',function(){return ''+
+  '<p>Server má sadu <b>pravidelných úloh</b>, které běží zhruba <b>jednou za hodinu</b>. Nemusíte kvůli nim mít otevřenou administraci ani nic mačkat. Při každém běhu postupně:</p>'+
+  '<ol class="np-ol">'+
+   '<li><b>Stáhne stav vody na Vltavě</b> z ČHMÚ (Vyšší Brod a Český Krumlov) – průtok, výšku hladiny a teplotu. Na webu se pak ukazuje semafor „dá se jet / nedá se jet“ a graf za 7 dní.</li>'+
+   '<li><b>Stáhne platby z banky a spáruje je</b> podle variabilního symbolu (= číslo rezervace). Jen když je v Platby → Nastavení zapnuté napojení na banku. Při ručním režimu tento krok nic nedělá.</li>'+
+   '<li><b>Zruší propadlé rezervace</b> – rezervace čekající na zálohu, u které uplynula splatnost a záloha nepřišla. Host dostane e-mail „Rezervace propadla“ a do historie rezervace se zapíše „Propadla – záloha nepřišla do …“. '+
+     'Když přišla <b>aspoň část zálohy</b>, rezervace se <b>nezruší</b> – kemp dostane e-mail a do historie se zapíše upozornění, ať se s hostem domluvíte.</li>'+
+   '<li><b>Pošle automatické e-maily</b> (přehled je níže).</li>'+
+   '<li><b>V noci zazálohuje databázi</b> (viz další kapitola).</li>'+
+  '</ol>'+
+  '<h3>Kdy úlohy běží</h3>'+
+  '<p>Spouští je sám web: když někdo otevře web nebo administraci a od posledního běhu uplynulo víc než 50 minut, úlohy se na pozadí spustí (návštěvník nic nepozná). Aby běžely i v noci a v klidných dnech, kdy web nikdo neotevře, spouští je navíc <b>plánovaná úloha (cron) na hostingu WEDOS</b> každou hodinu. Dva běhy najednou nikdy nenastanou – druhý se pozná a hned skončí.</p>'+
+  '<h3>Kde uvidíte, že proběhly</h3>'+
+  '<p>V <b>Nastavení → Záloha a úlohy</b> je karta <b>Automatické úlohy</b>: kdy běžely naposledy, kolik e-mailů a jakých se odeslalo a kolik rezervací propadlo. Tlačítkem <b>Spustit teď</b> je pustíte hned (třeba po zapnutí banky). Tato karta je jen pro správce.</p>'+
+  '<p class="np-tip"><b>Když něco nedorazí:</b> každý e-mail odejde jen jednou (u rezervace se zapíše, že odešel). Když se odeslání nepovede, zapíše se chyba do historie rezervace a při dalším běhu se to zkusí znovu. Za jeden běh odejde nejvýš 20 e-mailů, zbytek počká na další hodinu.</p>'+
+  '<div class="np-go">'+(admin()?jdi('rez_nastaveni','Záloha a úlohy','zal'):'')+jdi('rez_nastaveni','Nastavení e-mailů','mail')+'</div>'}],
+
+ ['maily','Automatické e-maily','Co a kdy odchází hostům a kempu',function(){var R=function(a,b,c){return '<tr><th scope="row">'+a+'</th><td>'+b+'</td><td>'+c+'</td></tr>'};return ''+
+  '<p>Odcházejí při hodinových úlohách. Každý typ jde vypnout v <b>Nastavení → E-maily</b> přepínačem <b>Posílat automaticky</b> u dané šablony; tam také upravíte text (česky, anglicky, německy – host dostane jazyk, ve kterém rezervoval).</p>'+
+  '<div class="np-tab"><table><thead><tr><th>E-mail</th><th>Komu a kdy</th><th>Podmínka</th></tr></thead><tbody>'+
+   R('Den před příjezdem','hostovi den před příjezdem, od 10:00','potvrzená rezervace s ubytováním')+
+   R('Ráno v den plavby','hostovi v den půjčení lodí, 7:00–15:00','potvrzená nebo ubytovaná rezervace s loděmi')+
+   R('Recenze','hostovi den po odjezdu, od 11:00 (nejpozději do 4 dnů)','vyplněný odkaz na hodnocení na Googlu')+
+   R('Připomínka zálohy','hostovi den před splatností zálohy, od 9:00','záloha ještě nepřišla (celá) a rezervace je starší než den')+
+   R('Připomínka faktury','hostovi den před splatností faktury, od 9:00','faktura ještě není zaplacená')+
+   R('Rezervace propadla','hostovi, když systém zruší rezervaci bez zálohy','viz automatické úlohy')+
+   R('Upozornění kempu','vám, když přijde rezervace z webu','adresa kempu se nastavuje v Nastavení → E-maily')+
+  '</tbody></table></div>'+
+  '<p>Potvrzení rezervace, výzva k záloze a poptávka přijata odchází <b>hned</b> po odeslání formuláře na webu. Kdyby se napoprvé nepovedly, úlohy je do 2 dnů samy doženou.</p>'+
+  '<p class="mut">Zkušebním rezervacím se neposílá nikdy nic.</p>'+
+  '<div class="np-go">'+jdi('rez_nastaveni','Nastavení e-mailů','mail')+'</div>'}],
+
+ ['zaloha','Noční záloha databáze','Kam se data ukládají a jak je stáhnout',function(){return ''+
+  '<p>Jednou denně, <b>po 2. hodině ráno</b>, uloží server zálohu <b>všech dat</b> – rezervací, ceníku, textů webu, uživatelů, plateb i docházky. Zálohy jsou ve složce <b>private/zalohy</b> na hostingu, <b>mimo web</b>, takže se k nim nikdo zvenku nedostane. Drží se <b>posledních 30</b> (tedy zhruba měsíc), starší se samy mažou.</p>'+
+  '<p>V <b>Nastavení → Záloha a úlohy</b> (jen správce) vidíte seznam záloh a stav: zelené „v pořádku“, nebo červené upozornění, když je poslední záloha starší než den a půl. Tlačítkem <b>Zálohovat teď</b> uděláte zálohu hned – hodí se před velkou změnou, třeba úpravou ceníku. <b>Stáhnout</b> jde jen po zadání vašeho hesla, protože záloha obsahuje osobní údaje hostů.</p>'+
+  '<p class="np-tip"><b>Obnova ze zálohy</b> se v administraci nedělá – soubor nahraje správce hostingu nebo vy v phpMyAdminu na WEDOSu (Import). Přepíše tím všechna současná data.</p>'+
+  '<div class="np-go">'+(admin()?jdi('rez_nastaveni','Záloha a úlohy','zal'):'')+'</div>'}],
+
+ ['dochazka','Docházka – co hlídá sama','Uzavření směn, zapomenutý odchod, oznámení změn',function(){return ''+
+  '<p>Tyto kontroly proběhnou pokaždé, když někdo otevře docházku – píchačku na recepci, aplikaci obsluhy nebo Docházku v administraci (e-maily nejvýš jednou za 5 minut). Píchačka na recepci bývá otevřená pořád, takže běží prakticky nepřetržitě.</p>'+
+  '<ul class="np-ul">'+
+   '<li><b>Automatické uzavření směny.</b> Kdo je v práci i po nastaveném čase (výchozí 23:00), tomu se směna uzavře se stavem <b>Neukončeno – ke kontrole</b> a objeví se v <b>Ke schválení</b>. Odchod pak doplní člověk sám (píchačka nebo aplikace) nebo vy.</li>'+
+   '<li><b>Zapomenutý odchod.</b> Když někdo nepíchne odchod ani 60 minut po konci směny z rozpisu (bez rozpisu po 12 hodinách), ukáže se v <b>Docházka → Dnes</b> pruh se zapomenutými odchody a navrženým časem podle rozpisu – doplníte ho jedním klikem. Správcům navíc přijde <b>jeden e-mail</b> se seznamem (každý člověk jen jednou).</li>'+
+   '<li><b>Oznámení změn rozpisu.</b> Při volbě <b>Automaticky</b> se lidem samo pošle e-mailem, co se v jejich směnách změnilo – <b>30 minut po poslední úpravě</b> rozpisu (aby nechodil e-mail po každém kliknutí). Při volbě <b>Ručně</b> to pošlete tlačítkem ve Směnách (Sdílet a oznámit).</li>'+
+   '<li><b>Nabídky výměn směn</b> se samy zruší, když směna mezitím začala, změnila se nebo zmizela z rozpisu.</li>'+
+   '<li><b>Hlídání rozpisu.</b> Při plánování Směn se rovnou ukazují problémy: překrývající se směny, méně než 11 hodin odpočinku mezi směnami, překročený limit DPP (300 h za rok, varování od 270 h) a málo lidí v rušné dny. Nic se tím nezakáže, jen upozorní.</li>'+
+   '<li><b>Uzávěrka měsíce.</b> Po uzavření měsíce ve Výkazech už docházku za ten měsíc nikdo nezmění. Opravit ji může jen správce a musí napsat důvod – uloží se do historie záznamu.</li>'+
+  '</ul>'+
+  '<p>Všechny časy a hodnoty (čas uzavření, minuty pro zapomenutý odchod, e-mail ano/ne, ručně/automaticky, limit DPP, odpočinek) změníte v <b>Docházka → Nastavení</b>.</p>'+
+  '<div class="np-go">'+jdi('dochazka','Docházka')+'</div>'}],
+
+ ['sdileni','Odkazy na rozpis směn','Rozpis v telefonu bez přihlášení',function(){return ''+
+  '<p>Ve <b>Směnách → Sdílet a oznámit</b> vytvoříte odkaz na rozpis, který jde otevřít v telefonu <b>bez přihlášení</b>:</p>'+
+  '<ul class="np-ul"><li><b>Osobní odkaz</b> – jen směny jednoho člověka, včetně poznámek k jeho směnám.</li><li><b>Odkaz pro tým</b> – rozpis všech: jména, časy a profese. Bez poznámek, sazeb, výdělků a kontaktů.</li></ul>'+
+  '<p>Odkaz ukazuje vždy <b>aktuální</b> rozpis, takže ho stačí poslat jednou. Platí, <b>dokud ho nezrušíte</b> – pak se na něm objeví „Odkaz už neplatí“. Zrušte ho, když někdo odejde nebo se odkaz dostane, kam nemá. Lidem ho můžete poslat přímo e-mailem; odeslání se zapíše do Záznamu akcí.</p>'+
+  '<div class="np-go">'+jdi('dochazka','Docházka')+'</div>'}],
+
+ ['bezpecnost','Přihlášení a bezpečnost','Odhlášení, PINy, zamčená píchačka',function(){return ''+
+  '<ul class="np-ul">'+
+   '<li><b>Odhlášení po 12 hodinách.</b> Přihlášení do administrace platí nejvýš 12 hodin, pak se musíte přihlásit znovu. Zavřením prohlížeče se odhlásíte také.</li>'+
+   '<li><b>Ochrana proti hádání hesla.</b> Po 10 pokusech o přihlášení z jednoho připojení během 15 minut se přihlašování na zbytek té čtvrthodiny zablokuje.</li>'+
+   '<li><b>Práva hlídá server.</b> Co kdo smí (sekce, souhrny, docházka), nastavíte v <b>Uživatelé</b>. Bez práva se člověk do sekce nedostane ani přímým odkazem.</li>'+
+   '<li><b>Píchačka jen na povolených zařízeních.</b> Píchačku na recepci musí na daném tabletu či počítači jednou odemknout správce. Seznam povolených zařízení je v Docházka → Nastavení, kde je jde i zrušit.</li>'+
+   '<li><b>PIN.</b> Pětkrát špatný PIN zablokuje zadávání pro toho člověka na 5 minut. PINy jsou v databázi zašifrované; správce je smí zobrazit, ale ze zálohy je nikdo nepřečte.</li>'+
+  '</ul>'+
+  '<div class="np-go">'+jdi('uzivatele','Uživatelé')+'</div>'}],
+
+ ['historie','Historie změn a vrácení zpět','Kdo, kdy a co změnil',function(){return ''+
+  '<ul class="np-ul">'+
+   '<li><b>Záznam akcí</b> (Systém → Záznam akcí) – každá změna v administraci: kdo, kdy a co. Ukazuje posledních 2000 záznamů. Co udělal server sám, je podepsané „Systém“ nebo „Automaticky“.</li>'+
+   '<li><b>Historie rezervace</b> – v detailu rezervace dole: změny stavu, plateb, odeslané e-maily i chyby odeslání (posledních 200 zápisů).</li>'+
+   '<li><b>Historie záznamu docházky</b> – každá úprava příchodu či odchodu s původním a novým časem, schválení a opravy po uzávěrce s důvodem.</li>'+
+   '<li><b>Vrátit zpět</b> – po změně rezervace (stav, platba, vydání či vrácení lodí) se dole na chvíli ukáže lišta s tlačítkem <b>Vrátit zpět</b>.</li>'+
+  '</ul>'+
+  '<div class="np-go">'+jdi('zaznam','Záznam akcí')+'</div>'}],
+
+ ['zkusebni','Zkušební data','Na čem si vše vyzkoušet nebo zaškolit obsluhu',function(){return ''+
+  '<p>V <b>Nastavení → Zkušební data</b> (jen správce) nahrajete jedním tlačítkem ukázkový provoz: rezervace ubytování, lodí a dopravy kolem dnešního dne, platby a faktury a docházku pro 24 vymyšlených lidí se směnami, žádostmi, volnem a výměnami.</p>'+
+  '<ul class="np-ul">'+
+   '<li>Všichni zkušební lidé mají na píchačce <b>PIN 1111</b>.</li>'+
+   '<li>Hosté na webu zkušební rezervace <b>nevidí</b> a neblokují jim místa.</li>'+
+   '<li>Zkušebním hostům ani lidem <b>nechodí žádné e-maily</b>, automatické úlohy je <b>neruší</b> jako propadlé a nehlásí za ně zapomenuté odchody.</li>'+
+   '<li>Tlačítkem <b>Smazat zkušební data</b> je zase odstraníte – skutečných dat se to nedotkne.</li>'+
+  '</ul>'+
+  '<div class="np-go">'+(admin()?jdi('rez_nastaveni','Zkušební data','data'):'')+'</div>'}],
+
+ ['prohlizec','Co si pamatuje váš prohlížeč','Volby zobrazení, které zůstanou',function(){return ''+
+  '<p>Některé volby zobrazení se neukládají na server, ale jen <b>do prohlížeče na daném zařízení</b>. Na jiném počítači nebo telefonu tak uvidíte výchozí podobu – to není chyba.</p>'+
+  '<ul class="np-ul">'+
+   '<li>Docházka → Dnes: řazení karet <b>podle profese / podle stavu</b> a jestli je pruh zapomenutých odchodů rozbalený.</li>'+
+   '<li>Docházka → Výkazy: zobrazení <b>hodiny / plán vs. skutečnost</b>.</li>'+
+   '<li>Docházka → Směny: řádky <b>podle lidí / podle dní</b> a řazení (profese, jméno, čas).</li>'+
+   '<li>Aplikace obsluhy: které části přehledu máte rozbalené.</li>'+
+   '<li>Píchačka: tmavý režim.</li>'+
+   '<li>Přepínač webu <b>Kemp Krumlov / PE-LA</b> v menu.</li>'+
+  '</ul>'}],
+
+ ['tisk','Tisk a export','Všechno pod jedním tlačítkem',function(){return ''+
+  '<p>Všechny tisky a exporty jsou v každé sekci pod tlačítkem <b>Tisk ▾</b> vpravo nahoře (rezervace, příjezdy, lodě, doprava, platby, výkazy a rozpis docházky, výplatní podklady…). Po kliknutí se ukáže nabídka, co jde vytisknout nebo uložit jako PDF, Excel či CSV.</p>'}],
+
+ ['hosting','Pro správce hostingu','Technické nastavení na WEDOSu',function(){return ''+
+  '<p>Tato část je jen pro toho, kdo spravuje hosting. Běžně ji nepotřebujete.</p>'+
+  '<ul class="np-ul">'+
+   '<li><b>Cron na WEDOSu</b> (Webhosting → Cron úlohy): spouštět <b>každou hodinu</b> adresu<br><code>'+esc(api())+'?a=cron&amp;klic=…&amp;hned=1</code><br>Místo tří teček patří hodnota <code>CRON_KEY</code> ze souboru <code>.env</code> na hostingu (ve složce private). Bez správného klíče server odpoví „Špatný klíč“.</li>'+
+   '<li><b>Zálohy</b> se ukládají do <code>private/zalohy</code> vedle složky www. Složka musí být zapisovatelná; když není, ukáže se chyba v Nastavení → Záloha a úlohy.</li>'+
+   '<li><b>E-maily</b> odcházejí přes poštovní účet nastavený v <code>.env</code>. Adresa kempu pro upozornění je v Nastavení → E-maily.</li>'+
+  '</ul>'}]
+];
+
+function view(m){
+  var vid=K.filter(function(k){return k[0]!=='hosting'||admin()});
+  m.innerHTML='<div class="ph"><div><h1>Nápověda</h1><p>Jak fungují věci, které se dějí samy na pozadí nebo nejsou na první pohled vidět.</p></div></div>'+
+   '<nav class="card np-obs" aria-label="Obsah nápovědy"><h2>Obsah</h2><ol>'+vid.map(function(k){return '<li><button type="button" data-np="'+k[0]+'"><b>'+esc(k[1])+'</b><small>'+esc(k[2])+'</small></button></li>'}).join('')+'</ol></nav>'+
+   vid.map(function(k){return '<section class="card np-k" id="np-'+k[0]+'" aria-labelledby="np-h-'+k[0]+'"><h2 id="np-h-'+k[0]+'">'+esc(k[1])+'</h2>'+k[3]()+'</section>'}).join('');
+  m.addEventListener('click',function(e){
+    var b=e.target.closest('[data-np]');
+    if(b){var s=document.getElementById('np-'+b.dataset.np);if(s){s.scrollIntoView({behavior:'smooth',block:'start'});var h=s.querySelector('h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}return}
+    var g=e.target.closest('[data-jdi]');
+    if(g){if(g.dataset.nt)try{KK.LS.set('rez.nt',g.dataset.nt)}catch(_){}location.hash=g.dataset.jdi}
+  });
+}
+window.KKN={view:view};
+})();
