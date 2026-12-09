@@ -229,7 +229,8 @@ function klient() {
     over(y.kod === 200 && /^[A-Z2-7]{32}$/.test(T || '') && /^otpauth:\/\/totp\//.test(y.d.uri || ''), 'klíč a odkaz pro QR kód', y.d);
     y = await obs('me_mfa_zapni', { kod: '000000' === totp(T, krok()) ? '111111' : '000000' });
     over(y.kod === 400, 'špatný kód ověření nezapne', y.d);
-    y = await obs('me_mfa_zapni', { kod: totp(T, krok()) });
+    const prvni = totp(T, krok());
+    y = await obs('me_mfa_zapni', { kod: prvni });
     const kody = y.d.kody || [];
     over(y.kod === 200 && kody.length === 10 && kody.every(k => /^[a-z2-9]{4}-[a-z2-9]{4}$/.test(k)), 'ověření se zapne a vrátí 10 záložních kódů', y.d);
     const ven = (y.d.uzivatele || []).filter(u => u.id === uid)[0] || {};
@@ -241,7 +242,7 @@ function klient() {
     over(y.d.prihlasen === false, 'bez kódu člověk přihlášený není', y.d.prihlasen);
     y = await o2('login_kod', { kod: '12345' });
     over(y.kod === 400, 'špatný kód nepřihlásí', y.d);
-    y = await o2('login_kod', { kod: totp(T, krok()) });
+    y = await o2('login_kod', { kod: prvni });
     over(y.kod === 400, 'už použitý kód nejde použít znovu', y.d);
     y = await o2('login_kod', { kod: kody[0].toUpperCase().replace('-', ' ') });
     over(y.kod === 200 && y.d.zalozni === true && y.d.zbyva === 9, 'záložní kód přihlásí (zbývá 9)', y.d);
