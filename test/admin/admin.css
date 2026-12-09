@@ -1884,3 +1884,26 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .btn.tk-btn{margin-left:auto;order:99}
 .rlb-ex .btn.tk-btn{gap:6px}.rlb-ex .btn.tk-btn>span{display:inline}
 @media print{.tk-menu,.tk-za{display:none!important}}
+/* Nápověda (napoveda.js) */
+.np-obs ol{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.np-obs button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.np-obs button:hover{background:rgba(0,0,0,.03)}
+.np-obs button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.np-obs b{display:block;font-size:14.5px}.np-obs small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.np-k{margin-top:16px;scroll-margin-top:70px;line-height:1.55}
+.np-k h2:focus{outline:none}
+.np-k h3{font-size:15.5px;margin:18px 0 4px}
+.np-k p{margin:8px 0}
+.np-ol,.np-ul{margin:8px 0;padding-left:22px}.np-ol li,.np-ul li{margin:6px 0}
+.np-tip{background:rgba(0,0,0,.035);border-radius:10px;padding:10px 14px}
+.np-go{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.np-go:empty{display:none}
+.np-tab{overflow-x:auto;margin:10px 0}
+.np-tab table{border-collapse:collapse;width:100%;font-size:14px}
+.np-tab th,.np-tab td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+.np-tab thead th{color:var(--mut);font-weight:600;font-size:13px}
+.np-k code{font-size:13px;background:rgba(0,0,0,.05);padding:1px 5px;border-radius:5px;word-break:break-all}
+.np-dl{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:10px}
+.np-pdf{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}
+.np-pdf:hover{background:rgba(0,0,0,.03)}
+.np-pdf b{display:block}.np-pdf small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.np-pdf-i{flex:none;width:44px;height:52px;border-radius:6px;background:#b3261e;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}

@@ -102,7 +102,7 @@ KK.auth={
   aplikace:function(){var s=KK.auth.meSync();return !!s&&s.vzhled==='aplikace'},
   /* smí uživatel spravovat daný web (aspoň jednu sekci Upravit web / Galerie / SEO)? */
   muzeWeb:function(w){var s=KK.auth.meSync();if(!s)return false;if(s.role==='admin')return true;if(s.vzhled==='aplikace')return false;var x=seznamU().filter(function(y){return y.id===s.id})[0];var p=x?KK.prava.uzivatel(x):(KK.prava.vse()[s.role]||{});var pre=w==='pela'?'pela_':'';return ['upravit','galerie','seo'].some(function(k){return !!p[pre+k]})},
-  muze:function(sekce){if(KK.WEB==='pela'&&WEB_SEKCE[sekce])sekce='pela_'+sekce;var s=KK.auth.meSync();if(!s)return false;if(s.role==='admin')return true;if(sekce==='uzivatele')return false;if(sekce==='ucet')return true;if(s.vzhled==='aplikace'&&KK.APP_SEKCE.indexOf(sekce)<0)return false;var x=seznamU().filter(function(y){return y.id===s.id})[0];var p=x?KK.prava.uzivatel(x):(KK.prava.vse()[s.role]||{});return !!p[sekce]},
+  muze:function(sekce){if(KK.WEB==='pela'&&WEB_SEKCE[sekce])sekce='pela_'+sekce;var s=KK.auth.meSync();if(!s)return false;if(s.role==='admin')return true;if(sekce==='uzivatele')return false;if(sekce==='ucet'||sekce==='napoveda')return true;if(s.vzhled==='aplikace'&&KK.APP_SEKCE.indexOf(sekce)<0)return false;var x=seznamU().filter(function(y){return y.id===s.id})[0];var p=x?KK.prava.uzivatel(x):(KK.prava.vse()[s.role]||{});return !!p[sekce]},
   zmenHeslo:function(stare,nove){var s=KK.auth.meSync();if(!s)return Promise.reject(new Error('Nejste přihlášen.'));
     var e=kontrolaHesla(nove);if(e)return Promise.reject(new Error(e));
     if(SRV())return KKS.post('me_heslo',{stare:stare,nove:nove}).then(zeServeru).then(function(){historie('Účet','změna hesla')});
