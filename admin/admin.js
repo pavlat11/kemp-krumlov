@@ -598,8 +598,8 @@ function rezervace(m,sekV){
     var ls=LS(r),LT={vyd:' · vydané',cast:' · část vrácena',vra:' · vrácené'};
     return '<span class="rst">'+STK.filter(function(x){return m[x[0]]}).map(function(x){return '<span class="rst-i '+x[0]+(x[0]==='lod'&&ls?' ls-'+ls:'')+'">'+SV(x[2],13)+x[1]+(x[0]==='lod'&&LT[ls]&&r.stav!=='zru'?LT[ls]:'')+'</span>'}).join('')+'</span>'};
   /* přes který web host objednal: PE-LA (r.web==='pela') nebo Kemp Krumlov (web kempu i zadané obsluhou) */
-  var PRES={kemp:'Kemp Krumlov',pela:'PE-LA',adm:'Administrace',obs:'Obsluha'},pres=function(r){if(r&&r.web==='pela')return 'pela';return r&&r.zdroj==='obsluha'?'obs':r&&r.zdroj!=='web'?'adm':'kemp'},
-    presB=function(r){if(!r||r.stav==='blk')return '';var p=pres(r);return '<span class="rpres '+p+'" title="'+(p==='adm'?'Vytvořeno v administraci':p==='obs'?'Vytvořeno obsluhou (aplikace)':'Objednáno přes '+PRES[p])+'">'+PRES[p]+'</span>'};
+  var PRES={kemp:'Kemp Krumlov',pela:'PE-LA',adm:'Administrace / obsluha'},pres=function(r){if(r&&r.web==='pela')return 'pela';return r&&r.zdroj!=='web'?'adm':'kemp'},
+    presB=function(r){if(!r||r.stav==='blk')return '';var p=pres(r);return '<span class="rpres '+p+'" title="'+(p==='adm'?'Zadala obsluha nebo administrace':'Objednáno přes '+PRES[p])+'">'+PRES[p]+'</span>'};
   var pbdg=function(r){r=window.KKP&&KKP.ef?KKP.ef(r):r;var p=r.platba;if(!p||r.stav==='zru'||r.stav==='blk')return '';return '<span class="rpl '+p.stav+'">'+(p.stav==='ceka'?'Záloha do '+KR(p.splatnost):R.PLATBA[p.stav])+'</span>'};
   /* platba: obsluha potvrdí přijetí zálohy – tím se poptávka změní na potvrzenou rezervaci */
   var zaplat=function(id,co){var r=najdi(id);if(!r||(!r.platba&&co!=='vse'))return;var sn=snap(),p=Object.assign({zaloha:0,splatnost:''},r.platba||{},{stav:co,kdy:co==='ceka'?null:Date.now()}),z={platba:p},pot=r.stav==='pop'&&co!=='ceka';if(pot)z.stav='pot';
@@ -1151,7 +1151,7 @@ function rezervace(m,sekV){
       '<div class="rlb-f">'+(L.length?'<label class="rlb-va" title="Vybrat všechny zobrazené rezervace"><input type="checkbox" data-va aria-label="Vybrat vše zobrazené"><span>Vybrat vše</span></label>':'')+
         '<select class="inp'+(F.obd!=='bud'?' on':'')+'" data-f="obd" aria-label="Období">'+opt(OB,F.obd)+'</select>'+
         '<select class="inp rl-ss'+(F.stav?' on':'')+'" data-f="stav" aria-label="Stav"><option value="">Všechny stavy</option>'+SF.map(function(g){return '<optgroup label="'+g[0]+'">'+g[1].map(function(x){return '<option value="'+x[0]+'"'+(F.stav===x[0]?' selected':'')+(poc[x[0]]||F.stav===x[0]?'':' disabled')+'>'+x[1]+' ('+poc[x[0]]+')</option>'}).join('')+'</optgroup>'}).join('')+'</select>'+
-        '<select class="inp'+(F.pres?' on':'')+'" data-f="pres" aria-label="Zdroj rezervace">'+opt([['','Všechny zdroje'],['kemp','Kemp Krumlov (web)'],['pela','PE-LA (web)'],['adm','Administrace'],['obs','Obsluha']],F.pres)+'</select>'+
+        '<select class="inp'+(F.pres?' on':'')+'" data-f="pres" aria-label="Zdroj rezervace">'+opt([['','Všechny zdroje'],['kemp','Kemp Krumlov (web)'],['pela','PE-LA (web)'],['adm','Administrace / obsluha']],F.pres)+'</select>'+
         '<label class="rlb-r"><span>Řadit</span><select class="inp" data-f="raz" aria-label="Řadit">'+opt(RZ,F.raz)+'</select></label>'+
         '<button type="button" class="btn sm gh rlb-fb'+(vicF||nF?' on':'')+'" data-a="vicf" aria-expanded="'+!!(vicF||nF)+'">'+SV('<path d="M4 6h16M7 12h10M10 18h4"/>',16)+'Další filtry'+(nF?' <b>'+nF+'</b>':'')+'</button>'+
         (zmeneno?'<button type="button" class="btn sm gh rl-x" data-a="frst">Zrušit vše</button>':'')+
