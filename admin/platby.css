@@ -234,3 +234,17 @@ main:has(.kp-ph){max-width:none}
 .kp-ln p.kp-fo>span{flex:1 1 auto;min-width:0}
 .kp-ln p.kp-fo>button{width:auto;flex:none;display:inline;padding:0;font-size:12.5px;background:none;border:0;line-height:1.35}
 .kp-ln p.kp-fo>button:hover{background:none}
+/* faktury v okně rezervace: karta pod sebou – název a stav nahoře, odeslání dole (nic se nepřetéká) */
+.kp-pl.kp-fl .kp-fli{display:flex;flex-direction:column;align-items:stretch;gap:0;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.kp-pl.kp-fl .kp-fli>button:first-child{width:100%;flex:none;border:0;border-radius:0;flex-wrap:wrap;gap:6px 10px}
+.kp-pl.kp-fl .kp-fli>button:first-child>span:first-child{flex:1 1 220px}
+.kp-pl.kp-fl .kp-fli>button:first-child em,.kp-pl.kp-fl .kp-fli>button:first-child .kp-chip{flex:none}
+.kp-pl.kp-fl .kp-fli>p.kp-fo{margin:0;padding:6px 12px 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.kp-pl.kp-fl .kp-fli>p.kp-fo>span{flex:1 1 auto;min-width:0}
+.kp-pl.kp-fl .kp-fli>p.kp-fo>button{width:auto;flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--deep2,#173a29);text-decoration:none;cursor:pointer}
+.kp-pl.kp-fl .kp-fli>p.kp-fo>button:hover{border-color:var(--deep2,#173a29)}
+.kp-pl.kp-fl .kp-fli.nah{opacity:.6}
+.kp-pl.kp-fl .kp-fne{border-style:dashed}
+.kp-pl.kp-fl .kp-fnt{padding:10px 12px 0;display:flex;flex-direction:column}
+.kp-pl.kp-fl .kp-fnt small{color:var(--mut);font-size:12.5px}
+.kp-pl.kp-fl .kp-fnt b{display:inline-flex;gap:6px;align-items:center}
