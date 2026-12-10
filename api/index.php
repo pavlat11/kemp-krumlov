@@ -488,6 +488,14 @@ try {
     foreach ((array) ($V['rez'] ?? []) as $r) $o[] = is_array($r) ? kk_cena_rez($r) : null;
     kk_out(['ceny' => $o]);
 
+  /* ---------- faktura pro hosta (faktura.html, odkaz z e-mailu): jen se správným klíčem, PDF složí jeho prohlížeč ---------- */
+  case 'faktura_host':
+    kk_limit('faktura:' . kk_ip(), 120, 3600);
+    require_once __DIR__ . '/platby.php';
+    $f = kk_faktura_host((string) ($_GET['f'] ?? ''), (string) ($_GET['k'] ?? ''));
+    if (!$f) kk_chyba('Faktura nenalezena.', 404);
+    kk_out(['ok' => true, 'faktura' => $f]);
+
   /* ---------- zrušení rezervace hostem (storno.html) ---------- */
   case 'storno':
     if (!$POST) kk_chyba('POST', 405);

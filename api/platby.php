@@ -436,6 +436,73 @@ function kk_faktura_cislo($rada) {
   return $pre . str_pad((string) $n, 4, '0', STR_PAD_LEFT);
 }
 function kk_faktura_ven($r) { $d = json_decode($r['data'], true) ?: []; return ['id' => (int) $r['id'], 'cislo' => $r['cislo'], 'rez' => $r['rez_id'], 'vystaveno' => $r['vystaveno'], 'demo' => (bool) $r['demo'], 'data' => $d]; }
+/* nová faktura s dalším číslem řady (Z… zálohové) – v transakci, aby dvě souběžná vystavení nedostala stejné číslo */
+function kk_faktura_vloz($rid, $typ, $data, $demo) {
+  $db = kk_db(); $nast = kk_platby_nast();
+  if (empty($data['tok'])) $data['tok'] = bin2hex(random_bytes(12)); /* klíč do odkazu pro hosta (faktura.html) */
+  $db->beginTransaction();
+  try {
+    $db->query("SELECT id FROM kk_faktury ORDER BY id DESC LIMIT 1 FOR UPDATE");
+    $c = kk_faktura_cislo(($typ === 'zal' ? 'Z' : '') . $nast['faktura']['rada']);
+    $db->prepare("INSERT INTO kk_faktury (cislo, rez_id, vystaveno, demo, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())")
+       ->execute([$c, $rid, date('Y-m-d'), $demo ? 1 : 0, json_encode($data, JSON_UNESCAPED_UNICODE)]);
+    $id = (int) $db->lastInsertId(); $db->commit();
+  } catch (Throwable $e) { $db->rollBack(); throw $e; }
+  $s = $db->prepare("SELECT * FROM kk_faktury WHERE id = ?"); $s->execute([$id]);
+  return $s->fetch();
+}
+function kk_faktura_radek($id) { $s = kk_db()->prepare("SELECT * FROM kk_faktury WHERE id = ?"); $s->execute([(int) $id]); return $s->fetch() ?: null; }
+/* nejnovější faktura daného druhu k rezervaci (opravný doklad nahrazuje původní) */
+function kk_faktura_rez($rid, $typ) {
+  $s = kk_db()->prepare("SELECT * FROM kk_faktury WHERE rez_id = ? ORDER BY id DESC"); $s->execute([$rid]);
+  foreach ($s->fetchAll() as $x) { $d = json_decode($x['data'], true) ?: []; if (($d['typ'] ?? 'cela') === $typ) return $x; }
+  return null;
+}
+/* odkaz pro hosta: faktura.html složí PDF v jeho prohlížeči (stejně jako administrace); starší faktura dostane klíč při prvním odeslání */
+function kk_faktura_odkaz($row) {
+  $d = json_decode($row['data'], true) ?: [];
+  if (empty($d['tok'])) { $d['tok'] = bin2hex(random_bytes(12)); kk_db()->prepare("UPDATE kk_faktury SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $row['id']]); }
+  return rtrim(kk_env('APP_URL', 'https://www.kemp-krumlov.cz'), '/') . '/faktura.html?f=' . rawurlencode($row['cislo']) . '&k=' . $d['tok'];
+}
+/* záznam o odeslání faktury hostovi (kdy, komu, kdo, jak) – ukazuje se u faktury v rezervaci i v Platbách */
+function kk_faktura_odeslano($id, $komu, $kdo, $jak) {
+  $row = kk_faktura_radek($id); if (!$row) return;
+  $d = json_decode($row['data'], true) ?: [];
+  $d['odeslano'] = array_slice(array_merge((array) ($d['odeslano'] ?? []), [['t' => kk_ms(), 'komu' => (string) $komu, 'kdo' => (string) $kdo, 'jak' => (string) $jak]]), -30);
+  kk_db()->prepare("UPDATE kk_faktury SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $id]);
+}
+/* zálohová faktura k rezervaci se zálohou: vystaví ji server sám, když hostovi jde výzva k zaplacení zálohy.
+   Je-li už vystavená (i ručně nebo opravný doklad), vrátí tu nejnovější. Bez zálohy nic – platí se celá částka. */
+function kk_faktura_zal_zajisti($r, $kdo = 'Systém') {
+  if (!empty($r['ukazka']) || empty($r['id']) || ($r['stav'] ?? '') === 'zru') return null;
+  $pl = (array) ($r['platba'] ?? []); $ce = round((float) ($r['cena'] ?? 0), 2); $zal = round((float) ($pl['zaloha'] ?? 0), 2);
+  if ($ce > 0) $zal = min($zal, $ce);
+  if ($zal <= 0) return null;
+  kk_platby_instaluj();
+  $f = kk_faktura_rez($r['id'], 'zal'); if ($f) return $f;
+  $nast = kk_platby_nast(); $rn = kk_kv('rez.nast', []) ?: [];
+  $dt = function ($s) { $p = explode('-', (string) $s); return count($p) === 3 ? ((int) $p[2]) . '. ' . ((int) $p[1]) . '. ' . $p[0] : ''; };
+  $kc = function ($n) { return number_format(round((float) $n), 0, ',', ' ') . ' Kč'; };
+  $dnes = date('Y-m-d'); $sp = (string) ($pl['splatnost'] ?? '');
+  $data = ['typ' => 'zal', 'odberatel' => ['jmeno' => mb_substr(trim((string) ($r['jmeno'] ?? '')), 0, 160), 'adresa' => '', 'ico' => '', 'dic' => '', 'email' => (string) ($r['email'] ?? ''), 'telefon' => (string) ($r['telefon'] ?? '')],
+    'polozky' => [['t' => 'Záloha na pobyt ' . $dt($r['od'] ?? '') . ' – ' . $dt($r['do'] ?? ''), 'pod' => 'Rezervace ' . ($r['cislo'] ?? '') . ' · celková cena ' . $kc($ce) . ' · zbytek se doplácí na místě', 'c' => $zal]],
+    'uhrazeno' => [], 'celkem' => $zal, 'dodavatel' => $nast['dodavatel'], 'ucet' => (string) (($rn['zaloha'] ?? [])['ucet'] ?? ''), 'vs' => kk_vs($r['cislo'] ?? ''),
+    'splatnost' => $sp !== '' && $sp >= $dnes ? $sp : date('Y-m-d', strtotime('+' . (int) $nast['faktura']['splatnostDni'] . ' days')),
+    'duzp' => '', 'poznamka' => $nast['faktura']['poznamka'], 'kdo' => $kdo, 'auto' => 1];
+  return kk_faktura_vloz($r['id'], 'zal', $data, false);
+}
+/* faktura pro hosta (faktura.html): jen se správným klíčem z odkazu, bez interních údajů; uhrazeno podle spárovaných plateb */
+function kk_faktura_host($cislo, $k) {
+  kk_platby_instaluj();
+  $s = kk_db()->prepare("SELECT * FROM kk_faktury WHERE cislo = ?"); $s->execute([(string) $cislo]); $row = $s->fetch();
+  $d = $row ? (json_decode($row['data'], true) ?: []) : [];
+  if (!$row || empty($d['tok']) || !hash_equals((string) $d['tok'], (string) $k)) return null;
+  $zap = min((float) ($d['celkem'] ?? 0), kk_platby_prijato($row['rez_id']));
+  $d['uhrazeno'] = $zap >= 1 ? [['t' => 'Uhrazeno', 'castka' => round($zap, 2)]] : [];
+  $nh = kk_db()->prepare("SELECT cislo FROM kk_faktury WHERE rez_id = ? AND id > ? AND data LIKE ? LIMIT 1"); $nh->execute([$row['rez_id'], $row['id'], '%"opravuje":"' . $row['cislo'] . '"%']);
+  unset($d['tok'], $d['odeslano'], $d['auto']);
+  return ['cislo' => $row['cislo'], 'vystaveno' => $row['vystaveno'], 'data' => $d, 'nahrazena' => (string) ($nh->fetchColumn() ?: '')];
+}
 
 /* ---------------- obsluha požadavků ---------------- */
 function kk_platby($db) {
@@ -563,16 +630,25 @@ function kk_platby($db) {
       'duzp' => kk_datum($o['duzp'] ?? '') ?: date('Y-m-d'), 'poznamka' => $nast['faktura']['poznamka'], 'kdo' => $kdo]
       + ($f ? ['opravuje' => $f['cislo']] : []), JSON_UNESCAPED_UNICODE);
     if ($f && empty($V['nova']) && empty($V['obnov'])) kk_out(['ok' => true, 'faktura' => kk_faktura_ven($f), 'existovala' => true]);
-    $db->beginTransaction();
-    try {
-      $db->query("SELECT id FROM kk_faktury ORDER BY id DESC LIMIT 1 FOR UPDATE");
-      $c = kk_faktura_cislo(($typ === 'zal' ? 'Z' : '') . $nast['faktura']['rada']);
-      $db->prepare("INSERT INTO kk_faktury (cislo, rez_id, vystaveno, demo, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())")
-         ->execute([$c, $rid, date('Y-m-d'), empty($r['ukazka']) ? 0 : 1, $data]);
-      $id = (int) $db->lastInsertId(); $db->commit();
-    } catch (Throwable $e) { $db->rollBack(); throw $e; }
-    $s = $db->prepare("SELECT * FROM kk_faktury WHERE id = ?"); $s->execute([$id]);
-    kk_out(['ok' => true, 'faktura' => kk_faktura_ven($s->fetch()), 'existovala' => false]);
+    $row = kk_faktura_vloz($rid, $typ, json_decode($data, true), !empty($r['ukazka']));
+    kk_out(['ok' => true, 'faktura' => kk_faktura_ven($row), 'existovala' => false]);
+
+  /* faktura hostovi e-mailem: PDF složí prohlížeč (stejné jako při stažení), server ho pošle jako přílohu
+     s odkazem ke stažení; odeslání se zapíše k faktuře */
+  case 'posli':
+    kk_limit('faktura-posli:' . $ja['id'], 60, 3600);
+    $row = kk_faktura_radek($V['id'] ?? 0); if (!$row) kk_chyba('Faktura nenalezena.', 404);
+    $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$row['rez_id']]);
+    $r = kk_rez_cis(json_decode((string) $s->fetchColumn(), true)); if (!$r) kk_chyba('Rezervace k faktuře už neexistuje.', 404);
+    if ($row['demo'] || !empty($r['ukazka'])) kk_chyba('Zkušební faktury se neposílají.');
+    $komu = trim((string) ($V['komu'] ?? '')); if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) kk_chyba('Zadejte platnou e-mailovou adresu.');
+    $pdf = base64_decode((string) ($V['pdf'] ?? ''), true);
+    if ($pdf === false || strncmp($pdf, '%PDF', 4) !== 0 || strlen($pdf) > 4000000) kk_chyba('PDF faktury se nepodařilo připravit.');
+    require_once __DIR__ . '/maily.php';
+    $x = kk_posli_fakturu($r, $row, $komu, $pdf);
+    kk_faktura_odeslano($row['id'], $komu, $kdo, 'ručně');
+    /* do historie rezervace zapíše prohlížeč (KKR.uprav) – stejně jako u ostatních e-mailů z administrace, ať nehlásí cizí změnu */
+    $vrat(['odeslano' => ['komu' => $komu, 'kdy' => $x['kdy']]]);
 
   default:
     kk_chyba('Neznámá akce plateb.', 404);

@@ -584,7 +584,7 @@ function kk_adresa($email, $jmeno = '') {
   $email = trim(str_replace(["\r", "\n", '<', '>'], '', (string) $email));
   return $jmeno !== '' ? kk_hlavicka($jmeno) . " <$email>" : "<$email>";
 }
-function kk_mail($komu, $predmet, $html, $text, $odpovedet = '', $obrazky = [], $odJmeno = '') {
+function kk_mail($komu, $predmet, $html, $text, $odpovedet = '', $obrazky = [], $odJmeno = '', $prilohy = []) {
   $komu = trim((string) $komu);
   if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) throw new Exception('Neplatná adresa příjemce.');
   $od = kk_env('MAIL_FROM_ADDRESS', kk_env('MAIL_USERNAME', ''));
@@ -613,6 +613,15 @@ function kk_mail($komu, $predmet, $html, $text, $odpovedet = '', $obrazky = [], 
     foreach ($obrazky as $cid => $o) $telo .= "--$hrR\r\nContent-Type: {$o['typ']}; name=\"$cid.{$o['ext']}\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"$cid.{$o['ext']}\"\r\n\r\n" . chunk_split(base64_encode($o['data']));
     $telo .= "--$hrR--\r\n";
   } else $telo = $alt;
+  if ($prilohy) {
+    /* přílohy (PDF faktury): multipart/mixed – nejdřív text e-mailu, pak soubory */
+    $hrM = 'km' . bin2hex(random_bytes(8)); $ct = '';
+    foreach ($h as $i => $x) if (strpos($x, 'Content-Type:') === 0) { $ct = substr($x, 14); $h[$i] = 'Content-Type: multipart/mixed; boundary="' . $hrM . '"'; }
+    $mix = "--$hrM\r\nContent-Type: $ct\r\n\r\n" . $telo;
+    foreach ($prilohy as $o) { $jm = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $o['jmeno']);
+      $mix .= "--$hrM\r\nContent-Type: {$o['typ']}; name=\"$jm\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$jm\"\r\n\r\n" . chunk_split(base64_encode($o['data'])); }
+    $telo = $mix . "--$hrM--\r\n";
+  }
   if (kk_env('MAIL_MAILER', 'smtp') === 'mail' || !kk_env('MAIL_HOST')) {
     $hh = array_values(array_filter($h, function ($x) { return strpos($x, 'To: ') !== 0 && strpos($x, 'Subject: ') !== 0; }));
     if (!mail($komu, kk_hlavicka($predmet), $telo, implode("\r\n", $hh), '-f' . $od)) throw new Exception('Odeslání přes mail() selhalo.');
