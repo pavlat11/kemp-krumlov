@@ -242,10 +242,13 @@ function kk_posli_fakturu($r, $row, $komu, $pdf) {
   $text = $N[1] . "\n\n" . $N[2] . "\n\n" . ($zb >= 1 ? implode("\n", array_filter([$N[3][0] . ': ' . $kc, $ucet !== '' ? $N[3][1] . ': ' . kk_m_ucet_txt($j) : '', $vs !== '' ? $N[3][2] . ': ' . $vs : '', $sp !== '' ? $N[3][3] . ': ' . $sp : ''])) : $N[4]) . "\n\n" . $N[5] . "\n" . $firma;
   $pred = $N[0] . ' ' . $c . ' – ' . $firma;
   $b = kk_faktura_blok($row, $j);
-  $html = kk_email_html($zal ? 'fakturaZal' : 'faktura', $j, $pred, $text, $r, $b[0]);
+  /* zbývá-li zaplatit, přidá se QR platba na zbývající částku (host může zaplatit rovnou z e-mailu) */
+  $obr = []; $qrb = '';
+  if ($zb >= 1) { $q = kk_qr_platba($r, $zb, (string) ($d['splatnost'] ?? '')); if ($q) { $obr['qrplatba'] = ['data' => $q, 'typ' => 'image/png', 'ext' => 'png']; $qrb = kk_qr_blok($j); } }
+  $html = kk_email_html($zal ? 'fakturaZal' : 'faktura', $j, $pred, $text, $r, $b[0] . $qrb);
   $t = kk_dosad($text, $r, $j) . "\n\n" . $b[1];
   $jmeno = ($op ? 'Opravny-doklad-' : ($zal ? 'Zalohova-faktura-' : 'Faktura-')) . $c . '.pdf';
-  kk_mail($komu, $pred, $html, $t, $pela ? kk_env('PELA_EMAIL', 'pelalode@seznam.cz') : kk_email_kemp(), [], $pela ? 'PE-LA půjčovna lodí' : '', [['jmeno' => $jmeno, 'typ' => 'application/pdf', 'data' => $pdf]]);
+  kk_mail($komu, $pred, $html, $t, $pela ? kk_env('PELA_EMAIL', 'pelalode@seznam.cz') : kk_email_kemp(), $obr, $pela ? 'PE-LA půjčovna lodí' : '', [['jmeno' => $jmeno, 'typ' => 'application/pdf', 'data' => $pdf]]);
   return ['kdy' => kk_ms()];
 }
 
