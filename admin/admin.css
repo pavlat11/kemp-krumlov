@@ -197,6 +197,7 @@ table.ct{width:100%;border-collapse:separate;border-spacing:6px 4px;min-width:64
 .badge.ok{color:#1f5c35}
 /* uživatelé */
 .dlg{border:0;border-radius:18px;padding:22px;width:min(480px,calc(100vw - 24px));box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.dlg:not([open]){display:none}
 .dlg::backdrop{background:rgba(10,25,18,.55)}
 .dlg h2{margin:0 0 14px}
 .who-n{display:flex;flex-direction:column;color:#fff;text-decoration:none;line-height:1.25;min-width:0}
@@ -1669,7 +1670,7 @@ html.w-pela .logo i{background:var(--sun);color:var(--deep)}
 .rlo-u .lnk:hover{color:#b3261e;text-decoration:underline}
 .ubq-d input[type=date]{width:190px;height:44px}.ubq-d small{color:#1f6d77;font-weight:600}
 /* ===== Nová rezervace / úprava (nrz) ===== */
-.dlg.rdl.nrz-d{width:min(1180px,calc(100vw - 24px));padding:0;background:#fbfaf6;overflow:hidden;display:flex;flex-direction:column}
+.dlg.rdl.nrz-d{width:min(1180px,calc(100vw - 24px));padding:0;background:#fbfaf6;overflow:hidden;flex-direction:column}
 .dlg.rdl.nrz-d[open]{display:flex}
 .nrz{display:flex;flex-direction:column;max-height:calc(100vh - 24px);margin:0}
 .nrz-h{display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid var(--line);background:#fff;flex:none}
