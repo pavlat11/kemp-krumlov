@@ -253,3 +253,9 @@ main:has(.kp-ph){max-width:none}
 .kp-ln li.nah{opacity:.6}
 .kp-ln li.nah .kp-fo{color:var(--mut)}
 .kp-pl.kp-fl .kp-fli>p.kp-fo>button.kp-fz{color:#9a2f1f}
+/* nahrazená faktura: jen šedivý řádek s číslem */
+.kp-ln li.nah1>button{font-size:12.5px;color:var(--mut);padding:6px 10px;gap:8px}
+.kp-ln li.nah1 .kp-ri{opacity:.6}
+.kp-pl.kp-fl .kp-fli.nah1{background:#f6f6f3;border-color:transparent}
+.kp-pl.kp-fl .kp-fli.nah1>button:first-child{padding:6px 12px;color:var(--mut)}
+.kp-pl.kp-fl .kp-fli.nah1 b{font-weight:600;font-size:13px}
