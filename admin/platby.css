@@ -248,3 +248,8 @@ main:has(.kp-ph){max-width:none}
 .kp-pl.kp-fl .kp-fnt{padding:10px 12px 0;display:flex;flex-direction:column}
 .kp-pl.kp-fl .kp-fnt small{color:var(--mut);font-size:12.5px}
 .kp-pl.kp-fl .kp-fnt b{display:inline-flex;gap:6px;align-items:center}
+/* zrušená faktura */
+.kp-chip.c-zrus{background:#efece6;color:#6b665c;border-color:#d9d2c4}
+.kp-ln li.nah{opacity:.6}
+.kp-ln li.nah .kp-fo{color:var(--mut)}
+.kp-pl.kp-fl .kp-fli>p.kp-fo>button.kp-fz{color:#9a2f1f}

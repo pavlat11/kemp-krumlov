@@ -33,6 +33,7 @@ function chyba(t){obs.innerHTML='<h1>Faktura</h1><p class="chyba">'+esc(t)+'</p>
 if(!q.get('f')||!q.get('k')){chyba('Chybí údaje v odkazu.');return}
 fetch('api/?a=faktura_host&f='+encodeURIComponent(q.get('f'))+'&k='+encodeURIComponent(q.get('k'))).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.chyba||'Faktura nenalezena.');return d})}).then(function(d){
   var f=d.faktura,x=f.data||{},zal=x.typ==='zal',op=!!x.opravuje,nazev=op?'Opravný doklad':zal?'Zálohová faktura':'Faktura';
+  if(f.zrusena){document.title='Faktura '+f.cislo+' zrušena · Kemp Krumlov';obs.innerHTML='<h1>Faktura '+esc(f.cislo)+'</h1><p class="chyba">Tato faktura byla zrušena a už ji není potřeba platit.</p><p>Máte-li dotaz, napište nám prosím na e-mail uvedený v e-mailu s fakturou.</p>';return}
   var uh=(x.uhrazeno||[]).reduce(function(s,u){return s+(+u.castka||0)},0),zb=Math.max(0,Math.round(((+x.celkem||0)-uh)*100)/100);
   var js=document.createElement('script');js.src='js/faktura-pdf.js?v=1';
   js.onload=function(){
