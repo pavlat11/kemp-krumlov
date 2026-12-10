@@ -69,6 +69,8 @@ try {
   /* ---------- data pro web PE-LA (jiný hosting si je stáhne a uloží do mezipaměti) ---------- */
   case 'pela':
     header('Access-Control-Allow-Origin: *');
+    /* čas posledního stažení webem PE-LA (jeho server se představí „pe-la.cz“) – ukazuje Kontrola systému */
+    if (stripos((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 'pe-la.cz') !== false) try { kk_meta('pela_stazeno', (string) time()); } catch (Throwable $e) {}
     $kv = [];
     foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL AND (klic LIKE 'pela.%' OR klic = 'cenik')")->fetchAll() as $r) {
       $v = json_decode($r['hodnota'], true); if ($v !== null) $kv[$r['klic']] = $v;

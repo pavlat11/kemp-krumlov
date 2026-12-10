@@ -55,7 +55,7 @@ function view(box,H){styl();
       '<div class="kt-t"><b>'+esc(p.n)+'</b><span>'+esc(p.t||'')+'</span></div><div class="kt-a">'+a.join('')+'</div>'+
       (p.r&&p.s!=='ok'?'<p class="kt-r"><b>Co s tím:</b> '+esc(p.r)+'</p>':'')+'</li>'}
   function kresli(){var c=V?pocty(V):null;
-    var h='<section class="card"><div class="kt-hl"><div><h2>Kontrola systému</h2><p class="mut">Projde server, databázi, složky na disku, automatické úlohy, e-maily, platby, stav řeky, ceník, docházku, uživatele a aplikaci. U každé věci ukáže, jestli je v pořádku, a když ne, poradí, co s tím. Kontrola jen čte – nic nemění ani nemaže a trvá pár vteřin.</p></div>'+
+    var h='<section class="card"><div class="kt-hl"><div><h2>Kontrola systému</h2><p class="mut">Projde server, databázi, složky na disku, automatické úlohy, e-maily, platby, stav řeky, ceník, docházku, uživatele, aplikaci a web PE-LA. U každé věci ukáže, jestli je v pořádku, a když ne, poradí, co s tím. Kontrola jen čte – nic nemění ani nemaže a trvá pár vteřin.</p></div>'+
       '<button type="button" class="btn pri kt-spust" data-kt="start"'+(bezi?' disabled':'')+'>'+sv(IK.start,16)+(bezi?'Kontroluji…':V?'Spustit znovu':'Spustit kontrolu')+'</button></div>'+
       (bezi?'<p class="kt-bezi" role="status"><i aria-hidden="true"></i>Probíhá kontrola – chvilku strpení…</p>':'')+
       (V?'<div class="kt-sum" role="status"><div class="s-ok"><b>'+c.ok+'</b><small>v pořádku</small></div><div class="s-warn"><b>'+c.warn+'</b><small>upozornění</small></div><div class="s-err"><b>'+c.err+'</b><small>'+(c.err===1?'chyba':c.err>=2&&c.err<=4?'chyby':'chyb')+'</small></div></div>'+

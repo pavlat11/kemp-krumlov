@@ -519,6 +519,10 @@ function kk_kontrola($ja, $P) {
     else $k('Rychlá kopie dat přes web', 'warn', 'Nedostupná nebo poškozená (kód ' . $r[0] . ') – web se načte přes API pomaleji', 'Kopie se obnoví sama při další návštěvě webu. Když to trvá, zkontrolujte složku data/cache.');
   });
 
+  /* ================= WEB PE-LA (jiný hosting – server kempu se na něj zeptá přes internet jako návštěvník; jen čtení) ================= */
+  $sk('Web PE-LA');
+  kk_kt_pela($k, $zkus, $db);
+
   /* ================= APLIKACE A PROHLÍŽEČ ================= */
   $sk('Aplikace a prohlížeč');
   $zkus('Instalace jako aplikace', function () use ($k, $web) {
@@ -539,4 +543,135 @@ function kk_kontrola($ja, $P) {
   });
 
   return ['kdy' => time(), 'kdo' => (string) $ja['jmeno'], 'skupiny' => $G];
+}
+
+/* ================= WEB PE-LA =================
+   Web PE-LA (repozitář pavlat11/pela) běží na vlastním hostingu:
+   • texty, ceník, SEO a fotky si stahuje z api/?a=pela (mezipaměť 2 min, ?obnovit = hned),
+   • rezervační formulář kempu a jeho API vkládá přes svou adresu /rez/… (rez.php → web kempu, hlavička X-KK-Proxy: pela),
+   • rezervace z něj mají r.web = 'pela', e-maily jdou i do schránky PELA_EMAIL.
+   Adresa webu: PELA_URL v .env, jinak web z kontaktů PE-LA v šablonách, jinak https://www.pe-la.cz/.
+   Vše jen čte: stránky PE-LA, průchod /rez/ (jen a=stav a ověření, že neveřejné věci nepustí),
+   kontaktní formulář jen GET (nic se neodešle). */
+function kk_kt_pela_url() {
+  require_once __DIR__ . '/maily.php';
+  $u = trim((string) kk_env('PELA_URL', ''));
+  if ($u === '') $u = trim((string) (kk_sabl_vych()['kontaktPela']['web'] ?? ''));
+  if ($u === '' || !filter_var($u, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $u)) $u = 'https://www.pe-la.cz/';
+  return rtrim($u, '/') . '/';
+}
+function kk_kt_http($url, $hl = [], $sled = false) {
+  $c = curl_init($url);
+  curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_FOLLOWLOCATION => $sled, CURLOPT_MAXREDIRS => 3,
+    CURLOPT_USERAGENT => 'kemp-krumlov.cz kontrola', CURLOPT_HTTPHEADER => $hl]);
+  $t0 = microtime(true); $b = curl_exec($c); $kod = (int) curl_getinfo($c, CURLINFO_HTTP_CODE); $er = curl_error($c); curl_close($c);
+  return [$kod, $b === false ? '' : (string) $b, (int) round((microtime(true) - $t0) * 1000), $er];
+}
+/* platnost certifikátu (jen se připojí a přečte ho) */
+function kk_kt_cert($host, $port = 443, $ssl = []) {
+  $ctx = stream_context_create(['ssl' => $ssl + ['capture_peer_cert' => true, 'verify_peer' => true, 'verify_peer_name' => true, 'SNI_enabled' => true, 'peer_name' => $host]]);
+  $m = ''; set_error_handler(function ($n, $t) use (&$m) { $m .= ' ' . $t; return true; });
+  try { $s = stream_socket_client("ssl://$host:$port", $en, $es, 8, STREAM_CLIENT_CONNECT, $ctx); } finally { restore_error_handler(); }
+  if (!$s) { $m .= ' ' . $es;
+    if (stripos($m, 'match') !== false || stripos($m, 'peer_name') !== false) throw new Exception('certifikát patří jiné doméně');
+    if (stripos($m, 'verify failed') !== false || stripos($m, 'certificate') !== false) throw new Exception('certifikát vypršel nebo není důvěryhodný');
+    throw new Exception('nepodařilo se připojit' . ($es !== '' ? ' (' . $es . ')' : '')); }
+  $p = stream_context_get_params($s); fclose($s);
+  $c = @openssl_x509_parse($p['options']['ssl']['peer_certificate'] ?? '');
+  if (!$c) throw new Exception('certifikát se nepodařilo přečíst');
+  return [(int) ($c['validTo_time_t'] ?? 0), (string) ($c['issuer']['O'] ?? ($c['issuer']['CN'] ?? ''))];
+}
+function kk_kt_pela($k, $zkus, $db) {
+  $pu = kk_kt_pela_url(); $host = (string) parse_url($pu, PHP_URL_HOST); $https = stripos($pu, 'https://') === 0;
+
+  /* --- rezervace a e-maily PE-LA (jen databáze a nastavení) --- */
+  $zkus('Rezervace z webu PE-LA', function () use ($k, $db) {
+    $n = 0; $n30 = 0; $posl = null; $hr = date('Y-m-d H:i:s', strtotime('-30 days'));
+    foreach ($db->query("SELECT cislo, created_at, data FROM kk_rezervace WHERE smazano = 0 AND data LIKE '%\"web\"%' ORDER BY created_at DESC")->fetchAll() as $x) {
+      $d = json_decode($x['data'], true); if (($d['web'] ?? '') !== 'pela' || !empty($d['ukazka'])) continue;
+      $n++; if ((string) $x['created_at'] >= $hr) $n30++; if (!$posl) $posl = $x; }
+    if (!$n) { $k('Rezervace z webu PE-LA', 'info', 'Zatím žádná rezervace přes web PE-LA'); return; }
+    $t = $posl['created_at'] ? strtotime($posl['created_at']) : 0;
+    $k('Rezervace z webu PE-LA', 'ok', kk_kt_n($n, ['rezervace', 'rezervace', 'rezervací']) . ' celkem, ' . $n30 . ' za posledních 30 dní · poslední ' . kk_cislo_vs($posl['cislo']) . ($t ? ' (' . kk_kt_dt($t) . ')' : ''), '', '#rezervace');
+  });
+  $zkus('E-maily PE-LA', function () use ($k) {
+    $e = (string) kk_env('PELA_EMAIL', 'pelalode@seznam.cz'); $K = (array) (kk_sabl_vych()['kontaktPela'] ?? []); $ch = [];
+    if (trim((string) ($K['email'] ?? '')) === '') $ch[] = 'e-mail';
+    if (!array_filter((array) ($K['tel'] ?? []))) $ch[] = 'telefon';
+    if (!filter_var($e, FILTER_VALIDATE_EMAIL)) $k('E-maily PE-LA', 'err', 'Adresa schránky PE-LA (PELA_EMAIL) není platná – upozornění na rezervace z PE-LA nedojdou', 'Opravte PELA_EMAIL v private/.env, nebo ho smažte (použije se pelalode@seznam.cz).');
+    elseif ($ch) $k('E-maily PE-LA', 'warn', 'V e-mailech PE-LA chybí kontakt: ' . implode(', ', $ch), 'Pošlete výsledek správci webu (kontakty PE-LA jsou v api/sablony-vychozi.json).');
+    else $k('E-maily PE-LA', 'ok', 'Upozornění na rezervace a odpovědi hostů jdou na ' . $e . ' · e-maily v grafice PE-LA mají kontakty');
+  });
+  $zkus('Blokace rezervací přes PE-LA', function () use ($k, $db) {
+    /* společný strop všech návštěvníků PE-LA (lib.php kk_limit: max × 15) */
+    $M = ['rezpokus' => 1800, 'storno' => 450, 'mail' => 450, 'login' => 150]; $plne = [];
+    $s = $db->prepare("SELECT klic, pocet FROM kk_limity WHERE klic LIKE 'pela-celkem:%' AND do_kdy >= ?"); $s->execute([time()]);
+    foreach ($s->fetchAll() as $x) { $d = substr($x['klic'], 12); if (isset($M[$d]) && (int) $x['pocet'] >= $M[$d] * 0.8) $plne[] = ['rezpokus' => 'odesílání rezervací', 'storno' => 'storno', 'mail' => 'e-maily', 'login' => 'přihlášení'][$d]; }
+    if ($plne) $k('Blokace rezervací přes PE-LA', 'warn', 'Přes web PE-LA přichází neobvykle mnoho požadavků (' . implode(', ', $plne) . ') – může se brzy na hodinu zablokovat', 'Blokace sama zmizí do hodiny. Když se to opakuje, někdo web PE-LA zahlcuje – pošlete výsledek správci webu.');
+    else $k('Blokace rezervací přes PE-LA', 'ok', 'Rezervace přes PE-LA nejsou blokované kvůli přetížení');
+  });
+
+  /* --- dotazy na web PE-LA přes internet --- */
+  if (!function_exists('curl_init')) { $k('Web PE-LA', 'info', 'Server nemá curl – web PE-LA se odsud ověřit nedá'); return; }
+  $uvod = null; $spojeno = true;
+  $zkus('Stránky webu PE-LA', function () use ($k, $pu, &$uvod, &$spojeno) {
+    $chybi = []; $ms = 0; $prvni = null;
+    foreach (['' => 'úvod', 'kanoe' => 'kanoe', 'rafty' => 'rafty', 'vybaveni' => 'vybavení', 'en/' => 'EN', 'de/' => 'DE'] as $c => $n) {
+      $r = kk_kt_http($pu . $c, [], true); $ms = max($ms, $r[2]);
+      if ($c === '') { $prvni = $r; if ($r[0] === 200) $uvod = $r[1]; }
+      if ($r[0] !== 200 || stripos($r[1], 'pe-la') === false) $chybi[] = $n . ' (' . ($r[0] ?: 'nespojeno') . ')';
+    }
+    if ($prvni && !$prvni[0]) $spojeno = false;
+    if ($prvni && !$prvni[0]) $k('Stránky webu PE-LA', 'err', 'Web PE-LA (' . $pu . ') se nepodařilo otevřít: ' . ($prvni[3] ?: 'neodpovídá'), 'Zkontrolujte, že běží hosting PE-LA a že doména pe-la.cz nevypršela. Když web jde otevřít v prohlížeči, pošlete výsledek správci webu.');
+    elseif ($chybi) $k('Stránky webu PE-LA', 'err', 'Neotevře se: ' . implode(', ', $chybi), 'Nahrajte web PE-LA znovu (v repozitáři pela: Actions → Deploy na FTP → Run workflow). Když chyba trvá, pošlete výsledek správci webu.');
+    else $k('Stránky webu PE-LA', $ms > 4000 ? 'warn' : 'ok', 'Úvod, kanoe, rafty, vybavení, EN i DE se otevřou na ' . $pu . ' (nejpomalejší ' . $ms . ' ms)', $ms > 4000 ? 'Web PE-LA odpovídá pomalu.' : '');
+  });
+  $zkus('Zabezpečené spojení PE-LA (HTTPS)', function () use ($k, $host, $https) {
+    if (!$https) { $k('Zabezpečené spojení PE-LA (HTTPS)', 'warn', 'Web PE-LA se kontroluje na http:// – bez zabezpečeného spojení', 'Zapněte na hostingu PE-LA certifikát Let\'s Encrypt a v .env nastavte PELA_URL=https://www.pe-la.cz/.'); return; }
+    try { list($do, $vyd) = kk_kt_cert($host); }
+    catch (Throwable $e) { $k('Zabezpečené spojení PE-LA (HTTPS)', 'err', 'Certifikát webu PE-LA není platný: ' . $e->getMessage(), 'Návštěvníkům se ukáže varování „Nezabezpečený web“. V administraci hostingu PE-LA obnovte certifikát (Let\'s Encrypt).'); return; }
+    $dni = (int) floor(($do - time()) / 86400);
+    if ($dni < 0) $k('Zabezpečené spojení PE-LA (HTTPS)', 'err', 'Certifikát vypršel ' . kk_kt_dt($do), 'V administraci hostingu PE-LA obnovte certifikát (Let\'s Encrypt).');
+    elseif ($dni < 14) $k('Zabezpečené spojení PE-LA (HTTPS)', 'warn', 'Certifikát vyprší za ' . kk_kt_n($dni, ['den', 'dny', 'dní']) . ' (' . kk_kt_dt($do) . ')', 'Let\'s Encrypt se obnovuje sám asi 30 dní předem – když se to nestalo, obnovte ho v administraci hostingu PE-LA.');
+    else $k('Zabezpečené spojení PE-LA (HTTPS)', 'ok', 'Certifikát platný do ' . date('j. n. Y', $do) . ($vyd ? ' (' . $vyd . ')' : ''));
+  });
+  if (!$spojeno) { $k('Další kontroly webu PE-LA', 'info', 'Napojení na administraci, rezervační formulář, průchod rezervací, ochrana a kontaktní formulář se ověří, až web PE-LA zase odpoví'); return; }
+  $zkus('Napojení na administraci', function () use ($k, $pu) {
+    /* ?obnovit = web PE-LA si hned stáhne api/?a=pela (stejně jako po uložení v administraci); api zapíše čas do kk_meta 'pela_stazeno' */
+    $t0 = time(); $r = kk_kt_http($pu . '?obnovit=' . $t0, [], true);
+    $t = (int) kk_meta('pela_stazeno');
+    if ($t >= $t0 - 2) $k('Napojení na administraci', 'ok', 'Web PE-LA si právě stáhl texty, ceník, SEO a fotky z administrace – změny se na něm projeví do 2 minut');
+    elseif (!$r[0]) $k('Napojení na administraci', 'warn', 'Nedá se ověřit – web PE-LA neodpovídá', 'Viz Stránky webu PE-LA výše.');
+    else $k('Napojení na administraci', $t && time() - $t < 86400 ? 'warn' : 'err', 'Web PE-LA si data z administrace nestáhl' . ($t ? ' (naposledy ' . kk_kt_cas(time() - $t) . ')' : ' – zatím nikdy') . ' – ukazuje staré texty a ceny', 'Na webu PE-LA je asi špatná adresa kempu. V repozitáři pela zkontrolujte secret KEMP_URL (má být https://www.kemp-krumlov.cz) a pusťte Deploy na FTP znovu.');
+  });
+  $zkus('Rezervační formulář na webu PE-LA', function () use ($k, $pu, &$uvod) {
+    if ($uvod === null) { $k('Rezervační formulář na webu PE-LA', 'warn', 'Nedá se ověřit – úvodní stránka PE-LA se neotevřela'); return; }
+    if (strpos($uvod, 'rezervace.html?web=pela') === false) { $k('Rezervační formulář na webu PE-LA', 'err', 'Na úvodní stránce PE-LA chybí rezervační formulář kempu', 'Nahrajte web PE-LA znovu (Deploy na FTP). Když chyba trvá, pošlete výsledek správci webu.'); return; }
+    $r = kk_kt_http($pu . 'rez/rezervace.html?web=pela');
+    if ($r[0] !== 200 || strlen($r[1]) < 500) $k('Rezervační formulář na webu PE-LA', 'err', 'Formulář je na stránce, ale neotevře se (kód ' . ($r[0] ?: 'žádný') . ')', 'Hosté přes PE-LA nemůžou rezervovat. Zkontrolujte na hostingu PE-LA soubor rez.php a secret KEMP_URL.');
+    else $k('Rezervační formulář na webu PE-LA', 'ok', 'Je na úvodní stránce a načte se přes adresu PE-LA · ' . $r[2] . ' ms');
+  });
+  $zkus('Průchod rezervací PE-LA → kemp', function () use ($k, $pu) {
+    $r = kk_kt_http($pu . 'rez/api/?a=stav'); $j = json_decode($r[1], true);
+    if ($r[0] === 502) $k('Průchod rezervací PE-LA → kemp', 'err', 'Web PE-LA se nedovolá na server kempu („Rezervační systém je teď nedostupný“)', 'Hosté přes PE-LA nemůžou rezervovat. V repozitáři pela zkontrolujte secret KEMP_URL a pusťte Deploy na FTP znovu.');
+    elseif ($r[0] !== 200 || !is_array($j) || empty($j['ok'])) $k('Průchod rezervací PE-LA → kemp', 'err', 'Neočekávaná odpověď (kód ' . ($r[0] ?: 'žádný') . ')', 'Hosté přes PE-LA asi nemůžou rezervovat. Pošlete výsledek správci webu.');
+    elseif ((int) ($j['schema'] ?? 0) !== KK_SCHEMA) $k('Průchod rezervací PE-LA → kemp', 'warn', 'Web PE-LA posílá rezervace na jiný server nebo jinou verzi systému (verze dat ' . (int) ($j['schema'] ?? 0) . ', tady ' . KK_SCHEMA . ')', 'V repozitáři pela zkontrolujte secret KEMP_URL – má vést na tento web.');
+    else $k('Průchod rezervací PE-LA → kemp', 'ok', 'Rezervace z PE-LA dojdou na tento server · ' . $r[2] . ' ms');
+  });
+  $zkus('Ochrana webu PE-LA', function () use ($k, $pu) {
+    /* [cesta, povolené kódy, co by uniklo] – nic z toho nesmí jít otevřít (prázdná odpověď = PHP soubor se jen spustil, nic neprozradil) */
+    $T = [['rez/api/?a=zmeny', [401], 'data administrace přes průchod'], ['rez/admin/', [403, 404], 'administrace přes průchod'], ['rez/api/lib.php', [403, 404], 'soubory serveru kempu přes průchod'],
+      ['forms/config.php', [403, 404], 'heslo ke schránce PE-LA'], ['forms/form-errors.log', [403, 404], 'záznam chyb formuláře'], ['data/kemp-cache.json', [403, 404], 'mezipaměť dat']];
+    $spat = [];
+    foreach ($T as $t) { $r = kk_kt_http($pu . $t[0]); if ($r[0] >= 200 && $r[0] < 300 && trim($r[1]) !== '' && !in_array($r[0], $t[1], true)) $spat[] = $t[2] . ' (' . $r[0] . ')'; }
+    if ($spat) $k('Ochrana webu PE-LA', 'err', 'POZOR – jde otevřít: ' . implode(', ', $spat), 'Ihned pošlete výsledek správci webu. Na hostingu PE-LA chybí nebo nefunguje soubor .htaccess.');
+    else $k('Ochrana webu PE-LA', 'ok', 'Přes web PE-LA nejde otevřít administrace, data, soubory serveru ani heslo ke schránce');
+  });
+  $zkus('Kontaktní formulář PE-LA', function () use ($k, $pu) {
+    /* jen GET – formulář ho odmítne („Neplatný požadavek“), nic se neodešle; ověří, že je na serveru nastavení schránky */
+    $r = kk_kt_http($pu . 'forms/contact.php', ['X-Requested-With: XMLHttpRequest']);
+    if ($r[0] === 200 && strpos($r[1], 'MSG:') === 0) $k('Kontaktní formulář PE-LA', 'ok', 'Je nahraný i s nastavením schránky (nic se neodeslalo)');
+    elseif ($r[0] >= 500 || ($r[0] === 200 && trim($r[1]) === '')) $k('Kontaktní formulář PE-LA', 'err', 'Formulář na serveru spadne (kód ' . $r[0] . ') – asi chybí forms/config.php', 'Dotazy z formuláře „Napište nám“ nedojdou. Na hosting PE-LA nahrajte forms/config.php podle forms/config.example.php (heslo ke schránce).');
+    else $k('Kontaktní formulář PE-LA', 'warn', 'Neočekávaná odpověď (kód ' . ($r[0] ?: 'žádný') . ')', 'Vyzkoušejte formulář „Napište nám“ na webu PE-LA sami. Když nedojde, pošlete výsledek správci webu.');
+  });
 }
