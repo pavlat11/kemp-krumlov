@@ -364,7 +364,7 @@ function kk_auto_maily($limit = 20) {
       $F = $db->query("SELECT cislo, rez_id, data FROM kk_faktury WHERE demo = 0")->fetchAll(); $opravene = [];
       foreach ($F as $f) { $d = json_decode($f['data'], true) ?: []; if (!empty($d['opravuje'])) $opravene[$d['opravuje']] = 1; }
       foreach ($F as $f) {
-        $d = json_decode($f['data'], true) ?: []; if (($d['splatnost'] ?? '') !== $zitra || isset($opravene[$f['cislo']])) continue;
+        $d = json_decode($f['data'], true) ?: []; if (($d['splatnost'] ?? '') !== $zitra || isset($opravene[$f['cislo']]) || !empty($d['storno'])) continue;
         $cel = kk_n($d['celkem'] ?? 0); if ($cel <= 0) continue;
         if ($prijato && $prijato($f['rez_id']) >= $cel) continue;
         $fronta[] = [$f['rez_id'], ['pripFaktura:' . $f['cislo']], ['_faktura' => ['cislo' => $f['cislo'], 'castka' => $cel, 'splatnost' => $d['splatnost']]]];
