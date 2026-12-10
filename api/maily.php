@@ -135,11 +135,12 @@ function kk_email_html($t, $j, $predmet, $text, $r, $extra = '') {
     'zruseno' => ['cs' => 'Rezervace zrušena', 'en' => 'Booking cancelled', 'de' => 'Reservierung storniert'], 'zaloha' => ['cs' => 'Zaplaťte prosím zálohu', 'en' => 'Please pay the deposit', 'de' => 'Bitte Anzahlung leisten'],
     'zaplaceno' => ['cs' => 'Záloha přijata', 'en' => 'Deposit received', 'de' => 'Anzahlung erhalten'], 'propadla' => ['cs' => 'Rezervace propadla', 'en' => 'Booking expired', 'de' => 'Reservierung verfallen'],
     'pripominka' => ['cs' => 'Připomínka zálohy', 'en' => 'Deposit reminder', 'de' => 'Erinnerung an die Anzahlung'], 'pripFaktura' => ['cs' => 'Připomínka splatnosti faktury', 'en' => 'Invoice due reminder', 'de' => 'Zahlungserinnerung'],
-    'kemp' => ['cs' => ($r['stav'] ?? '') === 'pop' ? 'Nová poptávka' : 'Nová rezervace'], 'stornoKemp' => ['cs' => 'Host zrušil rezervaci']][$t] ?? [];
+    'kemp' => ['cs' => ($r['stav'] ?? '') === 'pop' ? 'Nová poptávka' : 'Nová rezervace'], 'stornoKemp' => ['cs' => 'Host zrušil rezervaci'],
+    'fakturaZal' => ['cs' => 'Zálohová faktura', 'en' => 'Advance invoice', 'de' => 'Vorschussrechnung'], 'faktura' => ['cs' => 'Faktura', 'en' => 'Invoice', 'de' => 'Rechnung']][$t] ?? [];
   $oranz = ['#fdf0de', '#9a5a0c', '#e08a1e']; $modra = ['#e3f1f2', '#1f6d77', '#1f6d77']; $seda = ['#efece6', '#6b665c', '#9a9384'];
-  $BAR = ['poptavka' => $oranz, 'rezervace' => $modra, 'zruseno' => $seda, 'propadla' => $seda, 'zaloha' => $oranz, 'zaplaceno' => $modra, 'pripominka' => $oranz, 'pripFaktura' => $oranz, 'kemp' => $modra, 'stornoKemp' => $seda][$t] ?? $modra;
+  $BAR = ['poptavka' => $oranz, 'rezervace' => $modra, 'zruseno' => $seda, 'propadla' => $seda, 'zaloha' => $oranz, 'zaplaceno' => $modra, 'pripominka' => $oranz, 'pripFaktura' => $oranz, 'kemp' => $modra, 'stornoKemp' => $seda, 'fakturaZal' => $oranz, 'faktura' => $modra][$t] ?? $modra;
   if ($PL) $BAR = array_map(function ($c) { return $c === '#e08a1e' ? '#ffb81c' : ($c === '#fdf0de' ? '#fff4d6' : ($c === '#9a5a0c' ? '#8a6200' : $c)); }, $BAR);
-  $IKO = ['poptavka' => '&#9203;', 'rezervace' => '&#10003;', 'zruseno' => '&#10005;', 'propadla' => '&#10005;', 'zaloha' => '&#9203;', 'zaplaceno' => '&#10003;', 'pripominka' => '&#9203;', 'pripFaktura' => '&#9203;', 'kemp' => '&#9993;', 'stornoKemp' => '&#10005;'][$t] ?? '';
+  $IKO = ['poptavka' => '&#9203;', 'rezervace' => '&#10003;', 'zruseno' => '&#10005;', 'propadla' => '&#10005;', 'zaloha' => '&#9203;', 'zaplaceno' => '&#10003;', 'pripominka' => '&#9203;', 'pripFaktura' => '&#9203;', 'kemp' => '&#9993;', 'stornoKemp' => '&#10005;', 'fakturaZal' => '&#9993;', 'faktura' => '&#9993;'][$t] ?? '';
   $L = ['cs' => ['Kontakt', 'Odpovědět můžete přímo na tento e-mail.'], 'en' => ['Contact', 'You can reply directly to this e-mail.'], 'de' => ['Kontakt', 'Sie können direkt auf diese E-Mail antworten.']][$j] ?? ['Kontakt', ''];
   $body = '';
   foreach (preg_split('/\n\s*\n/', str_replace("\r", '', kk_dosad($text, $r, $j))) as $bl) {
@@ -212,6 +213,42 @@ function kk_qr_platba($r, $castka = null, $splatnost = null) {
   try { return kk_qr_png($spd, 6, 3); } catch (Throwable $e) { error_log('KK QR: ' . $e->getMessage()); return null; }
 }
 
+/* ---- faktura v e-mailu: blok s číslem, částkou a odkazem ke stažení PDF (faktura.html) ---- */
+function kk_faktura_je_zal($row) { $d = json_decode($row['data'], true) ?: []; return ($d['typ'] ?? '') === 'zal'; }
+function kk_faktura_blok($row, $j) {
+  $e = function ($x) { return str_replace(['&', '<', '>', '"'], ['&amp;', '&lt;', '&gt;', '&quot;'], (string) $x); };
+  $d = json_decode($row['data'], true) ?: []; $zal = ($d['typ'] ?? '') === 'zal'; $url = kk_faktura_odkaz($row); $c = kk_m_kc($d['celkem'] ?? 0);
+  $T = ['cs' => [$zal ? 'Zálohová faktura' : 'Faktura', 'č. ' . $row['cislo'] . ($c ? ' na ' . $c : ''), 'Stáhnout PDF'],
+        'en' => [$zal ? 'Advance invoice' : 'Invoice', 'no. ' . $row['cislo'] . ($c ? ' for ' . $c : ''), 'Download PDF'],
+        'de' => [$zal ? 'Vorschussrechnung' : 'Rechnung', 'Nr. ' . $row['cislo'] . ($c ? ' über ' . $c : ''), 'PDF herunterladen']][$j] ?? null;
+  if (!$T) $T = ['Faktura', $row['cislo'], 'PDF'];
+  $h = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f4ec;border:1px solid #e6e0d2;border-radius:12px;margin:0 0 20px"><tr>'
+     . '<td style="padding:14px 16px;font-size:14px;line-height:1.55;color:#1d2b24"><b style="font-size:16px;color:#0f2219">' . $e($T[0]) . '</b><br>' . $e($T[1]) . '</td>'
+     . '<td align="right" style="padding:14px 16px 14px 0;white-space:nowrap"><a href="' . $e($url) . '" style="display:inline-block;background:#173a29;border-radius:999px;padding:10px 16px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none">' . $e($T[2]) . '</a></td></tr></table>';
+  return [$h, $T[0] . ' ' . $T[1] . ': ' . $url];
+}
+/* faktura hostovi jako příloha (Platby / detail rezervace → Odeslat znovu); vrací ['kdy' => …] */
+function kk_posli_fakturu($r, $row, $komu, $pdf) {
+  $d = json_decode($row['data'], true) ?: []; $zal = ($d['typ'] ?? '') === 'zal'; $op = !empty($d['opravuje']);
+  $j = kk_mail_jazyk($r, 'faktura'); $pela = ($r['web'] ?? '') === 'pela'; $firma = $pela ? 'PE-LA' : 'Kemp Krumlov';
+  $zap = function_exists('kk_platby_prijato') ? kk_platby_prijato($r['id']) : 0; $zb = max(0, round((float) ($d['celkem'] ?? 0) - $zap, 2));
+  $c = $row['cislo']; $kc = kk_m_kc($zb); $sp = kk_m_f($d['splatnost'] ?? ''); $ucet = (string) ($d['ucet'] ?? ''); $vs = (string) ($d['vs'] ?? '');
+  $N = ['cs' => [$op ? 'Opravný doklad' : ($zal ? 'Zálohová faktura' : 'Faktura'), 'Dobrý den, {jmeno},', 'v příloze posíláme ' . ($op ? 'opravný doklad' : ($zal ? 'zálohovou fakturu' : 'fakturu')) . ' č. ' . $c . ' k rezervaci {cislo}.' . ($op ? ' Nahrazuje doklad ' . $d['opravuje'] . '.' : ''),
+          ['Částka k úhradě', 'Číslo účtu', 'Variabilní symbol', 'Splatnost'], 'Doklad je už zaplacený – děkujeme.', 'S pozdravem'],
+        'en' => [$op ? 'Corrective invoice' : ($zal ? 'Advance invoice' : 'Invoice'), 'Hello {jmeno},', 'please find attached ' . ($op ? 'the corrective invoice' : ($zal ? 'the advance invoice' : 'the invoice')) . ' no. ' . $c . ' for booking {cislo}.' . ($op ? ' It replaces ' . $d['opravuje'] . '.' : ''),
+          ['Amount due', 'Account number', 'Payment reference', 'Due date'], 'The invoice has already been paid – thank you.', 'Best regards'],
+        'de' => [$op ? 'Korrekturrechnung' : ($zal ? 'Vorschussrechnung' : 'Rechnung'), 'Guten Tag {jmeno},', 'im Anhang senden wir Ihnen ' . ($op ? 'die Korrekturrechnung' : ($zal ? 'die Vorschussrechnung' : 'die Rechnung')) . ' Nr. ' . $c . ' zur Reservierung {cislo}.' . ($op ? ' Sie ersetzt ' . $d['opravuje'] . '.' : ''),
+          ['Offener Betrag', 'Kontonummer', 'Verwendungszweck', 'Fällig am'], 'Die Rechnung ist bereits bezahlt – vielen Dank.', 'Mit freundlichen Grüßen']][$j];
+  $text = $N[1] . "\n\n" . $N[2] . "\n\n" . ($zb >= 1 ? implode("\n", array_filter([$N[3][0] . ': ' . $kc, $ucet !== '' ? $N[3][1] . ': ' . kk_m_ucet_txt($j) : '', $vs !== '' ? $N[3][2] . ': ' . $vs : '', $sp !== '' ? $N[3][3] . ': ' . $sp : ''])) : $N[4]) . "\n\n" . $N[5] . "\n" . $firma;
+  $pred = $N[0] . ' ' . $c . ' – ' . $firma;
+  $b = kk_faktura_blok($row, $j);
+  $html = kk_email_html($zal ? 'fakturaZal' : 'faktura', $j, $pred, $text, $r, $b[0]);
+  $t = kk_dosad($text, $r, $j) . "\n\n" . $b[1];
+  $jmeno = ($op ? 'Opravny-doklad-' : ($zal ? 'Zalohova-faktura-' : 'Faktura-')) . $c . '.pdf';
+  kk_mail($komu, $pred, $html, $t, $pela ? kk_env('PELA_EMAIL', 'pelalode@seznam.cz') : kk_email_kemp(), [], $pela ? 'PE-LA půjčovna lodí' : '', [['jmeno' => $jmeno, 'typ' => 'application/pdf', 'data' => $pdf]]);
+  return ['kdy' => kk_ms()];
+}
+
 /* složí a pošle e-mail k rezervaci; vrací ['ok'=>…] nebo ['ok'=>false,'bez'=>true] (host bez e-mailu).
    Záznam o odeslání (r.maily) zapíše do $r – uložení je na volajícím (kk_maily_zapis). */
 function kk_posli_mail_rez(&$r, $druh, $znovu = false, $znacka = null) {
@@ -232,13 +269,26 @@ function kk_posli_mail_rez(&$r, $druh, $znovu = false, $znacka = null) {
     $q = $druh === 'pripFaktura' ? kk_qr_platba($r, $fa['castka'] ?? 0, $fa['splatnost'] ?? '') : kk_qr_platba($r);
     if ($q) { $obr['qrplatba'] = ['data' => $q, 'typ' => 'image/png', 'ext' => 'png']; $extra = kk_qr_blok($j); }
   }
+  /* výzva k zaplacení zálohy a připomínky: k e-mailu patří faktura – zálohovou server vystaví sám (jen se zálohou),
+     host dostane její číslo a odkaz ke stažení PDF; odeslání se zapíše k faktuře */
+  $fa = null;
+  if ($druh === 'zaloha' || $druh === 'pripominka' || $druh === 'pripFaktura') {
+    try {
+      require_once __DIR__ . '/platby.php';
+      if ($druh === 'pripFaktura') { kk_platby_instaluj(); $s = kk_db()->prepare("SELECT * FROM kk_faktury WHERE cislo = ? AND rez_id = ?"); $s->execute([(string) (($r['_faktura'] ?? [])['cislo'] ?? ''), $r['id'] ?? '']); $fa = $s->fetch() ?: null; }
+      else $fa = kk_faktura_zal_zajisti($r);
+      if ($fa) { $b = kk_faktura_blok($fa, $j); $extra .= $b[0]; }
+    } catch (Throwable $e) { $fa = null; error_log('KK faktura k e-mailu: ' . $e->getMessage()); }
+  }
   $html = kk_email_html($druh, $j, $pred, $text, $r, $extra);
   $pelaMail = kk_env('PELA_EMAIL', 'pelalode@seznam.cz'); $jm = $pela ? 'PE-LA půjčovna lodí' : '';
   $p = kk_dosad($pred, $r, $j); $t = kk_dosad($text, $r, $j);
+  if ($fa) $t .= "\n\n" . $b[1];
   kk_mail($komu, $p, $html, $t, $kemp ? (string) ($r['email'] ?? '') : ($pela ? $pelaMail : kk_email_kemp()), $obr, $jm);
   if ($kemp && $pela && filter_var($pelaMail, FILTER_VALIDATE_EMAIL) && strcasecmp($pelaMail, $komu) !== 0) kk_mail($pelaMail, $p, $html, $t, (string) ($r['email'] ?? ''), $obr, $jm);
   $kdy = kk_ms();
-  return ['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy, 'ulozit' => kk_maily_zapis($r, $znacka, $kdy)];
+  if ($fa) { try { kk_faktura_odeslano($fa['id'], $komu, 'Systém', kk_mail_nazvy()[$druh] ?? $druh); } catch (Throwable $e) { error_log('KK faktura odesláno: ' . $e->getMessage()); } }
+  return ['ok' => true, 'komu' => $kemp ? 'kemp' : $komu, 'kdy' => $kdy, 'ulozit' => kk_maily_zapis($r, $znacka, $kdy)] + ($fa ? ['faktura' => $fa['cislo'], 'fakturaZal' => kk_faktura_je_zal($fa)] : []);
 }
 /* několik e-mailů po sobě, chyby se zapíšou do historie rezervace (cron je zkusí znovu) */
 function kk_posli_maily_rez($id, $druhy, $kdo = 'Systém', $extra = []) {
@@ -250,7 +300,7 @@ function kk_posli_maily_rez($id, $druhy, $kdo = 'Systém', $extra = []) {
     if (isset($extra['_faktura'])) $r['_faktura'] = $extra['_faktura'];
     try { $x = kk_posli_mail_rez($r, $d, false, $zn ? $d . ':' . $zn : null); unset($r['_faktura']); $o[$d] = $x;
       if (!empty($x['ok']) && empty($x['uz'])) { if ($x['ulozit']) $ulozit = true;
-        { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => $x['kdy'], 'kdo' => $kdo, 'co' => 'Odeslán e-mail: ' . ($NAZ[$d] ?? $d) . ($x['komu'] !== 'kemp' ? ' (' . $x['komu'] . ')' : ' (kemp)')]]), -200); $ulozit = true; } } }
+        { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => $x['kdy'], 'kdo' => $kdo, 'co' => 'Odeslán e-mail: ' . ($NAZ[$d] ?? $d) . ($x['komu'] !== 'kemp' ? ' (' . $x['komu'] . ')' : ' (kemp)') . (!empty($x['faktura']) ? ' – ' . (!empty($x['fakturaZal']) ? 'zálohová faktura ' : 'faktura ') . $x['faktura'] : '')]]), -200); $ulozit = true; } } }
     catch (Throwable $e) { unset($r['_faktura']); $o[$d] = ['ok' => false, 'chyba' => $e->getMessage()]; error_log('KK mail ' . $d . ': ' . $e->getMessage());
       { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => 'Systém', 'co' => 'E-mail „' . ($NAZ[$d] ?? $d) . '“ se nepodařilo odeslat – zkusí se znovu.']]), -200); $ulozit = true; } }
   }

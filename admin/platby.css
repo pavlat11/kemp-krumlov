@@ -214,3 +214,18 @@
 main:has(.kp-ph){max-width:none}
 .kp-t td small{max-width:420px}
 @media (min-width:1700px){.kp-kpi{gap:16px}.kp-cols{gap:16px}}
+
+/* odeslání faktury hostovi e-mailem */
+.kp-fli{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.kp-fli>button:first-child{flex:1 1 260px;width:auto}
+.kp-fli .kp-fs{width:auto;flex:none;align-self:center;font-size:13px;font-weight:700;color:var(--deep2,#173a29);gap:6px;justify-content:center}
+.kp-fo{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mut)}
+.kp-fo.ok{color:var(--ok)}
+.kp-fo svg{flex:none}
+.kp-fo span{flex:1;min-width:0}
+.kp-fo button{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--deep2,#173a29);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.kp-ln li>p.kp-fo{margin:0;padding:0 10px 8px 40px}
+.kp-fod{font-size:13px;white-space:nowrap}
+.kp-fak{white-space:nowrap}
+.kp-odl{margin:6px 0 10px;font-size:13px}.kp-odl ul{list-style:none;margin:4px 0 0;padding:0}.kp-odl li{padding:2px 0;color:var(--mut)}.kp-odl li span{color:var(--ink,#14221a);font-weight:700}
+.kp-fne>span{flex:1 1 260px;display:flex;flex-direction:column;min-width:0}.kp-fne>span b{display:inline-flex;gap:6px;align-items:center}.kp-fne{padding:8px 10px;border:1.5px dashed var(--line);border-radius:12px}.kp-ln li.kp-fne{border:0;border-top:1px solid var(--line);border-radius:0}
