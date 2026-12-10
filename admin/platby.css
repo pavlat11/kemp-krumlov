@@ -229,3 +229,8 @@ main:has(.kp-ph){max-width:none}
 .kp-fak{white-space:nowrap}
 .kp-odl{margin:6px 0 10px;font-size:13px}.kp-odl ul{list-style:none;margin:4px 0 0;padding:0}.kp-odl li{padding:2px 0;color:var(--mut)}.kp-odl li span{color:var(--ink,#14221a);font-weight:700}
 .kp-fne>span{flex:1 1 260px;display:flex;flex-direction:column;min-width:0}.kp-fne>span b{display:inline-flex;gap:6px;align-items:center}.kp-fne{padding:8px 10px;border:1.5px dashed var(--line);border-radius:12px}.kp-ln li.kp-fne{border:0;border-top:1px solid var(--line);border-radius:0}
+/* řádek odeslání faktury v detailu rezervace: tlačítko nesmí dědit plnou šířku z .kp-ln button */
+.kp-ln p.kp-fo{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.kp-ln p.kp-fo>span{flex:1 1 auto;min-width:0}
+.kp-ln p.kp-fo>button{width:auto;flex:none;display:inline;padding:0;font-size:12.5px;background:none;border:0;line-height:1.35}
+.kp-ln p.kp-fo>button:hover{background:none}
