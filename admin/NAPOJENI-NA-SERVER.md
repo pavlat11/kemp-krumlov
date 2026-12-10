@@ -43,6 +43,11 @@
 - **Web PE-LA** (repozitář `pavlat11/pela`, vlastní hosting) si data z administrace stahuje z `api/?a=pela`
   (veřejné: texty, SEO, galerie, fotky, ikony webu PE-LA a společný ceník) a drží je 2 minuty v mezipaměti.
   Fotky nahrané v administraci načítá přímo z webu kempu (`data/fotky`, `data/obrazky`).
+  Když se `api/?a=pela` zeptá server PE-LA (User-Agent `pe-la.cz`), uloží se čas do `kk_meta` `pela_stazeno`.
+- **Kontrola systému → Web PE-LA** (`kk_kt_pela` v `api/kontrola.php`) se ptá webu PE-LA přes internet (adresa `PELA_URL`
+  v `.env`, výchozí `https://www.pe-la.cz/`): stránky CZ/EN/DE, certifikát, `?obnovit` + `pela_stazeno` (napojení na administraci),
+  formulář a průchod `/rez/api/?a=stav`, ochrana (`rez/api/?a=zmeny` 401, `forms/config.php` aj. 403/404) a kontaktní formulář
+  jen GET s `X-Requested-With` (odpoví „MSG:…“, nic neodešle). Jen čte.
 
 ## Původní popis (náhled bez serveru)
 
