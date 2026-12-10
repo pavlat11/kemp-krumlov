@@ -1927,3 +1927,9 @@ details.kl-d>summary .kl-h{margin:16px 0 6px}
 .mfa-st{margin:0 0 8px}.mfa-malo{color:var(--warn);font-weight:600}
 .mfa-lo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px;font-size:14px}.mfa-lo .lnk{color:var(--mut);font-weight:600}
 .login .mfa-ul{margin-bottom:16px}.login .mfa-kr{margin-bottom:6px}
+/* štítek: přes který web host objednal (Kemp Krumlov / PE-LA) – vedle jména v seznamu i v detailu */
+.rpres{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:7px;font-size:11.5px;font-weight:800;line-height:1.5;letter-spacing:.01em;white-space:nowrap;vertical-align:middle;font-family:inherit}
+.rpres.kemp{background:#e3eee6;color:#173b2a}
+.rpres.pela{background:#dff0ef;color:#0c3640;box-shadow:inset 0 0 0 1.5px #1b8a8c}
+.rzr.vb .vb-r1 .rpres{margin-left:-4px}
+.rdx-h h2 .rpres{font-size:12.5px;position:relative;top:-2px}
