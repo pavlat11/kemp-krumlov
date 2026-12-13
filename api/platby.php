@@ -142,7 +142,7 @@ function kk_platba_ven($r) {
     'id' => $r['id'], 'zdroj' => $r['zdroj'], 'datum' => $r['datum'], 'castka' => (float) $r['castka'], 'mena' => $r['mena'],
     'vs' => $r['vs'] ?? '', 'ks' => $r['ks'] ?? '', 'ss' => $r['ss'] ?? '', 'protiucet' => $r['protiucet'] ?? '', 'nazev' => $r['nazev'] ?? '',
     'zprava' => $r['zprava'] ?? '', 'rez' => $r['rez_id'], 'stav' => $r['stav'], 'parovani' => $r['parovani'],
-    'pozn' => $d['pozn'] ?? '', 'hist' => $d['hist'] ?? [], 'pridano' => $r['created_at'], 'hotove' => kk_platba_hotove($r),
+    'pozn' => $d['pozn'] ?? '', 'hist' => $d['hist'] ?? [], 'zruseno' => $d['zruseno'] ?? null, 'pridano' => $r['created_at'], 'hotove' => kk_platba_hotove($r),
   ];
 }
 function kk_platba($id) {
@@ -215,7 +215,7 @@ function kk_platby_prijato($rezId) {
 }
 
 /* Stav platby rezervace z JEDINÉHO zdroje: spárovaných příchozích plateb (z účtu i ručně zadaných – hotově/kartou).
-   Ruční označení v rezervaci se nepočítá, takže po zrušení spárování, smazání nebo přesunu platby se vše přepočítá samo.
+   Ruční označení v rezervaci se nepočítá, takže po zrušení spárování, zrušení platby nebo přesunu platby se vše přepočítá samo.
    Pravidlo zálohy: se zálohou se čeká jen na zálohu (pak „zal“), bez zálohy na celou částku; celé zaplaceno = „vse“.
    Vrací null, když rezervace žádnou platbu předem nečeká a nic nepřišlo (platí na místě). */
 function kk_platby_ef_rez($r, $prijato, $posledni = null, $hotove = 0.0) {
@@ -242,7 +242,7 @@ function kk_platby_z_oznaceni($r, $kdo, $pozn = 'Označeno v rezervaci') {
   kk_db()->prepare("UPDATE kk_platby SET rez_id = ?, stav = 'sparovana', parovani = 'rucne', data = ?, updated_at = NOW() WHERE id = ?")->execute([$r['id'], json_encode($d, JSON_UNESCAPED_UNICODE), $x['id']]);
   return $chybi;
 }
-/* přepočet pro všechny živé rezervace (posílá se s každou odpovědí Plateb, tj. po každém spárování, zrušení, ruční platbě i smazání) */
+/* přepočet pro všechny živé rezervace (posílá se s každou odpovědí Plateb, tj. po každém spárování, zrušení spárování, ruční platbě i zrušení platby) */
 function kk_platby_ef_vse() {
   $db = kk_db(); $S = [];
   foreach ($db->query("SELECT rez_id, SUM(castka) s, MAX(datum) d, SUM(CASE WHEN " . KK_SQL_HOTOVE . " THEN castka ELSE 0 END) h FROM kk_platby WHERE stav = 'sparovana' AND castka > 0 AND rez_id IS NOT NULL GROUP BY rez_id")->fetchAll() as $x) $S[$x['rez_id']] = [(float) $x['s'], $x['d'], (float) $x['h']];
@@ -524,6 +524,8 @@ function kk_platby($db) {
     kk_out(array_merge(['ok' => true, 'platby' => $P, 'faktury' => $F, 'nast' => $n, 'kb' => kk_banka_kb_pripravena(), 'banka' => $n['rezim'] === 'kb', 'ef' => (object) $E], $extra));
   };
   $najdi = function () use ($V) { $p = kk_platba((string) ($V['id'] ?? '')); if (!$p) kk_chyba('Platba nenalezena.', 404); return $p; };
+  /* se zrušenou platbou už nejde nic dělat (jen poznámka) */
+  $aktivni = function ($p) { if ($p['stav'] === 'zrus') kk_chyba('Platba je zrušená – nejde ji párovat ani přesouvat.'); return $p; };
   $rezOk = function ($id) use ($db) { $s = $db->prepare("SELECT cislo, data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$id]); $r = $s->fetch(); if (!$r) kk_chyba('Rezervace nenalezena.', 404); return kk_rez_cis(json_decode($r['data'], true)); };
   $uloz = function ($p, $set, $d) use ($db) {
     $cols = []; $vals = [];
@@ -566,7 +568,7 @@ function kk_platby($db) {
     $vrat(['id' => $p ? $p['id'] : null]);
 
   case 'paruj':
-    $p = $najdi(); $rid = (string) ($V['rez'] ?? ''); $r = $rezOk($rid);
+    $p = $aktivni($najdi()); $rid = (string) ($V['rez'] ?? ''); $r = $rezOk($rid);
     $d = json_decode($p['data'] ?: '{}', true) ?: [];
     kk_platba_hist($d, $kdo, ($p['rez_id'] && $p['rez_id'] !== $rid ? 'Přesunuto k ' : 'Spárováno ručně s ') . ($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? ''));
     $uloz($p, ['rez_id' => $rid, 'stav' => 'sparovana', 'parovani' => 'rucne'], $d);
@@ -574,14 +576,14 @@ function kk_platby($db) {
     $vrat();
 
   case 'odparuj':
-    $p = $najdi(); $d = json_decode($p['data'] ?: '{}', true) ?: [];
+    $p = $aktivni($najdi()); $d = json_decode($p['data'] ?: '{}', true) ?: [];
     kk_platba_hist($d, $kdo, 'Spárování zrušeno' . (($V['duvod'] ?? '') !== '' ? ' – ' . mb_substr((string) $V['duvod'], 0, 200) : ''));
     $uloz($p, ['rez_id' => null, 'stav' => 'nova', 'parovani' => null], $d);
     kk_platby_propis($kdo);
     $vrat();
 
   case 'ignoruj':
-    $p = $najdi(); $d = json_decode($p['data'] ?: '{}', true) ?: []; $ig = !empty($V['ignor']);
+    $p = $aktivni($najdi()); $d = json_decode($p['data'] ?: '{}', true) ?: []; $ig = !empty($V['ignor']);
     if ($ig && $p['rez_id']) kk_chyba('Platba je spárovaná – nejdřív zrušte spárování.');
     kk_platba_hist($d, $kdo, $ig ? 'Označeno: nepatří k rezervaci' . (($V['duvod'] ?? '') !== '' ? ' – ' . mb_substr((string) $V['duvod'], 0, 200) : '') : 'Vráceno mezi nespárované');
     $uloz($p, ['stav' => $ig ? 'ignor' : 'nova'], $d);
@@ -594,9 +596,39 @@ function kk_platby($db) {
     $d['pozn'] = $t; $uloz($p, [], $d);
     $vrat();
 
-  case 'smaz':
-    $p = $najdi(); if ($p['zdroj'] !== 'rucne') kk_chyba('Smazat jde jen ručně zadanou platbu. Pohyb z banky můžete označit, že k rezervaci nepatří.');
-    $db->prepare("DELETE FROM kk_platby WHERE id = ?")->execute([$p['id']]);
+  /* platby se nemažou: zrušená platba zůstane v seznamu i v historii (kdo, kdy, proč), jen se nepočítá do zaplaceného.
+     Smí správce a ten, komu to správce zapne (Uživatelé → Upravit → Platby: Smí zrušit platbu). */
+  case 'zrus':
+    if (!kk_smi_zrusit_platbu($ja)) kk_chyba('Zrušit platbu smí jen správce nebo uživatel s oprávněním „Smí zrušit platbu“ (Uživatelé → Upravit).', 403);
+    $p = $najdi(); if ($p['stav'] === 'zrus') kk_chyba('Platba je už zrušená.');
+    $du = mb_substr(trim((string) ($V['duvod'] ?? '')), 0, 200); if ($du === '') kk_chyba('Napište důvod zrušení.');
+    $d = json_decode($p['data'] ?: '{}', true) ?: [];
+    $r = null;
+    if ($p['rez_id'] && $p['stav'] === 'sparovana') { $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ?"); $s->execute([$p['rez_id']]); $r = kk_rez_cis(json_decode((string) $s->fetchColumn(), true)); }
+    $d['zruseno'] = ['t' => kk_ms(), 'kdo' => $kdo, 'duvod' => $du, 'stav' => $p['stav']];
+    kk_platba_hist($d, $kdo, 'Platba zrušena' . ($r ? ' (byla spárovaná s ' . trim(($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? '')) . ')' : '') . ' – ' . $du);
+    $uloz($p, ['stav' => 'zrus'], $d);
+    /* do historie rezervace zapíše server (stav platby se hned potom přepočítá taky tady, ať prohlížeč nehlásí cizí změnu) */
+    if ($r && !empty($r['id'])) { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => $kdo, 'co' => 'Zrušena platba ' . number_format((float) $p['castka'], 0, ',', ' ') . ' Kč z ' . date('j. n. Y', strtotime($p['datum'])) . ' – ' . $du]]), -200); kk_rez_uloz($r); }
+    kk_platby_propis($kdo);
+    $vrat();
+
+  /* obnovení zrušené platby: vrátí se do stavu před zrušením (spárovaná s toutéž rezervací, nespárovaná, nepatří k rezervaci).
+     Stejné právo jako zrušení; kdo, kdy a proč se zapíše do historie platby i rezervace, stav platby se přepočítá. */
+  case 'obnov':
+    if (!kk_smi_zrusit_platbu($ja)) kk_chyba('Obnovit platbu smí jen správce nebo uživatel s oprávněním „Smí zrušit platbu“ (Uživatelé → Upravit).', 403);
+    $p = $najdi(); if ($p['stav'] !== 'zrus') kk_chyba('Platba není zrušená.');
+    $du = mb_substr(trim((string) ($V['duvod'] ?? '')), 0, 200);
+    $d = json_decode($p['data'] ?: '{}', true) ?: []; $st = (string) (($d['zruseno'] ?? [])['stav'] ?? 'nova');
+    $r = null;
+    if ($st === 'sparovana' && $p['rez_id']) { $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$p['rez_id']]); $r = kk_rez_cis(json_decode((string) $s->fetchColumn(), true)) ?: null; }
+    if ($st === 'sparovana' && !$r) $st = 'nova'; /* rezervace mezitím smazaná – platba se vrátí mezi nespárované */
+    if (!in_array($st, ['nova', 'sparovana', 'ignor'], true)) $st = 'nova';
+    unset($d['zruseno']);
+    kk_platba_hist($d, $kdo, 'Platba obnovena' . ($r ? ' (znovu spárovaná s ' . trim(($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? '')) . ')' : '') . ($du !== '' ? ' – ' . $du : ''));
+    $uloz($p, $st === 'sparovana' ? ['stav' => 'sparovana'] : ['stav' => $st, 'rez_id' => null, 'parovani' => null], $d);
+    if ($r && !empty($r['id'])) { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => $kdo, 'co' => 'Obnovena platba ' . number_format((float) $p['castka'], 0, ',', ' ') . ' Kč z ' . date('j. n. Y', strtotime($p['datum'])) . ($du !== '' ? ' – ' . $du : '')]]), -200); kk_rez_uloz($r); }
+    if ($st === 'nova') kk_platby_auto($kdo);
     kk_platby_propis($kdo);
     $vrat();
 

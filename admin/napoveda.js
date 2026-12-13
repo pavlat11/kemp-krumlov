@@ -127,6 +127,17 @@ var K=[
   '</ul>'+
   '<div class="np-go">'+jdi('zaznam','Záznam akcí')+'</div>'}],
 
+ ['platby-zruseni','Zrušení platby','Platby se nemažou, jen ruší a obnovují – kdo to smí',function(){return ''+
+  '<p>Platbu (pohyb na účtě i ručně zadanou platbu hotově) <b>nejde smazat</b>. Když je platba špatně – zadaná omylem, dvakrát, nebo peníze odešly hostovi zpět – otevřete ji v <b>Platby → Pohyby na účtu</b> a klikněte na <b>Zrušit platbu</b>.</p>'+
+  '<ul class="np-ul">'+
+   '<li>Je potřeba napsat <b>důvod</b>. Kdo, kdy a proč platbu zrušil, se zapíše do historie platby, do historie rezervace a do Záznamu akcí.</li>'+
+   '<li>Zrušená platba zůstane v seznamu s červeným štítkem <b>✕ Zrušena</b> a přeškrtnutou částkou (filtr <b>Zrušené</b>), v detailu rezervace taky.</li>'+
+   '<li>Do zaplaceného se <b>nepočítá</b> – stav platby rezervace (záloha zaplacena / zaplaceno celé) se hned přepočítá.</li>'+
+   '<li>Omylem zrušenou platbu vrátíte tlačítkem <b>Obnovit platbu</b> v jejím detailu: znovu se spáruje s rezervací jako předtím a stav platby se přepočítá. Obnovení se taky zapíše do historie.</li>'+
+   '<li>Zrušit i obnovit platbu smí <b>správce</b> a ten, komu správce zapne v <b>Uživatelé → Upravit → Platby</b> přepínač <b>Smí zrušit platbu (pohyb na účtě)</b>. Ostatní platbu jen spárují, odpárují nebo označí, že k rezervaci nepatří.</li>'+
+  '</ul>'+
+  '<div class="np-go">'+jdi('platby','Platby')+'</div>'}],
+
  ['zkusebni','Zkušební data','Na čem si vše vyzkoušet nebo zaškolit obsluhu',function(){return ''+
   '<p>V <b>Nastavení → Zkušební data</b> (jen správce) nahrajete jedním tlačítkem ukázkový provoz: rezervace ubytování, lodí a dopravy kolem dnešního dne, platby a faktury a docházku pro 24 vymyšlených lidí se směnami, žádostmi, volnem a výměnami.</p>'+
   '<ul class="np-ul">'+

@@ -224,7 +224,7 @@ try {
       if ((int) $s->fetchColumn()) kk_chyba('Toto přihlašovací jméno už existuje.');
       if (mb_strlen((string) ($V['heslo'] ?? '')) < 8) kk_chyba('Heslo musí mít aspoň 8 znaků.');
       $d = ['aktivni' => true, 'vzhled' => ($V['vzhled'] ?? '') === 'aplikace' ? 'aplikace' : 'plna', 'platby' => ($V['platby'] ?? true) !== false,
-            'souhrny' => ($V['souhrny'] ?? true) !== false, 'cena' => !empty($V['cena']), 'vytvoren' => kk_ms()];
+            'souhrny' => ($V['souhrny'] ?? true) !== false, 'cena' => !empty($V['cena']), 'zrusPlatbu' => !empty($V['zrusPlatbu']), 'vytvoren' => kk_ms()];
       if (!empty($V['mfa'])) $d['mfaPovinne'] = true;
       if (isset($V['prava']) && is_array($V['prava'])) $d['prava'] = $prava($V['prava']);
       $id = kk_id('u');
@@ -265,6 +265,7 @@ try {
     if (isset($z['platby'])) $u['data']['platby'] = (bool) $z['platby'];
     if (isset($z['souhrny'])) $u['data']['souhrny'] = (bool) $z['souhrny'];
     if (isset($z['cena'])) $u['data']['cena'] = (bool) $z['cena'];
+    if (isset($z['zrusPlatbu'])) $u['data']['zrusPlatbu'] = (bool) $z['zrusPlatbu'];
     /* dvoufázové ověření zapíná a vypíná jen správce; vypnutím se smaže i nastavený telefon a záložní kódy */
     if (isset($z['mfa'])) { if ($z['mfa']) $u['data']['mfaPovinne'] = true; else unset($u['data']['mfaPovinne'], $u['data']['mfa']); }
     if (isset($z['prava']) && is_array($z['prava'])) $u['data']['prava'] = $prava($z['prava']);
