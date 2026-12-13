@@ -653,14 +653,13 @@ function kk_platby($db) {
     $vrat(['odeslano' => ['komu' => $komu, 'kdy' => $x['kdy']]]);
 
   /* zrušení nezaplacené faktury: číslo zůstane v řadě jako zrušené (nic se nemaže), host na odkazu uvidí „zrušena“,
-     připomínky splatnosti se neposílají a k rezervaci jde vystavit novou. Zaplacenou nebo nahrazenou fakturu zrušit nejde. */
+     připomínky splatnosti se neposílají a k rezervaci jde vystavit novou. Zrušit jde i odeslanou fakturu a fakturu nahrazenou
+     opravným dokladem (např. odešla se špatným účtem); zaplacenou ne. Zápis do historie dělá prohlížeč. */
   case 'storno_faktury':
     $row = kk_faktura_radek($V['id'] ?? 0); if (!$row) kk_chyba('Faktura nenalezena.', 404);
     $d = json_decode($row['data'], true) ?: [];
     if (!empty($d['storno'])) kk_chyba('Faktura je už zrušená.');
     if (kk_platby_prijato($row['rez_id']) >= (float) ($d['celkem'] ?? 0) - 0.5 && (float) ($d['celkem'] ?? 0) > 0) kk_chyba('Zaplacenou fakturu zrušit nejde.');
-    $nh = $db->prepare("SELECT cislo FROM kk_faktury WHERE rez_id = ? AND id > ? AND data LIKE ? LIMIT 1"); $nh->execute([$row['rez_id'], $row['id'], '%"opravuje":"' . $row['cislo'] . '"%']);
-    if ($nh->fetchColumn()) kk_chyba('Faktura je nahrazená opravným dokladem – zrušte ten platný.');
     $d['storno'] = ['t' => kk_ms(), 'kdo' => $kdo, 'duvod' => mb_substr(trim((string) ($V['duvod'] ?? '')), 0, 200)];
     $db->prepare("UPDATE kk_faktury SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $row['id']]);
     $vrat();
