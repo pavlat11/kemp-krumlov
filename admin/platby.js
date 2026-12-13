@@ -250,7 +250,7 @@ function detailPlatby(p){return okno(function(d,konec){
   var kv=function(a,b){return b?'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>':''};
   d.innerHTML='<form method="dialog" class="kp-dlg"><header><small>'+(p.castka<0?'Odchozí platba':'Příchozí platba')+' · '+KRR(p.datum)+' · '+esc(zdrojTxt(p))+'</small><h2 class="kp-c'+(p.castka<0?' out':'')+(zr?' kp-zrc':'')+'">'+(p.castka>0?'+ ':'')+kc(p.castka)+'</h2>'+platbaStav(p).replace(/<small>.*?<\/small>/,'')+'<button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
     '<dl class="kp-kv">'+kv('Od koho',esc(p.nazev))+kv('Účet',esc(p.protiucet))+kv('Variabilní symbol',p.vs?'<b>'+esc(p.vs)+'</b>':'<span class="mut">bez VS</span>')+kv('Zpráva',esc(p.zprava))+kv('Konst. / spec. symbol',esc([p.ks,p.ss].filter(Boolean).join(' / ')))+'</dl>'+
-    (zr?'<div class="kp-zrb">'+SV(IK.x,16)+'<div><b>Platba je zrušená</b><small>'+esc(zrusPTxt(p))+'</small><small>Nepočítá se do zaplaceného'+(rz?' u rezervace '+esc((rz.cislo||'')+' '+rz.jmeno):'')+'. Zůstává tu kvůli historii.</small></div></div>':'')+
+    (zr?'<div class="kp-zrb">'+SV(IK.x,16)+'<div><b>Platba je zrušená</b><small>'+esc(zrusPTxt(p))+'</small><small>Nepočítá se do zaplaceného'+(rz?' u rezervace '+esc((rz.cislo||'')+' '+rz.jmeno):'')+'. Zůstává tu kvůli historii'+(smiZrusit()?', jde obnovit':'')+'.</small></div></div>':'')+
     (r?'<div class="kp-rez"><div><small>Spárováno '+(p.parovani==='auto'?'automaticky podle VS':'ručně')+'</small><b>'+esc(r.jmeno)+'</b><span>'+esc(r.cislo||'')+' · '+KR(r.od)+' – '+KRR(r.do)+' · '+esc(R().STAVY[r.stav]||'')+'</span></div><div class="kp-rez-s">'+stavChip(s)+'<small>'+esc(s.pozn)+'</small></div>'+
       (s.zal&&Math.abs(p.castka-s.zal)>=1&&Math.abs(p.castka-s.cena)>=1&&Math.abs(s.zb)>=1?'<p class="kp-war">'+SV(IK.info,15)+'Částka nesedí se zálohou ('+kc(s.zal)+') ani s celou cenou ('+kc(s.cena)+').</p>':'')+
       '<a class="btn sm gh" href="#rezervace/'+encodeURIComponent(r.id)+'" data-n>'+SV(IK.ven,15)+'Otevřít rezervaci</a></div>':
@@ -259,6 +259,7 @@ function detailPlatby(p){return okno(function(d,konec){
     '<details class="kp-h"><summary>Historie platby ('+p.hist.length+')</summary><ol>'+p.hist.slice().reverse().map(function(h){return '<li><b>'+esc(h.co)+'</b><small>'+cas(h.t)+(h.kdo?' · '+esc(h.kdo):'')+'</small></li>'}).join('')+'</ol></details>'+
     '<div class="kp-dlg-b">'+
       (!zr&&smiZrusit()?'<button type="button" class="btn gh dan" data-a="zrus">Zrušit platbu</button>':'')+
+      (zr&&smiZrusit()?'<button type="button" class="btn gh" data-a="obnov">Obnovit platbu</button>':'')+
       (zr?'':r?'<button type="button" class="btn gh" data-a="odp">Zrušit spárování</button>':p.castka>0&&p.stav==='nova'?'<button type="button" class="btn gh" data-a="ign">Nepatří k rezervaci</button>':p.stav==='ignor'?'<button type="button" class="btn gh" data-a="neign">Vrátit mezi nespárované</button>':'')+
       '<span class="sp"></span>'+(p.castka>0&&p.stav!=='ignor'&&!zr?'<button type="button" class="btn'+(r?' gh':' pri')+'" data-a="par">'+SV(IK.link,16)+(r?'Přesunout k jiné rezervaci':'Vybrat rezervaci')+'</button>':'')+
       '<button type="button" class="btn'+(r||p.stav!=='nova'?' pri':' gh')+'" data-a="ulozit">Hotovo</button></div></form>';
@@ -274,6 +275,7 @@ function detailPlatby(p){return okno(function(d,konec){
     if(a==='ign')ulozPozn().then(function(){konec(true);return A.ptej('Platba nepatří k žádné rezervaci?\n\nNapř. platba od školy za lodě, vratka, převod mezi účty. Přesune se mezi „Nepatří k rezervaci“ a nebude strašit v nespárovaných. Můžete napsat proč (nepovinné).',{pole:'',ok:'Označit'})}).then(function(du){if(du==null)return;return akce('ignoruj',{id:p.id,ignor:1,duvod:du}).then(function(){zaznam('platba '+kc(p.castka)+' ('+KRR(p.datum)+') označena: nepatří k rezervaci');A.toast('Označeno.');rerender()})}).catch(chyba);
     if(a==='neign')akce('ignoruj',{id:p.id,ignor:0}).then(function(){zaznam('platba '+kc(p.castka)+' vrácena mezi nespárované');hot()},chyba);
     if(a==='zrus')ulozPozn().then(function(){konec(true);return zrusP(p,r)}).catch(chyba);
+    if(a==='obnov')ulozPozn().then(function(){konec(true);return obnovP(p)}).catch(chyba);
   })})}
 /* zrušení platby (pohybu na účtu): nic se nemaže, platba zůstane v seznamu jako zrušená a nepočítá se do zaplaceného.
    Vlastní okno s povinným důvodem; historii platby i rezervace zapíše server, do Záznamu akcí prohlížeč. */
@@ -282,6 +284,11 @@ function zrusP(p,r,pred){
     if(!du){A.toast('Napište důvod zrušení platby.',1);return zrusP(p,r)}
     return akce('zrus',{id:p.id,duvod:du}).then(function(){
       zaznam('zrušena platba '+kc(p.castka)+' ('+KRR(p.datum)+(p.nazev?', '+p.nazev:'')+')'+(r?' u '+(r.cislo||'')+' '+r.jmeno:'')+' – '+du);A.toast('Platba zrušena.');rerender();return true})})}
+/* obnovení zrušené platby (stejné právo jako zrušení): vrátí se, jak byla před zrušením, a znovu se počítá do zaplaceného */
+function obnovP(p){var z=p.zruseno||{},rz=z.stav==='sparovana'&&p.rez&&najdiR(p.rez);
+  return A.ptej('Obnovit platbu '+kc(p.castka)+'?\n\n'+KRR(p.datum)+' · '+(p.nazev||zdrojTxt(p))+'. '+(rz?'Platba se znovu spáruje s rezervací '+(rz.cislo||'')+' '+rz.jmeno+' a stav platby se přepočítá.':z.stav==='ignor'?'Vrátí se mezi „Nepatří k rezervaci“.':'Vrátí se mezi nespárované a zkusí se spárovat podle VS.')+' Obnovení se zapíše do historie.\n\nDůvod (nepovinné):',{pole:'',ok:'Obnovit platbu',ne:'Zpět'}).then(function(du){if(du==null||du===false)return false;du=String(du).trim();
+    return akce('obnov',{id:p.id,duvod:du}).then(function(){
+      zaznam('obnovena zrušená platba '+kc(p.castka)+' ('+KRR(p.datum)+(p.nazev?', '+p.nazev:'')+')'+(rz?' u '+(rz.cislo||'')+' '+rz.jmeno:'')+(du?' – '+du:''));A.toast('Platba obnovena.');rerender();return true})})}
 /* po akci z okna překreslit to, co je zrovna otevřené (sekce Platby nebo detail rezervace) */
 function rerender(){var m=$('#main');if(/^#platby/.test(location.hash)&&m&&$('.kp-body',m))kresli(m);
   $$('[data-kkp-box]').forEach(function(x){var r=najdiR(x.dataset.kkpBox);if(!r)return;if(m&&m.otevri&&!document.querySelector('dialog[open]')){var y=window.scrollY;m.otevri(r.id);scrollTo(0,y)}else x.outerHTML=P.detailBox(r)})}

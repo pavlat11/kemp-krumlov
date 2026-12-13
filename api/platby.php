@@ -613,6 +613,25 @@ function kk_platby($db) {
     kk_platby_propis($kdo);
     $vrat();
 
+  /* obnovení zrušené platby: vrátí se do stavu před zrušením (spárovaná s toutéž rezervací, nespárovaná, nepatří k rezervaci).
+     Stejné právo jako zrušení; kdo, kdy a proč se zapíše do historie platby i rezervace, stav platby se přepočítá. */
+  case 'obnov':
+    if (!kk_smi_zrusit_platbu($ja)) kk_chyba('Obnovit platbu smí jen správce nebo uživatel s oprávněním „Smí zrušit platbu“ (Uživatelé → Upravit).', 403);
+    $p = $najdi(); if ($p['stav'] !== 'zrus') kk_chyba('Platba není zrušená.');
+    $du = mb_substr(trim((string) ($V['duvod'] ?? '')), 0, 200);
+    $d = json_decode($p['data'] ?: '{}', true) ?: []; $st = (string) (($d['zruseno'] ?? [])['stav'] ?? 'nova');
+    $r = null;
+    if ($st === 'sparovana' && $p['rez_id']) { $s = $db->prepare("SELECT data FROM kk_rezervace WHERE id = ? AND smazano = 0"); $s->execute([$p['rez_id']]); $r = kk_rez_cis(json_decode((string) $s->fetchColumn(), true)) ?: null; }
+    if ($st === 'sparovana' && !$r) $st = 'nova'; /* rezervace mezitím smazaná – platba se vrátí mezi nespárované */
+    if (!in_array($st, ['nova', 'sparovana', 'ignor'], true)) $st = 'nova';
+    unset($d['zruseno']);
+    kk_platba_hist($d, $kdo, 'Platba obnovena' . ($r ? ' (znovu spárovaná s ' . trim(($r['cislo'] ?? '') . ' ' . ($r['jmeno'] ?? '')) . ')' : '') . ($du !== '' ? ' – ' . $du : ''));
+    $uloz($p, $st === 'sparovana' ? ['stav' => 'sparovana'] : ['stav' => $st, 'rez_id' => null, 'parovani' => null], $d);
+    if ($r && !empty($r['id'])) { $r['hist'] = array_slice(array_merge((array) ($r['hist'] ?? []), [['t' => kk_ms(), 'kdo' => $kdo, 'co' => 'Obnovena platba ' . number_format((float) $p['castka'], 0, ',', ' ') . ' Kč z ' . date('j. n. Y', strtotime($p['datum'])) . ($du !== '' ? ' – ' . $du : '')]]), -200); kk_rez_uloz($r); }
+    if ($st === 'nova') kk_platby_auto($kdo);
+    kk_platby_propis($kdo);
+    $vrat();
+
   case 'nast':
     if ($ja['role'] !== 'admin') kk_chyba('Nastavení plateb smí měnit jen správce.', 403);
     $x = (array) ($V['nast'] ?? []); $n = $nast;
