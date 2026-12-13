@@ -292,3 +292,9 @@ main:has(.kp-ph){max-width:none}
 .kp-nahb{padding:0 8px 8px}.kp-nahb iframe{width:100%;height:300px;border:1px solid var(--line);border-radius:8px;background:#f6f6f3;display:block}
 .kp-nahz{margin:6px 4px 0;font-size:12.5px}
 @media(max-width:700px){.kp-nahb iframe{height:240px}}
+/* zrušené platby (pohyby na účtu se nemažou, jen ruší): stejně výrazně jako zrušené faktury */
+.kp-t tr.kp-zr td.kp-c{text-decoration:line-through;text-decoration-color:var(--err,#b3261e);text-decoration-thickness:2px;color:#8b8579}
+.kp-dlg h2.kp-zrc{text-decoration:line-through;text-decoration-color:var(--err,#b3261e);text-decoration-thickness:3px;color:#8b8579}
+.kp-zrb{display:flex;gap:10px;align-items:flex-start;background:#fdf1ef;border:1px solid #efb9b1;box-shadow:inset 4px 0 0 var(--err,#b3261e);border-radius:10px;padding:10px 12px 10px 16px;margin:0 0 12px;color:var(--err,#b3261e)}
+.kp-zrb b{display:block;color:var(--err,#b3261e)}
+.kp-zrb small{display:block;color:var(--tx,#2b2a26);margin-top:2px}

@@ -324,6 +324,8 @@ function kk_smi($ja, $sekce) {
 }
 function kk_smi_nekde($ja, $sekce) { foreach ((array) $sekce as $s) if (kk_smi($ja, $s)) return true; return false; }
 function kk_musi_pravo($ja, $sekce, $text = 'Na tuto změnu nemáte oprávnění.') { if (!kk_smi_nekde($ja, $sekce)) kk_chyba($text, 403); }
+/* zrušit platbu (pohyb na účtu) smí správce a ten, komu to správce zapne v Uživatelé → Upravit; mazat platby nesmí nikdo */
+function kk_smi_zrusit_platbu($ja) { return $ja && ($ja['role'] === 'admin' || !empty($ja['data']['zrusPlatbu'])); }
 /* klíč obsahu → sekce, která ho smí měnit */
 function kk_klic_sekce($k) {
   $pela = strpos($k, 'pela.') === 0; $b = $pela ? substr($k, 5) : $k; $p = $pela ? 'pela_' : '';
@@ -356,6 +358,7 @@ function kk_uzivatel_ven($r) {
         'platby' => !isset($d['platby']) || $d['platby'] !== false,
         'souhrny' => !isset($d['souhrny']) || $d['souhrny'] !== false,
         'cena' => $r['role'] === 'admin' || !empty($d['cena']),
+        'zrusPlatbu' => $r['role'] === 'admin' || !empty($d['zrusPlatbu']),
         'posledni' => $d['posledni'] ?? null, 'vytvoren' => $d['vytvoren'] ?? null];
   if (!empty($d['vychozi'])) $o['vychozi'] = true;
   if (kk_mfa_povinne($r)) $o['mfaZap'] = true;

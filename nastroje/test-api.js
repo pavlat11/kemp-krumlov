@@ -156,7 +156,23 @@ function klient() {
     e = (await ef()).e; over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'změna ceny: doplatek se přepočítá', e);
     y = await pl('pridej', { castka: B.cena + 500, rez: B.id, nazev: 'Test API' }); const p2 = y.d.id; e = (y.d.ef || {})[B.id];
     over(e && e.stav === 'vse' && e.zbyva === 0, 'doplatek: zaplaceno celé', e);
-    y = await pl('smaz', { id: p2 }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'smazaná platba: zpět na zálohu', e);
+    y = await pl('smaz', { id: p2 }); over(y.kod === 404, 'platby nejde mazat (akce smaz neexistuje)', y.d);
+    y = await pl('zrus', { id: p2, duvod: '' }); over(y.kod === 400 && /důvod/i.test(y.d.chyba || ''), 'zrušení platby bez důvodu se odmítne', y.d);
+    /* právo „Smí zrušit platbu“: obsluha s Platbami bez něj zrušit nesmí, se zapnutým ano */
+    const lgP = 'ci-platby-' + Date.now().toString(36);
+    y = await spr('uziv_pridej', { login: lgP, jmeno: 'CI platby', heslo: 'CiPlatby1234', role: 'obsluha', prava: { platby: 1 } }); const uidP = y.d.id;
+    over(y.kod === 200 && (y.d.uzivatele || []).some(u => u.id === uidP && !u.zrusPlatbu), 'nový uživatel nemá právo zrušit platbu', y.d);
+    const obp = klient(); await obp('login', { login: lgP, heslo: 'CiPlatby1234' });
+    y = await obp('platby&co=zrus', { id: p2, duvod: 'bez práva' }); over(y.kod === 403, 'bez práva „Smí zrušit platbu“ se platba nezruší', y.d);
+    y = await spr('uziv_uprav', { id: uidP, zmena: { zrusPlatbu: true } }); over(y.kod === 200 && (y.d.uzivatele || []).some(u => u.id === uidP && u.zrusPlatbu), 'správce zapne právo zrušit platbu', y.d);
+    y = await obp('platby&co=zrus', { id: p2, duvod: 'CI test – omylem zadáno' }); e = (y.d.ef || {})[B.id];
+    over(y.kod === 200, 's právem obsluha platbu zruší', y.d);
+    await spr('uziv_smaz', { id: uidP });
+    over(e && e.stav === 'zal' && e.zbyva === B.cena + 500, 'zrušená platba: zpět na zálohu', e);
+    const pz = (y.d.platby || []).find(p => p.id === p2);
+    over(pz && pz.stav === 'zrus' && pz.zruseno && pz.zruseno.duvod === 'CI test – omylem zadáno' && pz.hist.some(h => /zrušena/.test(h.co)), 'zrušená platba zůstane v seznamu s důvodem a historií', pz);
+    y = await pl('paruj', { id: p2, rez: B.id }); over(y.kod === 400, 'zrušenou platbu nejde znovu spárovat', y.d);
+    y = await pl('zrus', { id: p2, duvod: 'znovu' }); over(y.kod === 400, 'zrušenou platbu nejde zrušit podruhé', y.d);
     y = await pl('odparuj', { id: p1 }); e = (y.d.ef || {})[B.id]; over(e && e.stav === 'ceka', 'zrušené spárování zálohy: čeká', e);
     await ulozB(r => ({ platba: Object.assign({}, r.platba, { stav: 'vse', kdy: Date.now() }) }), 'obsluha označí „zaplaceno celé“');
     y = await ef(); e = y.e; const hot = (y.d.platby || []).filter(p => p.rez === B.id && p.stav === 'sparovana' && p.nazev === 'Hotově na recepci');

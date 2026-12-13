@@ -48,7 +48,7 @@ P.nacti=function(){if(!server())return Promise.reject(new Error('Platby fungují
 function akce(co,body){return KKS.post('platby&co='+co,body||{}).then(prijmi)}
 P.data=D;
 /* stav platby rezervace z JEDINÉHO zdroje – spárovaných plateb. Stejné pravidlo jako na serveru (kk_platby_ef_rez):
-   se zálohou se čeká jen na zálohu, bez zálohy na celou částku. Po spárování, zrušení spárování, smazání platby, změně ceny
+   se zálohou se čeká jen na zálohu, bez zálohy na celou částku. Po spárování, zrušení spárování, zrušení platby, změně ceny
    nebo zálohy se vše přepočítá samo a server výsledek propíše do rezervace (kk_platby_propis).
    Čerstvé ruční označení (Záloha zaplacena / Zaplaceno celé) server zapíše jako platbu hotově; než se načte, počítá se dočasně s ním. */
 var ref=null;function znovuNacti(){if(ref)return;ref=setTimeout(function(){ref=null;P.nacti().then(rerender,function(){})},1500)}
@@ -112,10 +112,14 @@ var SKN={ceka:'Čeká na platbu',mist:'Platí na místě',po:'Nezaplaceno',cast:
 var stavChip=function(s){return chip('c-'+s.g,SKN[s.g]+(s.pre?' · přeplatek':''))};
 var bar=function(s){var pr=s.cena?Math.max(0,Math.min(100,Math.round(s.zap/s.cena*100))):0;return '<span class="kp-bar '+s.g+'" role="img" aria-label="Zaplaceno '+pr+' %"><i style="width:'+pr+'%"></i></span>'};
 var platbaStav=function(p){
+  if(p.stav==='zrus')return '<span class="kp-nav">'+chip('c-zrus','✕ Zrušena')+'<small>'+esc(zrusPTxt(p))+'</small></span>';
   if(p.castka<0)return chip('c-out','Odchozí');
   if(p.stav==='sparovana'){var r=najdiR(p.rez);return '<span class="kp-par">'+SV(IK.link,14)+'<b>'+esc(r?(r.cislo||'')+' '+r.jmeno:'rezervace smazána')+'</b>'+naCoChip(naCo(p))+'<small>'+(p.parovani==='auto'?'automaticky podle VS':'ručně')+'</small></span>'}
   if(p.stav==='ignor')return chip('c-ign','Nepatří k rezervaci');
   var n=P.navrh(p);return n?'<span class="kp-nav">'+chip('c-nav','Návrh')+'<b>'+esc((n.r.cislo||'')+' '+n.r.jmeno)+'</b><small>'+esc(n.duv.join(' · '))+'</small></span>':chip('c-nesp','Nespárováno')};
+/* zrušená platba: kdo, kdy, proč (platby se nemažou, jen ruší) */
+var zrusPTxt=function(p){var z=p.zruseno;return z?'zrušena '+cas(z.t)+(z.kdo?' · '+z.kdo:'')+(z.duvod?' · '+z.duvod:''):'zrušena'};
+var smiZrusit=function(){var j=ja();return j.role==='admin'||!!j.zrusPlatbu};
 var zdrojTxt=function(p){return p.zdroj==='rucne'?'zadáno ručně':'převod na účet'};
 
 /* ---------------- sekce Platby ---------------- */
@@ -215,16 +219,17 @@ function seznamPlateb(L,klik){if(!L.length)return '<p class="mut kp-0">Zatím ž
 
 /* ---- Pohyby na účtu ---- */
 function pohyby(body,m){
-  var q=bezD(FIL.q).trim(),F=[['nesp','Nespárované'],['sp','Spárované'],['ign','Nepatří k rezervaci'],['out','Odchozí'],['vse','Vše']];
-  var cnt={nesp:0,sp:0,ign:0,out:0,vse:D.platby.length};D.platby.forEach(function(p){cnt[p.castka<0?'out':p.stav==='sparovana'?'sp':p.stav==='ignor'?'ign':'nesp']++});
-  var L=D.platby.filter(function(p){var k=p.castka<0?'out':p.stav==='sparovana'?'sp':p.stav==='ignor'?'ign':'nesp';if(FIL.pf!=='vse'&&k!==FIL.pf)return false;
-    if(q){var r=p.rez&&najdiR(p.rez);if(bezD([p.nazev,p.zprava,p.vs,p.protiucet,String(p.castka),r&&r.jmeno,r&&r.cislo].join(' ')).indexOf(q)<0)return false}return true});
+  var q=bezD(FIL.q).trim(),F=[['nesp','Nespárované'],['sp','Spárované'],['ign','Nepatří k rezervaci'],['out','Odchozí'],['zr','Zrušené'],['vse','Vše']];
+  var druh=function(p){return p.stav==='zrus'?'zr':p.castka<0?'out':p.stav==='sparovana'?'sp':p.stav==='ignor'?'ign':'nesp'};
+  var cnt={nesp:0,sp:0,ign:0,out:0,zr:0,vse:D.platby.length};D.platby.forEach(function(p){cnt[druh(p)]++});
+  var L=D.platby.filter(function(p){var k=druh(p);if(FIL.pf!=='vse'&&k!==FIL.pf)return false;
+    if(q){var r=p.rez&&najdiR(p.rez);if(bezD([p.nazev,p.zprava,p.vs,p.protiucet,String(p.castka),r&&r.jmeno,r&&r.cislo,p.stav==='zrus'?'zrušena '+((p.zruseno||{}).duvod||''):''].join(' ')).indexOf(q)<0)return false}return true});
   body.innerHTML='<div class="card kp-fil"><div class="kp-pf" role="group" aria-label="Filtr">'+F.map(function(f){return '<button type="button" data-pf="'+f[0]+'" aria-pressed="'+(FIL.pf===f[0])+'">'+f[1]+' <span>'+cnt[f[0]]+'</span></button>'}).join('')+'</div>'+
     '<label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, VS, účet, částku…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+
     (cnt.nesp?'<button type="button" class="btn sm gh" data-auto>'+SV(IK.sync,15)+'Spárovat podle VS</button>':'')+'</div>'+
     (L.length?'<div class="card kp-tw"><table class="kp-t"><thead><tr><th>Datum</th><th>Od koho</th><th>VS · zpráva</th><th class="r">Částka</th><th>Rezervace</th><th></th></tr></thead><tbody>'+L.map(function(p){
       var n=p.stav==='nova'&&p.castka>0?P.navrh(p):null;
-      return '<tr data-pl="'+p.id+'" class="'+(p.stav==='nova'&&p.castka>0?'nesp':'')+'"><td>'+KRR(p.datum)+'</td><td><b>'+esc(p.nazev||'—')+'</b><small>'+esc(p.protiucet||zdrojTxt(p))+'</small></td>'+
+      return '<tr data-pl="'+p.id+'" class="'+(p.stav==='zrus'?'kp-zr':p.stav==='nova'&&p.castka>0?'nesp':'')+'"><td>'+KRR(p.datum)+'</td><td><b>'+esc(p.nazev||'—')+'</b><small>'+esc(p.protiucet||zdrojTxt(p))+'</small></td>'+
         '<td>'+(p.vs?'<b class="kp-vs">'+esc(p.vs)+'</b>':'<span class="mut">bez VS</span>')+'<small>'+esc(p.zprava||'')+'</small></td><td class="r kp-c'+(p.castka<0?' out':'')+'">'+(p.castka>0?'+ ':'')+kc(p.castka)+'</td>'+
         '<td>'+platbaStav(p)+'</td><td class="r">'+(n?'<button type="button" class="btn sm pri" data-ok="'+n.r.id+'">Potvrdit</button>':p.stav==='nova'&&p.castka>0?'<button type="button" class="btn sm" data-par>Spárovat</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>':
       '<div class="card empty"><p>'+(FIL.pf==='nesp'?'Všechny příchozí platby jsou spárované. 👍':'Nic tu není.')+'</p>'+'</div>');
@@ -241,10 +246,11 @@ function pohyby(body,m){
 
 /* ---- detail jedné platby: údaje, spárování, poznámka, historie ---- */
 function detailPlatby(p){return okno(function(d,konec){
-  var r=p.rez&&najdiR(p.rez),n=!r&&p.stav==='nova'&&p.castka>0?navrhy(p,3):[],s=r?stav(r):null;
+  var zr=p.stav==='zrus',r=!zr&&p.rez&&najdiR(p.rez),n=!r&&p.stav==='nova'&&p.castka>0?navrhy(p,3):[],s=r?stav(r):null,rz=zr&&p.rez&&najdiR(p.rez);
   var kv=function(a,b){return b?'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>':''};
-  d.innerHTML='<form method="dialog" class="kp-dlg"><header><small>'+(p.castka<0?'Odchozí platba':'Příchozí platba')+' · '+KRR(p.datum)+' · '+esc(zdrojTxt(p))+'</small><h2 class="kp-c'+(p.castka<0?' out':'')+'">'+(p.castka>0?'+ ':'')+kc(p.castka)+'</h2>'+platbaStav(p).replace(/<small>.*?<\/small>/,'')+'<button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
+  d.innerHTML='<form method="dialog" class="kp-dlg"><header><small>'+(p.castka<0?'Odchozí platba':'Příchozí platba')+' · '+KRR(p.datum)+' · '+esc(zdrojTxt(p))+'</small><h2 class="kp-c'+(p.castka<0?' out':'')+(zr?' kp-zrc':'')+'">'+(p.castka>0?'+ ':'')+kc(p.castka)+'</h2>'+platbaStav(p).replace(/<small>.*?<\/small>/,'')+'<button type="button" class="kp-x" data-n aria-label="Zavřít">'+SV(IK.x,18)+'</button></header>'+
     '<dl class="kp-kv">'+kv('Od koho',esc(p.nazev))+kv('Účet',esc(p.protiucet))+kv('Variabilní symbol',p.vs?'<b>'+esc(p.vs)+'</b>':'<span class="mut">bez VS</span>')+kv('Zpráva',esc(p.zprava))+kv('Konst. / spec. symbol',esc([p.ks,p.ss].filter(Boolean).join(' / ')))+'</dl>'+
+    (zr?'<div class="kp-zrb">'+SV(IK.x,16)+'<div><b>Platba je zrušená</b><small>'+esc(zrusPTxt(p))+'</small><small>Nepočítá se do zaplaceného'+(rz?' u rezervace '+esc((rz.cislo||'')+' '+rz.jmeno):'')+'. Zůstává tu kvůli historii.</small></div></div>':'')+
     (r?'<div class="kp-rez"><div><small>Spárováno '+(p.parovani==='auto'?'automaticky podle VS':'ručně')+'</small><b>'+esc(r.jmeno)+'</b><span>'+esc(r.cislo||'')+' · '+KR(r.od)+' – '+KRR(r.do)+' · '+esc(R().STAVY[r.stav]||'')+'</span></div><div class="kp-rez-s">'+stavChip(s)+'<small>'+esc(s.pozn)+'</small></div>'+
       (s.zal&&Math.abs(p.castka-s.zal)>=1&&Math.abs(p.castka-s.cena)>=1&&Math.abs(s.zb)>=1?'<p class="kp-war">'+SV(IK.info,15)+'Částka nesedí se zálohou ('+kc(s.zal)+') ani s celou cenou ('+kc(s.cena)+').</p>':'')+
       '<a class="btn sm gh" href="#rezervace/'+encodeURIComponent(r.id)+'" data-n>'+SV(IK.ven,15)+'Otevřít rezervaci</a></div>':
@@ -252,9 +258,9 @@ function detailPlatby(p){return okno(function(d,konec){
     '<label class="f kp-pz">Poznámka<textarea class="inp" rows="2" maxlength="500" placeholder="např. platil za kamaráda, vráceno zpět…">'+esc(p.pozn)+'</textarea></label>'+
     '<details class="kp-h"><summary>Historie platby ('+p.hist.length+')</summary><ol>'+p.hist.slice().reverse().map(function(h){return '<li><b>'+esc(h.co)+'</b><small>'+cas(h.t)+(h.kdo?' · '+esc(h.kdo):'')+'</small></li>'}).join('')+'</ol></details>'+
     '<div class="kp-dlg-b">'+
-      (p.zdroj==='rucne'&&!r?'<button type="button" class="btn gh dan" data-a="smaz">Smazat</button>':'')+
-      (r?'<button type="button" class="btn gh" data-a="odp">Zrušit spárování</button>':p.castka>0&&p.stav==='nova'?'<button type="button" class="btn gh" data-a="ign">Nepatří k rezervaci</button>':p.stav==='ignor'?'<button type="button" class="btn gh" data-a="neign">Vrátit mezi nespárované</button>':'')+
-      '<span class="sp"></span>'+(p.castka>0&&p.stav!=='ignor'?'<button type="button" class="btn'+(r?' gh':' pri')+'" data-a="par">'+SV(IK.link,16)+(r?'Přesunout k jiné rezervaci':'Vybrat rezervaci')+'</button>':'')+
+      (!zr&&smiZrusit()?'<button type="button" class="btn gh dan" data-a="zrus">Zrušit platbu</button>':'')+
+      (zr?'':r?'<button type="button" class="btn gh" data-a="odp">Zrušit spárování</button>':p.castka>0&&p.stav==='nova'?'<button type="button" class="btn gh" data-a="ign">Nepatří k rezervaci</button>':p.stav==='ignor'?'<button type="button" class="btn gh" data-a="neign">Vrátit mezi nespárované</button>':'')+
+      '<span class="sp"></span>'+(p.castka>0&&p.stav!=='ignor'&&!zr?'<button type="button" class="btn'+(r?' gh':' pri')+'" data-a="par">'+SV(IK.link,16)+(r?'Přesunout k jiné rezervaci':'Vybrat rezervaci')+'</button>':'')+
       '<button type="button" class="btn'+(r||p.stav!=='nova'?' pri':' gh')+'" data-a="ulozit">Hotovo</button></div></form>';
   var ta=$('textarea',d),zmena=false;
   var ulozPozn=function(){return ta.value.trim()!==(p.pozn||'')?akce('pozn',{id:p.id,pozn:ta.value}).then(function(){zmena=true;zaznam('poznámka k platbě '+kc(p.castka)+' ('+KRR(p.datum)+')')}):Promise.resolve()};
@@ -267,8 +273,15 @@ function detailPlatby(p){return okno(function(d,konec){
     if(a==='odp')ulozPozn().then(function(){konec(true);return A.ptej('Zrušit spárování?\n\nPlatba '+kc(p.castka)+' se vrátí mezi nespárované. Důvod se zapíše do historie platby (nepovinné).',{pole:'',ok:'Zrušit spárování'})}).then(function(du){if(du==null)return;return akce('odparuj',{id:p.id,duvod:du}).then(function(){zaznam('zrušeno spárování platby '+kc(p.castka)+(r?' s '+(r.cislo||'')+' '+r.jmeno:''));A.toast('Spárování zrušeno.');rerender()})}).catch(chyba);
     if(a==='ign')ulozPozn().then(function(){konec(true);return A.ptej('Platba nepatří k žádné rezervaci?\n\nNapř. platba od školy za lodě, vratka, převod mezi účty. Přesune se mezi „Nepatří k rezervaci“ a nebude strašit v nespárovaných. Můžete napsat proč (nepovinné).',{pole:'',ok:'Označit'})}).then(function(du){if(du==null)return;return akce('ignoruj',{id:p.id,ignor:1,duvod:du}).then(function(){zaznam('platba '+kc(p.castka)+' ('+KRR(p.datum)+') označena: nepatří k rezervaci');A.toast('Označeno.');rerender()})}).catch(chyba);
     if(a==='neign')akce('ignoruj',{id:p.id,ignor:0}).then(function(){zaznam('platba '+kc(p.castka)+' vrácena mezi nespárované');hot()},chyba);
-    if(a==='smaz'){konec(false);A.ptej('Smazat ručně zadanou platbu?\n\n'+kc(p.castka)+' z '+KRR(p.datum)+'. Nejde to vrátit.',{ok:'Smazat',nebezp:1}).then(function(ok){if(!ok)return;return akce('smaz',{id:p.id}).then(function(){zaznam('smazána ručně zadaná platba '+kc(p.castka));A.toast('Platba smazána.');rerender()})}).catch(chyba)}
+    if(a==='zrus')ulozPozn().then(function(){konec(true);return zrusP(p,r)}).catch(chyba);
   })})}
+/* zrušení platby (pohybu na účtu): nic se nemaže, platba zůstane v seznamu jako zrušená a nepočítá se do zaplaceného.
+   Vlastní okno s povinným důvodem; historii platby i rezervace zapíše server, do Záznamu akcí prohlížeč. */
+function zrusP(p,r,pred){
+  return A.ptej('Zrušit platbu '+kc(p.castka)+'?\n\n'+KRR(p.datum)+' · '+(p.nazev||zdrojTxt(p))+(p.vs?' · VS '+p.vs:'')+'. Platba se nesmaže – zůstane v Pohybech na účtu označená jako zrušená, ale nebude se počítat do zaplaceného'+(r?' a stav platby rezervace '+(r.cislo||'')+' '+r.jmeno+' se přepočítá':'')+'. Kdo a kdy ji zrušil, se zapíše do historie.\n\nNapište důvod zrušení:',{pole:pred||'',ok:'Zrušit platbu',ne:'Zpět',nebezp:1}).then(function(du){if(du==null||du===false)return false;du=String(du).trim();
+    if(!du){A.toast('Napište důvod zrušení platby.',1);return zrusP(p,r)}
+    return akce('zrus',{id:p.id,duvod:du}).then(function(){
+      zaznam('zrušena platba '+kc(p.castka)+' ('+KRR(p.datum)+(p.nazev?', '+p.nazev:'')+')'+(r?' u '+(r.cislo||'')+' '+r.jmeno:'')+' – '+du);A.toast('Platba zrušena.');rerender();return true})})}
 /* po akci z okna překreslit to, co je zrovna otevřené (sekce Platby nebo detail rezervace) */
 function rerender(){var m=$('#main');if(/^#platby/.test(location.hash)&&m&&$('.kp-body',m))kresli(m);
   $$('[data-kkp-box]').forEach(function(x){var r=najdiR(x.dataset.kkpBox);if(!r)return;if(m&&m.otevri&&!document.querySelector('dialog[open]')){var y=window.scrollY;m.otevri(r.id);scrollTo(0,y)}else x.outerHTML=P.detailBox(r)})}
@@ -507,6 +520,7 @@ P.detailBox=function(r){
   /* kompaktně: jeden řádek na platbu, jeden na fakturu; podrobnosti po kliknutí na řádek, vedlejší akce jako odkazy dole */
   var rP=s.L.map(function(p){var x=naCo(p),ru=p.parovani!=='auto';
       return '<li><button type="button" data-pl="'+p.id+'" title="'+(ru?'Spárováno ručně':'Spárováno automaticky podle VS')+' – podrobnosti platby"><i class="kp-ri ok">'+SV(IK.ok,14)+'</i><span><b>'+(x?x[1]+' ':'')+kc(p.castka)+'</b> přijato '+KR(p.datum)+(p.vs?' · VS '+esc(p.vs):hotove(p)?' · hotově':'')+(ru&&!hotove(p)?' · ručně':'')+'</span></button>'+vsPozn(p)+'</li>'}).join(''),
+    rZ=D.platby.filter(function(p){return p.rez===r.id&&p.stav==='zrus'}).map(function(p){return '<li class="kp-zr"><button type="button" data-pl="'+p.id+'" title="'+esc(zrusPTxt(p))+' – podrobnosti platby"><i class="kp-ri">'+SV(IK.x,14)+'</i><span><b>'+kc(p.castka)+'</b> '+KR(p.datum)+(p.vs?' · VS '+esc(p.vs):'')+'</span><em class="zr">✕ zrušena</em></button></li>'}).join(''),
     rF=(chybiF(r)?'<li class="kp-fne"><p class="kp-fo">'+SV(IK.pdf,12)+'<span>'+(s.zal?'Zálohová faktura':'Faktura')+' zatím nevystavena</span><button type="button" data-kfn="'+esc(r.id)+'">Vystavit a odeslat</button></p></li>':'')+FL.map(function(f){var fs=fStav(f),op=f.data&&f.data.opravuje,nh=nahrF(f),zr=zrus(f);
       if(nh)return '<li class="nah1 kp-fr'+(zr?' kp-zr':'')+'"><button type="button" data-kf="'+f.id+'" title="Stáhnout PDF"><i class="kp-ri">'+SV(IK.pdf,14)+'</i><span>'+(op?'Opravný doklad':fs.typ==='zal'?'Zálohová faktura':'Faktura')+' '+esc(f.cislo)+' · nahrazena '+esc(nh)+'</span>'+(zr?'<em class="zr" title="'+esc(zrusTxt(f))+'">✕ zrušena</em>':'')+'</button>'+(zr||f.demo||fs.zap?'':'<span class="kp-ia"><button type="button" class="kp-ib kp-ibx" data-kfz="'+f.id+'" title="Zrušit fakturu" aria-label="Zrušit fakturu">'+SV(IK.x,14)+'</button></span>')+'</li>';
       var od=odesl(f),mt=zr?zrusTxt(f):odeslTxt(f);
@@ -514,7 +528,7 @@ P.detailBox=function(r){
         (zr||f.demo?'':'<span class="kp-ia"><button type="button" class="kp-ib'+(od?' ok':'')+'" data-kfs="'+f.id+'" title="'+esc(mt)+' – kliknutím '+(od?'odeslat znovu':'odeslat e-mailem')+'" aria-label="'+esc(mt)+'. '+(od?'Odeslat znovu':'Odeslat e-mailem')+'">'+SV(IK.mail,14)+'</button>'+(fs.zap?'':'<button type="button" class="kp-ib kp-ibx" data-kfz="'+f.id+'" title="Zrušit fakturu" aria-label="Zrušit fakturu">'+SV(IK.x,14)+'</button>')+'</span>')+'</li>'}).join('');
   return '<section class="rdx-b kp-box" data-kkp-box="'+esc(r.id)+'"><header><span class="rdx-i">'+SV(IK.banka,16)+'</span><h3>Přijaté platby</h3>'+stavChip(s)+'</header>'+
     (s.L.length?'':s.ozn>0?'<p class="kp-war">'+SV(IK.info,14)+'Označeno ručně ('+kc(s.ozn)+'), platba se ještě nenačetla'+(VS(r)?' s VS '+esc(VS(r)):'')+'.</p>':'<p class="mut kp-0">Nic nepřišlo'+(VS(r)?' (VS '+esc(VS(r))+')':'')+'.</p>')+
-    (rP||rF?'<ul class="kp-ln">'+rP+rF+'</ul>':'')+
+    (rP||rZ||rF?'<ul class="kp-ln">'+rP+rZ+rF+'</ul>':'')+
     (nv?'<button type="button" class="kp-nvb" data-kkp="ok" data-p="'+nv.id+'">'+SV(IK.hvezda,14)+'<span>Na účtu je platba <b>'+kc(nv.castka)+'</b> od '+esc(nv.nazev||'—')+' z '+KR(nv.datum)+', nejspíš k této rezervaci.</span><i>Spárovat</i></button>':'')+
     '<p class="kp-lk"><button type="button" data-kkp="par">'+SV(IK.link,13)+(s.L.length?'Spárovat další platbu':'Spárovat platbu')+'</button><button type="button" data-kkp="fak">'+SV(IK.pdf,13)+(FL.length?'Opravit fakturu':'Vystavit fakturu')+'</button></p></section>'};
 document.addEventListener('click',function(e){var b=e.target.closest('[data-kkp],[data-kkp-box] [data-pl],[data-kkp-box] [data-kf],[data-kkp-box] [data-kfs],[data-kkp-box] [data-kfn],[data-kkp-box] [data-kfz]');if(!b)return;var box=b.closest('[data-kkp-box]');if(!box)return;var r=najdiR(box.dataset.kkpBox);if(!r)return;

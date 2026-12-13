@@ -62,7 +62,7 @@ function ulozU(u){LS.set('uzivatele',u)}
 KK.VZHLED={aplikace:'Aplikace pro obsluhu',plna:'Plná administrace'};
 KK.APP_SEKCE=['ubytovani','pujcovna','doprava'];
 function vzhledU(x){return x&&x.role!=='admin'&&x.vzhled==='aplikace'?'aplikace':'plna'}
-function verejny(x){return{id:x.id,jmeno:x.jmeno,login:x.login,email:x.email||'',role:x.role,prava:KK.prava.uzivatel(x),vzhled:vzhledU(x),platby:x.platby!==false,souhrny:x.souhrny!==false,cena:x.role==='admin'||!!x.cena,aktivni:x.aktivni!==false,vychozi:!!x.vychozi,posledni:x.posledni||null,vytvoren:x.vytvoren||null,dochazka:!!x.dochazka,dochazkaProfil:!!x.dochazkaProfil,mfa:!!x.mfa,mfaZap:!!x.mfaZap,mfaOd:x.mfaOd||null,mfaKody:x.mfaKody||0}}
+function verejny(x){return{id:x.id,jmeno:x.jmeno,login:x.login,email:x.email||'',role:x.role,prava:KK.prava.uzivatel(x),vzhled:vzhledU(x),platby:x.platby!==false,souhrny:x.souhrny!==false,cena:x.role==='admin'||!!x.cena,zrusPlatbu:x.role==='admin'||!!x.zrusPlatbu,aktivni:x.aktivni!==false,vychozi:!!x.vychozi,posledni:x.posledni||null,vytvoren:x.vytvoren||null,dochazka:!!x.dochazka,dochazkaProfil:!!x.dochazkaProfil,mfa:!!x.mfa,mfaZap:!!x.mfaZap,mfaOd:x.mfaOd||null,mfaKody:x.mfaKody||0}}
 function overHeslo(u,heslo){if(u.vychozi&&!u.hash)return Promise.resolve(heslo==='kemp');return otisk(u.sul,heslo).then(function(h){return h===u.hash})}
 function nastavHeslo(u,heslo){u.sul=novaSul();return otisk(u.sul,heslo).then(function(h){u.hash=h;delete u.vychozi;return u})}
 function pelaHned(){if(KK.WEB==='pela'&&window.fetch)try{fetch('https://www.pe-la.cz/?obnovit='+Date.now(),{mode:'no-cors',cache:'no-store'}).catch(function(){})}catch(e){}}
@@ -101,7 +101,7 @@ KK.auth={
   meSync:function(){var s=LS.get('session',null);if(!s||s.do<=Date.now()){if(s)LS.del('session');return null}
     var x=seznamU().filter(function(y){return y.id===s.id})[0];
     if(!x||x.aktivni===false){LS.del('session');return null}
-    s.jmeno=x.jmeno;s.role=x.role;s.vychozi=!!x.vychozi;s.login=x.login;s.email=x.email||'';s.vzhled=vzhledU(x);s.platby=x.role==='admin'||x.platby!==false;s.souhrny=x.role==='admin'||x.souhrny!==false;s.cena=x.role==='admin'||!!x.cena;s.dochazka=!!x.dochazka;s.dochazkaProfil=!!x.dochazkaProfil;s.mfa=!!x.mfa;s.mfaZap=!!x.mfaZap;s.mfaOd=x.mfaOd||null;s.mfaKody=x.mfaKody||0;return s},
+    s.jmeno=x.jmeno;s.role=x.role;s.vychozi=!!x.vychozi;s.login=x.login;s.email=x.email||'';s.vzhled=vzhledU(x);s.platby=x.role==='admin'||x.platby!==false;s.souhrny=x.role==='admin'||x.souhrny!==false;s.cena=x.role==='admin'||!!x.cena;s.zrusPlatbu=x.role==='admin'||!!x.zrusPlatbu;s.dochazka=!!x.dochazka;s.dochazkaProfil=!!x.dochazkaProfil;s.mfa=!!x.mfa;s.mfaZap=!!x.mfaZap;s.mfaOd=x.mfaOd||null;s.mfaKody=x.mfaKody||0;return s},
   /* přihlášený má jednoduchou aplikaci pro obsluhu (ne celou administraci) */
   aplikace:function(){var s=KK.auth.meSync();return !!s&&s.vzhled==='aplikace'},
   /* smí uživatel spravovat daný web (aspoň jednu sekci Upravit web / Galerie / SEO)? */
@@ -134,9 +134,9 @@ KK.uzivatele={
     if(!/^[a-z0-9._@-]{3,}$/i.test(login))return Promise.reject(new Error('Přihlašovací jméno: aspoň 3 znaky, bez mezer a diakritiky.'));
     if(u.some(function(y){return y.login.toLowerCase()===login.toLowerCase()}))return Promise.reject(new Error('Toto přihlašovací jméno už existuje.'));
     var e=kontrolaHesla(z.heslo);if(e)return Promise.reject(new Error(e));
-    if(SRV())return KKS.post('uziv_pridej',{jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),heslo:z.heslo,role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled,platby:z.platby!==false,souhrny:z.souhrny!==false,cena:!!z.cena,mfa:!!z.mfa,prava:z.prava&&typeof z.prava==='object'?z.prava:undefined})
+    if(SRV())return KKS.post('uziv_pridej',{jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),heslo:z.heslo,role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled,platby:z.platby!==false,souhrny:z.souhrny!==false,cena:!!z.cena,zrusPlatbu:!!z.zrusPlatbu,mfa:!!z.mfa,prava:z.prava&&typeof z.prava==='object'?z.prava:undefined})
       .then(zeServeru).then(function(d){var x=seznamU().filter(function(y){return y.id===d.id})[0];historie('Uživatelé','přidán '+z.jmeno.trim()+' ('+KK.ROLE[x?x.role:'obsluha']+')');return x?verejny(x):null});
-    var x={id:'u'+Date.now().toString(36),jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled==='aplikace'?'aplikace':'plna',platby:z.platby!==false,souhrny:z.souhrny!==false,aktivni:true,vytvoren:Date.now()};if(z.prava&&typeof z.prava==='object'){x.prava={};Object.keys(KK.SEKCE).forEach(function(k){if(k!=='prehled')x.prava[k]=z.prava[k]?1:0})}
+    var x={id:'u'+Date.now().toString(36),jmeno:z.jmeno.trim(),login:login,email:String(z.email||'').trim(),role:KK.ROLE[z.role]?z.role:'obsluha',vzhled:z.vzhled==='aplikace'?'aplikace':'plna',platby:z.platby!==false,souhrny:z.souhrny!==false,zrusPlatbu:!!z.zrusPlatbu,aktivni:true,vytvoren:Date.now()};if(z.prava&&typeof z.prava==='object'){x.prava={};Object.keys(KK.SEKCE).forEach(function(k){if(k!=='prehled')x.prava[k]=z.prava[k]?1:0})}
     return nastavHeslo(x,z.heslo).then(function(){u.push(x);ulozU(u);historie('Uživatelé','přidán '+x.jmeno+' ('+KK.ROLE[x.role]+')');return verejny(x)})},
   uprav:function(id,z,sebe){if(!sebe&&!KK.auth.muze('uzivatele'))return Promise.reject(new Error('Uživatele spravuje jen správce.'));
     var u=seznamU(),x=u.filter(function(y){return y.id===id})[0];if(!x)return Promise.reject(new Error('Uživatel neexistuje.'));
@@ -151,6 +151,7 @@ KK.uzivatele={
     if(!sebe&&z.vzhled!=null)x.vzhled=z.vzhled==='aplikace'?'aplikace':'plna';
     if(!sebe&&z.platby!=null)x.platby=!!z.platby;
     if(!sebe&&z.souhrny!=null)x.souhrny=!!z.souhrny;
+    if(!sebe&&z.zrusPlatbu!=null)x.zrusPlatbu=!!z.zrusPlatbu;
     if(!sebe&&z.prava&&typeof z.prava==='object'){x.prava={};Object.keys(KK.SEKCE).forEach(function(k){if(k!=='prehled')x.prava[k]=z.prava[k]?1:0})}
     if(!aktivniSpravci(u).length){var p=JSON.parse(pred);x.role=p.role;x.aktivni=p.aktivni;return Promise.reject(new Error('Musí zůstat aspoň jeden aktivní správce.'))}
     ulozU(u);if(!sebe)historie('Uživatelé','upraven '+x.jmeno);return Promise.resolve(verejny(x))},
