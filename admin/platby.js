@@ -121,7 +121,7 @@ var zdrojTxt=function(p){return p.zdroj==='rucne'?'zadáno ručně':'převod na 
 /* ---------------- sekce Platby ---------------- */
 var TAB='prehled',FIL={obd:'akt',q:'',pf:'nesp'};
 P.view=function(m,api){if(api&&api.ptej)A=api;
-  var tab=(location.hash.split('/')[1]||'');if(['prehled','pohyby','faktury','nastaveni'].indexOf(tab)>=0)TAB=tab;
+  var tab=(location.hash.split('/')[1]||'');if(tab==='nastaveni'){location.hash='#rez_nastaveni/plat';return}if(['prehled','pohyby','faktury'].indexOf(tab)>=0)TAB=tab;
   if(!server()){m.innerHTML='<div class="ph"><div><h1>Platby</h1><p>Platby fungují jen na serveru (otevřete administraci na adrese webu).</p></div></div>';return}
   m.innerHTML='<div class="ph"><div><h1>Platby</h1><p>Načítám…</p></div></div>';
   return P.nacti().then(function(){kresli(m)},function(e){m.innerHTML='<div class="ph"><div><h1>Platby</h1><p class="zle">'+esc(e.message)+'</p></div></div>'})};
@@ -129,13 +129,13 @@ P.view=function(m,api){if(api&&api.ptej)A=api;
 function kresli(m){
   var nesp=D.platby.filter(function(p){return p.stav==='nova'&&p.castka>0}).length,
     nast=D.nast||{},sync=nast.posledniSync?cas(nast.posledniSync*1000):'zatím nikdy';
-  var TABS=[['prehled','Přehled'],['pohyby','Pohyby na účtu',nesp],['faktury','Faktury',D.faktury.length],['nastaveni','Nastavení a banka']];
+  var TABS=[['prehled','Přehled'],['pohyby','Pohyby na účtu',nesp],['faktury','Faktury',D.faktury.length]];
   m.innerHTML='<div class="ph kp-ph"><div><h1>Platby</h1><p>'+(D.banka?'Komerční banka · poslední načtení z banky: '+esc(sync):'Platby zadané ručně a označené v rezervacích')+'</p></div>'+
     '<div class="kp-top"><button type="button" class="btn gh" data-k="pridej">'+SV(IK.plus,17)+'Zadat platbu ručně</button>'+(D.banka?'<button type="button" class="btn pri" data-k="sync">'+SV(IK.sync,17)+'Načíst z banky</button>':'')+'</div></div>'+
     '<div class="kp-tabs" role="tablist">'+TABS.map(function(t){return '<button type="button" role="tab" aria-selected="'+(t[0]===TAB)+'" data-tab="'+t[0]+'">'+t[1]+(t[2]?'<span class="kp-n'+(t[0]==='pohyby'?' hot':'')+'">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>'+
     '<div class="kp-body"></div>';
   var body=$('.kp-body',m);
-  ({prehled:prehled,pohyby:pohyby,faktury:faktury,nastaveni:nastaveni})[TAB](body,m);
+  ({prehled:prehled,pohyby:pohyby,faktury:faktury}[TAB]||prehled)(body,m);
   m.onclick=function(e){var b=e.target.closest('[data-tab],[data-k]');if(!b||!m.contains(b))return;
     if(b.dataset.tab){if(b.dataset.tab!==TAB)FIL.q='';if(b.dataset.pf)FIL.pf=b.dataset.pf;TAB=b.dataset.tab;history.replaceState(null,'','#platby/'+TAB);kresli(m);if(b.dataset.pf)scrollTo(0,0);return}
     var k=b.dataset.k;
@@ -479,8 +479,12 @@ function pdf(fa){return dokument(fa).then(function(doc){doc.save(KKFA.nazev(fa))
 function pdfB64(fa){return dokument(fa).then(function(doc){return String(doc.output('datauristring')).split(',')[1]})}
 P.pdf=pdf;
 
-/* ---- Nastavení: banka, párování, fakturace ---- */
-function nastaveni(body,m){var n=D.nast||{},d0=n.dodavatel||{},f0=n.faktura||{},sp=(ja().role==='admin');
+/* ---- Nastavení → Platby (hlavní Nastavení administrace): banka, párování, fakturace ---- */
+P.nastaveni=function(el,api){if(api&&api.ptej)A=api;el.classList.add('kp-body');
+  if(!server()){el.innerHTML='<div class="card"><p class="mut" style="margin:0">Platby fungují jen na serveru (otevřete administraci na adrese webu).</p></div>';return}
+  el.innerHTML='<div class="card"><p class="mut" style="margin:0">Načítám…</p></div>';
+  return P.nacti().then(function(){nastaveni(el)},function(e){el.innerHTML='<div class="card"><p class="zle" style="margin:0">'+esc(e.message)+'</p></div>'})};
+function nastaveni(body){var n=D.nast||{},d0=n.dodavatel||{},f0=n.faktura||{},sp=(ja().role==='admin');
   var KR_=['KB_CLIENT_ID','KB_CLIENT_SECRET','KB_API_KEY','KB_REFRESH_TOKEN','KB_IBAN'];
   body.innerHTML='<section class="card kp-bank"><header><span class="kp-bi">'+SV(IK.banka,22)+'</span><div><h2>Komerční banka</h2><p>'+(D.banka?'Pohyby se stahují z účtu automaticky každou hodinu a párují se podle VS.':D.kb?'Přístupové údaje k API jsou nastavené – stačí přepnout zdroj plateb.':'Platby se zadávají ručně (tlačítko Zadat platbu ručně) nebo označením v rezervaci.')+'</p></div>'+chip(D.banka?'c-zap':'c-mist',D.banka?'Napojeno':'Ručně')+'</header>'+
     (D.banka?'':'<ol class="kp-kroky"><li class="'+(D.kb?'ok':'dal')+'"><b>Přístup ke KB API</b><small>Registrace aplikace na portálu KB API a souhlas majitele účtu v internetovém bankovnictví. Údaje se uloží do souboru <code>private/.env</code> na serveru (ne do databáze): '+KR_.map(function(k){return '<code>'+k+'</code>'}).join(', ')+'.</small></li>'+
@@ -497,9 +501,9 @@ function nastaveni(body,m){var n=D.nast||{},d0=n.dodavatel||{},f0=n.faktura||{},
       '<label class="f">Plátce DPH<select class="inp" name="platceDph"><option value="">Ne</option><option value="1"'+(d0.platceDph?' selected':'')+'>Ano</option></select></label></div>'+
     '<div class="kp-g4"><label class="f">Číselná řada (předčíslí)<input class="inp" name="rada" value="'+esc(f0.rada)+'" maxlength="6"><small class="mut">'+esc((f0.rada||'')+new Date().getFullYear())+'0001, 0002 …</small></label><label class="f">Splatnost (dní)<input class="inp" name="splatnostDni" type="number" min="0" max="60" value="'+esc(f0.splatnostDni)+'"></label>'+
       '<label class="f s2">Poznámka na faktuře<input class="inp" name="poznamka" value="'+esc(f0.poznamka)+'"></label></div>'+
-    '<p class="mut">Číslo účtu na faktuře se bere z Rezervace → Nastavení → Zálohy ('+esc((R().zaloha&&R().zaloha().ucet)||'nevyplněno')+').</p>'+
+    '<p class="mut">Číslo účtu na faktuře se bere z Nastavení → Půjčovna a zálohy → Zálohy ('+esc((R().zaloha&&R().zaloha().ucet)||'nevyplněno')+').</p>'+
     (sp?'<div class="kp-dlg-b"><span class="sp"></span><button type="submit" class="btn pri">Uložit fakturaci</button></div>':'<p class="mut">Nastavení smí měnit jen správce.</p>')+'</form></section>';
-  var ulozN=function(x,txt){return KKS.post('platby&co=nast',{nast:x}).then(function(d){prijmi(d);zaznam('nastavení: '+txt);A.toast('Uloženo.');kresli(m)},function(e){A.toast(e.message,1);kresli(m)})};
+  var ulozN=function(x,txt){return KKS.post('platby&co=nast',{nast:x}).then(function(d){prijmi(d);zaznam('nastavení: '+txt);A.toast('Uloženo.');nastaveni(body)},function(e){A.toast(e.message,1);nastaveni(body)})};
   body.onchange=function(e){var t=e.target;if(!t.dataset.n)return;var x={};x[t.dataset.n]=t.type==='checkbox'?t.checked:t.value;
     ulozN(x,{rezim:'zdroj plateb '+(t.value==='kb'?'Komerční banka':'ručně zadané platby'),autoVs:'párování podle VS '+(t.checked?'zapnuto':'vypnuto'),navrhy:'návrhy '+(t.checked?'zapnuty':'vypnuty')}[t.dataset.n])};
   var fm=$('form',body);fm.addEventListener('submit',function(e){e.preventDefault();var g=function(k){return fm[k].value};

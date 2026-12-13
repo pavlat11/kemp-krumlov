@@ -115,7 +115,7 @@ function kk_vs_norm($vs) { return ltrim(preg_replace('/\D/', '', (string) $vs), 
      KB_IBAN                          účet kempu, ze kterého se stahují pohyby
      KB_SANDBOX=1                     sandbox banky (jen při zkoušení napojení)
    Postup napojení: registrace aplikace → souhlas majitele účtu v internetovém bankovnictví →
-   refresh token do .env → v administraci Platby → Nastavení přepnout zdroj na „Komerční banka“. */
+   refresh token do .env → v administraci Nastavení → Platby přepnout zdroj na „Komerční banka“. */
 function kk_banka_kb_pripravena() {
   return (bool) (kk_env('KB_CLIENT_ID') && kk_env('KB_CLIENT_SECRET') && kk_env('KB_API_KEY') && kk_env('KB_REFRESH_TOKEN') && kk_env('KB_IBAN'));
 }

@@ -652,6 +652,7 @@ table.rlt{width:100%;min-width:900px;border-collapse:separate;border-spacing:0}
 .rnt-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
 .rnt-tabs button{border:0;border-bottom:3px solid transparent;background:none;font:inherit;font-weight:700;font-size:15px;color:var(--mut);padding:10px 14px;cursor:pointer;white-space:nowrap}
 .rnt-tabs button:hover{color:var(--deep)}.rnt-tabs button[aria-selected=true]{color:var(--deep);border-bottom-color:var(--c-pot)}
+@media (min-width:900px){.rnt-tabs{flex-wrap:wrap;overflow-x:visible;row-gap:0}}   /* hodně záložek (Platby, Docházka…) – na PC se zalomí do dvou řádků, nic se neschová */
 /* Jak se rezervuje */
 .rjr-l{list-style:none;margin:0;padding:0}
 .rjr-l li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 0;border-top:1px solid var(--line)}
