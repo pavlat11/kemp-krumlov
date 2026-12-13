@@ -283,3 +283,12 @@ main:has(.kp-ph){max-width:none}
 .kp-ln .kp-ia .kp-ib.ok{color:var(--ok)}
 .kp-ln .kp-ia .kp-ib.kp-ibx{color:#9a2f1f}
 .kp-ln .kp-ia .kp-ib:hover{background:#eef2ee}
+
+/* náhled přílohy v okně Odeslat (sbalitelný, na mobilu ve výchozím stavu zavřený) */
+.kp-nah{margin:10px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.kp-nah>summary{cursor:pointer;padding:8px 12px;font-weight:700;font-size:13.5px;display:flex;gap:8px;align-items:center;list-style:none}
+.kp-nah>summary::-webkit-details-marker{display:none}
+.kp-nah>summary::after{content:'▾';margin-left:auto;color:var(--mut)}.kp-nah[open]>summary::after{content:'▴'}
+.kp-nahb{padding:0 8px 8px}.kp-nahb iframe{width:100%;height:300px;border:1px solid var(--line);border-radius:8px;background:#f6f6f3;display:block}
+.kp-nahz{margin:6px 4px 0;font-size:12.5px}
+@media(max-width:700px){.kp-nahb iframe{height:240px}}
