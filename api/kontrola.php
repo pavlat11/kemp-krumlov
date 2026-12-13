@@ -265,8 +265,8 @@ function kk_kontrola($ja, $P) {
     require_once __DIR__ . '/platby.php';
     $v = kk_db()->query("SELECT v FROM kk_meta WHERE k = 'platby_nast'")->fetchColumn(); $n = $v ? (json_decode($v, true) ?: []) : [];
     if (($n['rezim'] ?? 'rucne') !== 'kb') { $k('Zdroj plateb', 'info', 'Platby se zadávají ručně (napojení na banku je vypnuté)'); return; }
-    if (!kk_banka_kb_pripravena()) { $k('Zdroj plateb', 'err', 'Je zapnutá Komerční banka, ale v .env chybí přístupové údaje – platby se nestahují', 'Doplňte údaje KB do private/.env, nebo v Platby → Nastavení přepněte na ruční zadávání.', '#platby'); return; }
-    try { kk_banka_kb_pohyby(date('Y-m-d')); } catch (Throwable $e) { if (strpos($e->getMessage(), 'dokončené') !== false) { $k('Zdroj plateb', 'err', 'Je zapnutá Komerční banka, ale stahování z KB API zatím není dokončené – platby se ze banky nestahují', 'Než bude napojení hotové, přepněte v Platby → Nastavení na ruční zadávání.', '#platby'); return; } }
+    if (!kk_banka_kb_pripravena()) { $k('Zdroj plateb', 'err', 'Je zapnutá Komerční banka, ale v .env chybí přístupové údaje – platby se nestahují', 'Doplňte údaje KB do private/.env, nebo v Nastavení → Platby přepněte na ruční zadávání.', '#rez_nastaveni|plat'); return; }
+    try { kk_banka_kb_pohyby(date('Y-m-d')); } catch (Throwable $e) { if (strpos($e->getMessage(), 'dokončené') !== false) { $k('Zdroj plateb', 'err', 'Je zapnutá Komerční banka, ale stahování z KB API zatím není dokončené – platby se ze banky nestahují', 'Než bude napojení hotové, přepněte v Nastavení → Platby na ruční zadávání.', '#rez_nastaveni|plat'); return; } }
     $t = (int) ($n['posledniSync'] ?? 0);
     if (!$t || time() - $t > 6 * 3600) $k('Zdroj plateb', 'warn', 'Komerční banka – naposledy staženo ' . ($t ? kk_kt_cas(time() - $t) : 'nikdy'), 'Stahování běží s úlohami každou hodinu. Zkontrolujte cron; když trvá, souhlas v bance mohl vypršet (obnovuje se jednou za 180 dní).', '#platby');
     else $k('Zdroj plateb', 'ok', 'Komerční banka – naposledy staženo ' . kk_kt_cas(time() - $t));
@@ -288,7 +288,7 @@ function kk_kontrola($ja, $P) {
     if (!isset($tabulky['kk_platby'])) return;
     require_once __DIR__ . '/platby.php'; $d = kk_platby_nast()['dodavatel'] ?? []; $chybi = [];
     foreach (['nazev' => 'název', 'adresa' => 'adresa', 'ico' => 'IČO'] as $x => $n) if (trim((string) ($d[$x] ?? '')) === '') $chybi[] = $n;
-    if ($chybi) $k('Údaje na fakturách', 'warn', 'Chybí: ' . implode(', ', $chybi), 'Doplňte údaje dodavatele v Platby → Nastavení.', '#platby');
+    if ($chybi) $k('Údaje na fakturách', 'warn', 'Chybí: ' . implode(', ', $chybi), 'Doplňte údaje dodavatele v Nastavení → Platby.', '#rez_nastaveni|plat');
     else $k('Údaje na fakturách', 'ok', 'Dodavatel, IČO a adresa jsou vyplněné');
   });
 
@@ -407,7 +407,7 @@ function kk_kontrola($ja, $P) {
   else {
     $zkus('Profese a šablony směn', function () use ($k) {
       $p = kk_doch_profese(); $s = kk_doch_sablony();
-      if (!$p) $k('Profese a šablony směn', 'warn', 'Není nastavená žádná profese', 'Přidejte profese v Docházka → Nastavení.', '#dochazka');
+      if (!$p) $k('Profese a šablony směn', 'warn', 'Není nastavená žádná profese', 'Přidejte profese v Nastavení → Docházka.', '#rez_nastaveni|doch');
       else $k('Profese a šablony směn', 'ok', kk_kt_n(count($p), ['profese', 'profese', 'profesí']) . ', ' . kk_kt_n(count($s), ['šablona', 'šablony', 'šablon']) . ' směn');
     });
     $zkus('Nastavení docházky', function () use ($k, $meta) {
@@ -416,15 +416,15 @@ function kk_kontrola($ja, $P) {
       if ((int) $n['tolerance'] < 0 || (int) $n['tolerance'] > 120) $ch[] = 'tolerance příchodu';
       if ((int) $n['odpocinek'] < 0 || (int) $n['odpocinek'] > 24) $ch[] = 'odpočinek mezi směnami';
       if ((string) $n['ucetniEmail'] !== '' && !filter_var($n['ucetniEmail'], FILTER_VALIDATE_EMAIL)) $ch[] = 'e-mail účetní';
-      if ($ch) $k('Nastavení docházky', 'warn', 'Nesprávně vyplněno: ' . implode(', ', $ch), 'Opravte to v Docházka → Nastavení.', '#dochazka');
+      if ($ch) $k('Nastavení docházky', 'warn', 'Nesprávně vyplněno: ' . implode(', ', $ch), 'Opravte to v Nastavení → Docházka.', '#rez_nastaveni|doch');
       else $k('Nastavení docházky', 'ok', 'Směny se samy ukončí v ' . $n['uzavreni'] . ', tolerance ' . (int) $n['tolerance'] . ' min, zapomenutý odchod hlídat ' . ((int) $n['zapomenutyPo'] ? 'po ' . (int) $n['zapomenutyPo'] . ' min' : 'ne') . ', nárok na dovolenou ' . (int) $n['narokDovolene'] . ' dní');
     });
     $zkus('Limit DPP', function () use ($k, $meta) {
       $v = json_decode((string) $meta('dochazka_nast'), true); $n = array_merge(KK_DOCH_NAST0, is_array($v) ? $v : []);
       $l = (int) $n['dppLimit']; $w = (int) $n['dppVarovani'];
-      if ($l <= 0) $k('Limit DPP', 'warn', 'Roční limit DPP není nastavený', 'Nastavte limit (zákon: 300 h u jednoho zaměstnavatele za rok) v Docházka → Nastavení.', '#dochazka');
-      elseif ($l > 300) $k('Limit DPP', 'warn', "Limit je $l h za rok – zákon dovoluje nejvýš 300 h", 'Opravte limit v Docházka → Nastavení.', '#dochazka');
-      elseif ($w <= 0 || $w >= $l) $k('Limit DPP', 'warn', "Limit $l h, ale varování je nastavené špatně ($w h)", 'Nastavte varování o něco níž než limit (např. 270 h).', '#dochazka');
+      if ($l <= 0) $k('Limit DPP', 'warn', 'Roční limit DPP není nastavený', 'Nastavte limit (zákon: 300 h u jednoho zaměstnavatele za rok) v Nastavení → Docházka.', '#rez_nastaveni|doch');
+      elseif ($l > 300) $k('Limit DPP', 'warn', "Limit je $l h za rok – zákon dovoluje nejvýš 300 h", 'Opravte limit v Nastavení → Docházka.', '#rez_nastaveni|doch');
+      elseif ($w <= 0 || $w >= $l) $k('Limit DPP', 'warn', "Limit $l h, ale varování je nastavené špatně ($w h)", 'Nastavte varování o něco níž než limit (např. 270 h).', '#rez_nastaveni|doch');
       else $k('Limit DPP', 'ok', "$l h za rok, varování od $w h, hlídání " . (!empty($n['hlidatDpp']) ? 'zapnuté' : 'vypnuté'));
     });
     $zkus('Lidé bez PINu', function () use ($k, $db) {
@@ -435,7 +435,7 @@ function kk_kontrola($ja, $P) {
     });
     $zkus('Píchačka', function () use ($k, $db) {
       $x = $db->query("SELECT COUNT(*) n, MAX(posledni) p FROM kk_dochazka_zarizeni")->fetch();
-      if (!(int) $x['n']) $k('Píchačka', 'warn', 'Žádné zařízení není povolené pro píchačku', 'Na počítači nebo tabletu na recepci otevřete /dochazka/ přihlášení jako správce a povolte ho.', '#dochazka');
+      if (!(int) $x['n']) $k('Píchačka', 'warn', 'Žádné zařízení není povolené pro píchačku', 'Na počítači nebo tabletu na recepci otevřete /dochazka/ přihlášení jako správce a povolte ho.', '#rez_nastaveni|doch');
       else $k('Píchačka', 'ok', kk_kt_n((int) $x['n'], ['povolené zařízení', 'povolená zařízení', 'povolených zařízení']) . ($x['p'] ? ', naposledy použito ' . kk_kt_dt(strtotime($x['p'])) : ''));
     });
     $zkus('Zapomenuté odchody', function () use ($k, $db) {

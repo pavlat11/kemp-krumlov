@@ -125,7 +125,7 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
   var rw0=$('.pk-rw',box),rsl=rw0?rw0.scrollLeft:0,rst=rw0?rw0.scrollTop:0;
   var hqH='<div class="pk-hq" role="search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label class="sr" for="pkq">Hledat jméno</label><input id="pkq" type="search" placeholder="Hledat jméno…" autocomplete="off" enterkeyhint="search" value="'+esc(HQ)+'"><button type="button" class="pk-hqx" data-hqx aria-label="Vymazat hledání"'+(HQ?'':' hidden')+'>&times;</button></div><p class="pk-hq0" hidden>Nikdo takový tu není.</p>';
   box.innerHTML=L.length?'<div class="pk-lay"><div class="pk-lc">'+(L.length>6?hqH:'')+skup+'</div>'+roz+'</div>':
-    '<div class="pk-msg"><h1>Nikdo neeviduje docházku</h1><p>Správce ji zapne u lidí v administraci: Provoz → Docházka → Nastavení.</p></div>';
+    '<div class="pk-msg"><h1>Nikdo neeviduje docházku</h1><p>Správce ji zapne u lidí v administraci: Nastavení → Docházka.</p></div>';
   var rw1=$('.pk-rw',box);if(rw1){rw1.scrollLeft=rsl;rw1.scrollTop=rst}
   var qi=$('#pkq',box);
   if(qi){var qx=$('[data-hqx]',box),filtr=function(){HQ=qi.value;var sl=bezD(HQ).trim().split(/\s+/).filter(Boolean),n=0;

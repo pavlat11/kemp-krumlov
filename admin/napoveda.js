@@ -32,7 +32,7 @@ var K=[
   '<p>Server má sadu <b>pravidelných úloh</b>, které běží zhruba <b>jednou za hodinu</b>. Nemusíte kvůli nim mít otevřenou administraci ani nic mačkat. Při každém běhu postupně:</p>'+
   '<ol class="np-ol">'+
    '<li><b>Stáhne stav vody na Vltavě</b> z ČHMÚ (Vyšší Brod a Český Krumlov) – průtok, výšku hladiny a teplotu. Na webu se pak ukazuje semafor „dá se jet / nedá se jet“ a graf za 7 dní.</li>'+
-   '<li><b>Stáhne platby z banky a spáruje je</b> podle variabilního symbolu (= číslo rezervace). Jen když je v Platby → Nastavení zapnuté napojení na banku. Při ručním režimu tento krok nic nedělá.</li>'+
+   '<li><b>Stáhne platby z banky a spáruje je</b> podle variabilního symbolu (= číslo rezervace). Jen když je v Nastavení → Platby zapnuté napojení na banku. Při ručním režimu tento krok nic nedělá.</li>'+
    '<li><b>Zruší propadlé rezervace</b> – rezervace čekající na zálohu, u které uplynula splatnost a záloha nepřišla. Host dostane e-mail „Rezervace propadla“ a do historie rezervace se zapíše „Propadla – záloha nepřišla do …“. '+
      'Když přišla <b>aspoň část zálohy</b>, rezervace se <b>nezruší</b> – kemp dostane e-mail a do historie se zapíše upozornění, ať se s hostem domluvíte.</li>'+
    '<li><b>Pošle automatické e-maily</b> (přehled je níže).</li>'+
@@ -76,8 +76,8 @@ var K=[
    '<li><b>Hlídání rozpisu.</b> Při plánování Směn se rovnou ukazují problémy: překrývající se směny, méně než 11 hodin odpočinku mezi směnami, překročený limit DPP (300 h za rok, varování od 270 h) a málo lidí v rušné dny. Nic se tím nezakáže, jen upozorní.</li>'+
    '<li><b>Uzávěrka měsíce.</b> Po uzavření měsíce ve Výkazech už docházku za ten měsíc nikdo nezmění. Opravit ji může jen správce a musí napsat důvod – uloží se do historie záznamu.</li>'+
   '</ul>'+
-  '<p>Všechny časy a hodnoty (čas uzavření, minuty pro zapomenutý odchod, e-mail ano/ne, ručně/automaticky, limit DPP, odpočinek) změníte v <b>Docházka → Nastavení</b>.</p>'+
-  '<div class="np-go">'+jdi('dochazka','Docházka')+'</div>'}],
+  '<p>Všechny časy a hodnoty (čas uzavření, minuty pro zapomenutý odchod, e-mail ano/ne, ručně/automaticky, limit DPP, odpočinek) změníte v <b>Nastavení → Docházka</b> (jen správce).</p>'+
+  '<div class="np-go">'+jdi('dochazka','Docházka')+(admin()?jdi('rez_nastaveni','Nastavení → Docházka','doch'):'')+'</div>'}],
 
  ['sdileni','Odkazy na rozpis směn','Rozpis v telefonu bez přihlášení',function(){return ''+
   '<p>Ve <b>Směnách → Sdílet a oznámit</b> vytvoříte odkaz na rozpis, který jde otevřít v telefonu <b>bez přihlášení</b>:</p>'+
@@ -91,7 +91,7 @@ var K=[
    '<li><b>Ochrana proti hádání hesla.</b> Po 10 pokusech o přihlášení z jednoho připojení během 15 minut se přihlašování na zbytek té čtvrthodiny zablokuje.</li>'+
    '<li><b>Dvoufázové ověření.</b> Správce může komukoli zapnout, že se k heslu přidává i kód z aplikace v telefonu – viz kapitola Dvoufázové ověření.</li>'+
    '<li><b>Práva hlídá server.</b> Co kdo smí (sekce, souhrny, docházka), nastavíte v <b>Uživatelé</b>. Bez práva se člověk do sekce nedostane ani přímým odkazem.</li>'+
-   '<li><b>Píchačka jen na povolených zařízeních.</b> Píchačku na recepci musí na daném tabletu či počítači jednou odemknout správce. Seznam povolených zařízení je v Docházka → Nastavení, kde je jde i zrušit.</li>'+
+   '<li><b>Píchačka jen na povolených zařízeních.</b> Píchačku na recepci musí na daném tabletu či počítači jednou odemknout správce. Seznam povolených zařízení je v Nastavení → Docházka, kde je jde i zrušit.</li>'+
    '<li><b>PIN.</b> Pětkrát špatný PIN zablokuje zadávání pro toho člověka na 5 minut. PINy jsou v databázi zašifrované; správce je smí zobrazit, ale ze zálohy je nikdo nepřečte.</li>'+
   '</ul>'+
   '<div class="np-go">'+jdi('uzivatele','Uživatelé')+'</div>'}],
