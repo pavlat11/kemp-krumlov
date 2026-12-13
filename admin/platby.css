@@ -274,3 +274,12 @@ main:has(.kp-ph){max-width:none}
 .kp-ln em.zr{color:#fff;background:var(--err,#b3261e);border-radius:99px;padding:1px 8px;text-transform:uppercase;letter-spacing:.04em;font-size:11px}
 .kp-t .kp-fzb{color:var(--err,#b3261e)}
 .kp-pl.kp-fl .kp-fli.kp-zr>button:first-child,.kp-pl.kp-fl .kp-fli.nah1>button:first-child{background:transparent}
+
+/* faktury v detailu rezervace: jeden řádek, e-mail a zrušení jen ikonou (stav odeslání v nápovědě ikony) */
+.kp-ln li.kp-fr{display:flex;align-items:center}
+.kp-ln li.kp-fr>button:first-child{flex:1;min-width:0;width:auto}
+.kp-ia{display:flex;gap:2px;padding-right:6px;flex:none}
+.kp-ln .kp-ia .kp-ib{width:30px;height:30px;padding:0;border-radius:99px;justify-content:center;color:#8a4f08}
+.kp-ln .kp-ia .kp-ib.ok{color:var(--ok)}
+.kp-ln .kp-ia .kp-ib.kp-ibx{color:#9a2f1f}
+.kp-ln .kp-ia .kp-ib:hover{background:#eef2ee}
