@@ -243,15 +243,10 @@ main:has(.kp-ph){max-width:none}
 .kp-pl.kp-fl .kp-fli>p.kp-fo>span{flex:1 1 auto;min-width:0}
 .kp-pl.kp-fl .kp-fli>p.kp-fo>button{width:auto;flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--deep2,#173a29);text-decoration:none;cursor:pointer}
 .kp-pl.kp-fl .kp-fli>p.kp-fo>button:hover{border-color:var(--deep2,#173a29)}
-.kp-pl.kp-fl .kp-fli.nah{opacity:.6}
 .kp-pl.kp-fl .kp-fne{border-style:dashed}
 .kp-pl.kp-fl .kp-fnt{padding:10px 12px 0;display:flex;flex-direction:column}
 .kp-pl.kp-fl .kp-fnt small{color:var(--mut);font-size:12.5px}
 .kp-pl.kp-fl .kp-fnt b{display:inline-flex;gap:6px;align-items:center}
-/* zrušená faktura */
-.kp-chip.c-zrus{background:#efece6;color:#6b665c;border-color:#d9d2c4}
-.kp-ln li.nah{opacity:.6}
-.kp-ln li.nah .kp-fo{color:var(--mut)}
 .kp-pl.kp-fl .kp-fli>p.kp-fo>button.kp-fz{color:#9a2f1f}
 /* nahrazená faktura: jen šedivý řádek s číslem */
 .kp-ln li.nah1>button{font-size:12.5px;color:var(--mut);padding:6px 10px;gap:8px}
@@ -259,3 +254,23 @@ main:has(.kp-ph){max-width:none}
 .kp-pl.kp-fl .kp-fli.nah1{background:#f6f6f3;border-color:transparent}
 .kp-pl.kp-fl .kp-fli.nah1>button:first-child{padding:6px 12px;color:var(--mut)}
 .kp-pl.kp-fl .kp-fli.nah1 b{font-weight:600;font-size:13px}
+/* zrušená faktura: na první pohled – červený štítek, červený pruh vlevo, přeškrtnuté číslo a částka, datum zrušení červeně */
+.kp-chip.c-zrus{background:var(--err,#b3261e);color:#fff;border-color:var(--err,#b3261e);text-transform:uppercase;letter-spacing:.04em}
+.kp-chip.c-nah{background:#f1efe9;color:#6b665c;border-color:#d9d2c4}
+.kp-zrt{color:var(--err,#b3261e);font-weight:700}
+.kp-t tr.kp-zr td{background:#fdf1ef}
+.kp-t tr.kp-zr:hover td{background:#fbe6e2}
+.kp-t tr.kp-zr td:first-child{box-shadow:inset 4px 0 0 var(--err,#b3261e)}
+.kp-t tr.kp-zr td:first-child>b,.kp-t tr.kp-zr td.kp-fc{text-decoration:line-through;text-decoration-color:var(--err,#b3261e);text-decoration-thickness:2px;color:#8b8579}
+.kp-t tr.kp-nh td{color:var(--mut)}
+.kp-t tr.kp-nh td:first-child{box-shadow:inset 4px 0 0 #cfc8b8}
+.kp-t td:first-child small,.kp-t td:nth-child(5) small{color:var(--mut)}
+.kp-t tr.kp-zr .kp-fod small{color:var(--mut);font-weight:400}
+.kp-pl.kp-fl .kp-fli.kp-zr,.kp-pl.kp-fl .kp-fli.nah1.kp-zr{background:#fdf1ef;border-color:#efb9b1;box-shadow:inset 4px 0 0 var(--err,#b3261e)}
+.kp-pl.kp-fl .kp-fli.kp-zr b{text-decoration:line-through;text-decoration-color:var(--err,#b3261e);text-decoration-thickness:2px}
+.kp-ln li.kp-zr{background:#fdf1ef;box-shadow:inset 4px 0 0 var(--err,#b3261e)}
+.kp-ln li.kp-zr b{text-decoration:line-through;text-decoration-color:var(--err,#b3261e);text-decoration-thickness:2px;color:#8b8579}
+.kp-ln li.kp-zr button:hover{background:#fbe6e2}
+.kp-ln em.zr{color:#fff;background:var(--err,#b3261e);border-radius:99px;padding:1px 8px;text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+.kp-t .kp-fzb{color:var(--err,#b3261e)}
+.kp-pl.kp-fl .kp-fli.kp-zr>button:first-child,.kp-pl.kp-fl .kp-fli.nah1>button:first-child{background:transparent}
