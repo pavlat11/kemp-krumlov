@@ -64,7 +64,9 @@ var VS=function(r){return String((r&&r.cislo)||'').replace(/\D/g,'').slice(-10)}
 var IX={};/* rez_id → [platby] */
 function prepocti(){IX={};D.platby.forEach(function(p){if(p.rez&&p.stav==='sparovana')(IX[p.rez]=IX[p.rez]||[]).push(p)})}
 var najdiR=function(id){return (R().vse()||[]).filter(function(x){return x.id===id})[0]};
-var platbyRez=function(r){return (IX[r.id]||[]).slice().sort(function(a,b){return a.datum<b.datum?-1:a.datum>b.datum?1:(b.vs?1:0)-(a.vs?1:0)})};/* stejný den: nejdřív převod s VS (záloha), pak hotově na místě */
+var platbyRez=function(r){var zl=r.platba&&+r.platba.zaloha||0,jeZ=function(p){return zl&&Math.abs(p.castka-zl)<0.5?1:0};
+  return (IX[r.id]||[]).slice().sort(function(a,b){return a.datum<b.datum?-1:a.datum>b.datum?1:(b.vs?1:0)-(a.vs?1:0)||jeZ(b)-jeZ(a)||String(a.pridano||'').localeCompare(String(b.pridano||''))})};
+/* stejný den: nejdřív převod s VS (záloha), pak platba přesně ve výši zálohy, pak podle času zápisu – ať je Záloha vždy první a zbytek Doplatek */
 /* rozpad ceny stejně jako v detailu rezervace a v Kalkulaci */
 function rozpad(r){var c=+r.cena||0,K=R(),l=r.lode&&K.cenaLodi?K.cenaLodi(r.lode).celkem:0,d=(r.doprava&&K.cenaDopravy?K.cenaDopravy(r.doprava):0)+(r.vyzved&&K.cenaDopravy?K.cenaDopravy(r.vyzved):0);
   if(l+d>c){var k=c/((l+d)||1);l=Math.round(l*k);d=c-l;return {uby:0,lode:l,dop:d}}return {uby:c-l-d,lode:l,dop:d}}
@@ -197,7 +199,8 @@ function stahniF(id){var f=D.faktury.filter(function(x){return String(x.id)===St
 /* na co platba šla: nejdřív se plní záloha, zbytek je doplatek (podle data přijetí) */
 function rozdel(r){var s=stav(r),zbZ=s.zal,zbC=s.cena-s.zal,o={};
   s.L.forEach(function(p){var c=p.castka,naZ=Math.min(Math.max(zbZ,0),c),naD=Math.min(Math.max(zbC,0),c-naZ),pre=c-naZ-naD;zbZ-=naZ;zbC-=naD;
-    o[p.id]=naZ>0&&naD<=0&&pre<=0?['zal','Záloha']:naZ<=0&&naD>0&&pre<=0?['dop',s.zal?'Doplatek':'Celá platba']:naZ>0&&naD>0?['zd','Záloha + doplatek']:naZ<=0&&naD<=0?['pre','Přeplatek']:['zd','Záloha + přeplatek']});return o}
+    var cele=naD>0&&zbC<0.5&&zbZ<0.5&&naZ+naD>=s.cena-0.5;/* jedna platba na celou částku */
+    o[p.id]=naZ>0&&naD<=0&&pre<=0?['zal','Záloha']:naZ<=0&&naD>0&&pre<=0?['dop',cele?'Zaplaceno celé':s.zal||zbC<0.5?'Doplatek':'Část platby']:naZ>0&&naD>0&&pre<=0&&cele?['zd','Zaplaceno celé']:naZ>0&&naD>0?['zd','Záloha + doplatek']:naZ<=0&&naD<=0?['pre','Přeplatek']:['zd','Záloha + přeplatek']});return o}
 /* datum přijetí zálohy a doplatku z účtu (pro kartu Platba v detailu rezervace) */
 P.datyPlateb=function(r){var o=rozdel(r),x={};platbyRez(r).forEach(function(p){var k=(o[p.id]||[])[0];if((k==='zal'||k==='zd')&&!x.zal)x.zal=p.datum;if(k==='dop'||k==='zd'){x.dop=p.datum;x.dopHot=(x.dopHot!==false)&&hotove(p)}});return x};
 var naCo=function(p){var r=p.rez&&p.stav==='sparovana'&&najdiR(p.rez);if(!r)return null;return rozdel(r)[p.id]||null};

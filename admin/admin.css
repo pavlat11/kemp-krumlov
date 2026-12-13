@@ -1133,6 +1133,7 @@ main:has(.rz-lay){max-width:1720px}
 .rdx-b::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#d9d3c5}
 .rdx-b.pl::before{background:#e0a21e}.rdx-b.lo::before{background:#2a7c86}.rdx-b.dp::before{background:#d9822b}.rdx-b.ub::before{background:#2f7a4f}
 .rdx-b header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rdx-b header .rdx-ps{margin:0;padding:3px 10px;font-size:12.5px}
 .rdx-b header h3{margin:0;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#3d4a42;flex:1}
 .rdx-i{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#f1eee6;color:#3d4a42}
 .rdx-b.pl .rdx-i{background:#fdf0de;color:#b8650e}.rdx-b.lo .rdx-i{background:#dceef0;color:#1f6d77}.rdx-b.dp .rdx-i{background:#fff0dc;color:#c27317}.rdx-b.ub .rdx-i{background:#e3f1e8;color:#2f7a4f}
