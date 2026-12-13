@@ -70,7 +70,7 @@ function napoj(box,A){var B={toast:A.toast,po:function(){box.innerHTML=obsah();i
   box.addEventListener('click',function(e){var b=e.target.closest('[data-mfa]');if(b&&b.dataset.mfa==='kody')noveKody(B)})}
 
 /* druhý krok přihlášení – nahradí obsah přihlašovacího formuláře */
-function prihlaseni(f0,hotovo,zpet,nastavit){var logo=$('.logo',f0),zal=false,f=f0.cloneNode(false);f0.parentNode.replaceChild(f,f0);
+function prihlaseni(f0,hotovo,zpet,nastavit){var logo=$('.logo',f0),zal=false,f=f0.cloneNode(false);f.classList.add('mfa-c');f0.parentNode.replaceChild(f,f0);
   if(nastavit)return nastaveni(f,logo?logo.outerHTML:'',hotovo,zpet);
   f.innerHTML=(logo?logo.outerHTML:'')+'<h1 id="lt">Ověřovací kód</h1><p data-mt>Otevřete v telefonu autentikační aplikaci a opište <b>6místný kód</b> u Kemp Krumlov.</p>'+
     '<label class="f"><span data-ml>Kód z aplikace</span><input class="inp mfa-kod" name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required spellcheck="false" autocapitalize="none"></label>'+
