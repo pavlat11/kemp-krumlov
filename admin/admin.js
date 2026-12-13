@@ -994,7 +994,7 @@ function rezervace(m,sekV){
     var h='',p=(window.KKP&&KKP.ef?KKP.ef(r):r).platba,ps=p?p.stav:'',dop=p&&ps==='zal'?Math.max(0,(+r.cena||0)-(+p.zaloha||0)):0,B=function(a,t,pri){return '<button type="button" class="btn sm'+(pri?' pri':'')+'" '+a+'>'+t+'</button>'};
     /* platba */
     h+=blok('pl'+(ps==='vse'?' ok':ps==='ceka'&&p.splatnost<dnes?' zle':''),'Platba',
-      (p&&p.zaloha?krok('Záloha',ps==='zal'||ps==='vse',ps==='ceka'):'')+krok('Zaplaceno celé',ps==='vse',ps==='zal'||!p||!p.zaloha&&ps!=='vse'),
+      (p&&p.zaloha?krok('Zaplacena záloha',ps==='zal'||ps==='vse',ps==='ceka'):'')+krok('Zaplaceno celé',ps==='vse',ps==='zal'||!p||!p.zaloha&&ps!=='vse'),
       plKarta(r)+(ps==='ceka'?'<span class="rr-pz">záloha '+kc(p.zaloha)+' do '+KR(p.splatnost)+'</span>':!p?'<span class="rr-pz">platí se na místě</span>':''),
       ps==='ceka'?B('data-zp="'+r.id+'" data-zc="zal"','Záloha zaplacena',1):ps!=='vse'?B('data-zp="'+r.id+'" data-zc="vse"','Zaplaceno celé',ps==='zal'&&r.stav==='uby'):'');
     /* ubytování – v kartě až poslední sloupec */
@@ -1394,7 +1394,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     h+='<div class="rdn-fc"><ul class="rdn-f">'+(JL(r)&&r.lode?fakt('ka','Termín',R.lodeObdobi(r.lode),'jen lodě'):fakt('ka','Termín',KR(r.od)+' – '+KR(r.do)+' '+r.do.slice(0,4),n+' '+pl(n,'noc','noci','nocí')))+
       (b||maUby(r)?fakt('ub','Místo',esc(mistaTxt(r))):'')+(!b&&r.prijezd&&maUby(r)?fakt('ka','Příjezd kolem',esc(r.prijezd)):'')+(b?'':fakt('os','Osoby',esc(KKC.osobyTxt(o))))+(!b&&R.doplnkyTxt(r)?fakt('dl','Doplňky',esc(R.doplnkyTxt(r))):'')+(kon.length?fakt('tel','Kontakt',kon[0],kon[1]||''):'')+(r.zprava?'<li class="rdn-pz"><span class="rdn-i" title="Poznámka">'+SV(IK.po,16)+'</span><div><span class="sr">Poznámka: </span><p>'+esc(r.zprava)+'</p></div></li>':'')+'</ul>'+(oP?'<div class="rdn-fo">'+oP+'</div>':'')+'</div>';
     /* hlavní akce – co je teď na řadě */
-    h+=(JL(r)&&lodBtn(r)&&!(r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka')?lodBtn(r).replace('btn sm pri','btn pri rp-a'):r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka'?'<button type="button" class="btn pri rp-a" data-zp="zal">Záloha zaplacena – potvrdit</button><button type="button" class="btn sm gh rp-a2" data-st="pot">Potvrdit bez zálohy</button>':ak?'<button type="button" class="btn pri rp-a" data-st="'+ak[0]+'">'+ak[1]+'</button>':'');
+    h+=(JL(r)&&lodBtn(r)&&!(r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka')?lodBtn(r).replace('btn sm pri','btn pri rp-a'):r.stav==='pop'&&rEf.platba&&rEf.platba.stav==='ceka'?(+rEf.platba.zaloha>0&&+rEf.platba.zaloha<(+r.cena||0)?'<button type="button" class="btn pri rp-a" data-zp="zal">Záloha zaplacena – potvrdit</button>':'<button type="button" class="btn pri rp-a" data-zp="vse">Zaplaceno celé – potvrdit</button>')+'<button type="button" class="btn sm gh rp-a2" data-st="pot">Potvrdit bez zálohy</button>':ak?'<button type="button" class="btn pri rp-a" data-st="'+ak[0]+'">'+ak[1]+'</button>':'');
     /* PLATBA – jako účtenka: položky, celkem, zaplaceno, zbývá */
     if(!b){var r0=r;r=window.KKP&&KKP.ef?KKP.ef(r):r;/* stav platby ze spárovaných plateb (admin/platby.js) */var p=r.platba,ce=+r.cena||0,zp=p&&p.zaplaceno!=null?Math.min(ce,+p.zaplaceno):!p?0:p.stav==='vse'?ce:p.stav==='zal'?Math.min(ce,+p.zaloha||0):0,dop=Math.max(0,ce-zp),pr=ce?Math.round(zp/ce*100):0,
         rad=function(cls,a,c,pod){return '<div class="'+cls+'"><dt>'+a+(pod?'<small>'+pod+'</small>':'')+'</dt><dd>'+c+'</dd></div>'};
@@ -1410,7 +1410,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
         (ce&&p?'<div class="rdx-pay-b" role="img" aria-label="Zaplaceno '+pr+' %"><i style="width:'+pr+'%"></i></div>':'')+
         (p&&p.stav==='ceka'&&+p.zaloha?'<p class="rdx-pay-z">Záloha <b>'+kc(p.zaloha)+'</b> – zaplatit do '+KR(p.splatnost)+' '+p.splatnost.slice(0,4)+(p.splatnost<dnes?' – <b class="zle">po splatnosti</b>':'')+'</p>':'')+
         (p?'<p class="rdx-pay-z">Variabilní symbol <b>'+esc(String(r.cislo||'').replace(/\D/g,''))+'</b></p>':'')+
-        (r.stav==='zru'||!p||r._kkpUk?'':'<div class="rp-pl">'+(p.stav==='zal'?'<button type="button" class="btn sm" data-zp="vse">Zaplaceno celé</button>':'')+(p.stav==='ceka'&&r.stav!=='pop'?'<button type="button" class="btn sm" data-zp="zal">Záloha zaplacena</button>':'')+(p.stav!=='ceka'?'<button type="button" class="btn sm gh" data-zp="ceka">Vrátit na nezaplaceno</button>':'')+'</div>'))}
+        (r.stav==='zru'||!p||r._kkpUk?'':'<div class="rp-pl">'+(p.stav==='ceka'&&r.stav!=='pop'&&+p.zaloha>0&&+p.zaloha<ce?'<button type="button" class="btn sm" data-zp="zal">Záloha zaplacena</button>':'')+(p.stav!=='vse'?'<button type="button" class="btn sm" data-zp="vse">Zaplaceno celé</button>':'')+(p.stav!=='ceka'?'<button type="button" class="btn sm gh" data-zp="ceka">Vrátit na nezaplaceno</button>':'')+'</div>'))}
     /* PŘIJATÉ PLATBY (admin/platby.js) – spárované platby, faktura */
     if(!b)r=r0;
     if(!b&&window.KKP)h+=KKP.detailBox(r);
