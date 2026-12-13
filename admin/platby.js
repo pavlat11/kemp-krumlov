@@ -403,9 +403,14 @@ function posliF(f){var r=najdiR(f.rez);if(!r){A.toast('Rezervace k faktuře už 
       '<div class="kp-druh t-'+fs.typ+'"><span>'+esc(naz)+' '+esc(f.cislo)+'</span><b>na '+kc(fs.cil)+'</b><small>'+(fs.zap?'✓ zaplaceno':'čeká na platbu '+kc(fs.zb))+' · vystaveno '+KRR(f.vystaveno)+'</small></div>'+
       '<p class="mut">Host dostane e-mail s fakturou v PDF v příloze a s odkazem ke stažení. Zbývá-li něco zaplatit, jsou v něm i platební údaje.</p>'+
       '<label class="f">Komu<input class="inp" name="komu" type="email" value="'+esc(r.email||(x.odberatel||{}).email||'')+'" required maxlength="190" autocomplete="off"></label>'+
+      '<details class="kp-nah"'+(window.matchMedia&&matchMedia('(max-width:700px)').matches?'':' open')+'><summary>'+SV(IK.pdf,14)+' Náhled přílohy (PDF)</summary><div class="kp-nahb"><p class="mut kp-nahz">Načítám náhled…</p></div></details>'+
       (L.length?'<div class="kp-odl"><b>Už odesláno</b><ul>'+L.slice(0,8).map(function(o){return '<li><span>'+cas(o.t)+'</span> '+esc(o.komu||'')+' <small>'+esc(o.jak==='ručně'?(o.kdo||'ručně'):'automaticky – '+(o.jak||'e-mail'))+'</small></li>'}).join('')+'</ul></div>':'')+
       '<p class="err-msg" role="alert" hidden></p><div class="kp-dlg-b"><span class="sp"></span><button type="button" class="btn gh" data-n>Zrušit</button><button type="submit" class="btn pri">'+SV(IK.mail,16)+'<span>Odeslat</span></button></div></form>';
     var fm=$('form',d),er=$('.err-msg',d),sb=$('[type=submit]',fm);
+    /* náhled přílohy: stejný generátor jako pro e-mail (KKFA.pdf), PDF se vytvoří až při otevření; na mobilu je sbalený */
+    var nh=$('.kp-nah',fm),nb=$('.kp-nahb',nh),nUrl='',nHot=false,nahled=function(){if(nHot||!nh.open)return;nHot=true;
+      dokument(f).then(function(doc){nUrl=URL.createObjectURL(doc.output('blob'));nb.innerHTML='<iframe title="Náhled faktury" src="'+nUrl+'#toolbar=0&navpanes=0&view=FitH"></iframe><p class="mut kp-nahz"><a href="'+nUrl+'" target="_blank" rel="noopener">Otevřít v novém okně</a></p>'},function(x3){nHot=false;nb.innerHTML='<p class="err-msg">'+esc(x3.message||'Náhled se nepodařilo vytvořit.')+'</p>'})};
+    nh.addEventListener('toggle',nahled);d.addEventListener('close',function(){if(nUrl)URL.revokeObjectURL(nUrl)});nahled();
     fm.addEventListener('submit',function(e){e.preventDefault();var komu=fm.komu.value.trim();
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(komu)){er.textContent='Zadejte platnou e-mailovou adresu.';er.hidden=false;fm.komu.focus();return}
       er.hidden=true;$$('button',fm).forEach(function(b){b.disabled=true});$('span',sb).textContent='Odesílám…';

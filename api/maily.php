@@ -336,7 +336,7 @@ function kk_out_a_pak($data, $pak) {
 function kk_auto_maily($limit = 20) {
   $db = kk_db(); $n = kk_rnast(); $am = (array) ($n['autoMail'] ?? []); $zap = function ($k) use ($am) { return ($am[$k] ?? true) !== false; };
   $h = (int) date('G'); $dnes = date('Y-m-d'); $zitra = date('Y-m-d', strtotime('+1 day')); $pred4 = date('Y-m-d', strtotime('-4 days'));
-  $fronta = [];
+  $fronta = []; $pripZal = [];
   $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND (`do` IS NULL OR `do` >= ?) "); $s->execute([date('Y-m-d', strtotime('-5 days'))]);
   $prijato = function_exists('kk_platby_prijato') ? 'kk_platby_prijato' : null;
   foreach ($s->fetchAll() as $x) {
@@ -357,6 +357,7 @@ function kk_auto_maily($limit = 20) {
     }
     if (($r['zdroj'] ?? '') === 'web' && empty($r['spoj']) && empty($m['kemp']) && in_array($st, ['pop', 'pot'], true) && kk_ms() - (int) ($r['vytvoreno'] ?? 0) < 2 * 864e5 && kk_ms() - (int) ($r['vytvoreno'] ?? 0) > 120000) $chci[] = 'kemp';
     if ($chci) $fronta[] = [$r['id'], $chci, []];
+    if (!empty($m['pripominka']) || in_array('pripominka', $chci, true)) $pripZal[$r['id']] = true; /* záloha už připomenuta (nebo se teď připomíná) */
   }
   /* faktury: den před splatností, když ještě nejsou zaplacené (ne zkušební) */
   if ($zap('pripFaktura') && $h >= 9) {
@@ -365,6 +366,8 @@ function kk_auto_maily($limit = 20) {
       foreach ($F as $f) { $d = json_decode($f['data'], true) ?: []; if (!empty($d['opravuje'])) $opravene[$d['opravuje']] = 1; }
       foreach ($F as $f) {
         $d = json_decode($f['data'], true) ?: []; if (($d['splatnost'] ?? '') !== $zitra || isset($opravene[$f['cislo']]) || !empty($d['storno'])) continue;
+        /* zálohová faktura = totéž co záloha: když se připomíná (nebo už byla připomenutá) záloha, druhý e-mail hostovi neposílat */
+        if (($d['typ'] ?? '') === 'zal' && isset($pripZal[$f['rez_id']])) continue;
         $cel = kk_n($d['celkem'] ?? 0); if ($cel <= 0) continue;
         if ($prijato && $prijato($f['rez_id']) >= $cel) continue;
         $fronta[] = [$f['rez_id'], ['pripFaktura:' . $f['cislo']], ['_faktura' => ['cislo' => $f['cislo'], 'castka' => $cel, 'splatnost' => $d['splatnost']]]];
