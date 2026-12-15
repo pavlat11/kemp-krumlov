@@ -1,145 +1,64 @@
 /* =====================================================================
-   Kemp Krumlov – IMPORT REZERVACÍ ZE STARÉHO SYSTÉMU (Nastavení → Import rezervací, jen správce)
-   Vstup: uložená tabulka „Seznam rezervací“ ze starého rezervačního systému
-   (HTML s řádky tr#snippet-reservationListControl-rows-…, sloupce Vytvořeno, Termín,
-   Pokoj, Číslo rezervace, Hosté, Zdroj, Stav, Produkty, Celkem, Uhrazeno).
-   Jedna rezervace může mít víc řádků (víc pokojů se stejným číslem) → u nás jedna rezervace s víc místy.
-   Pokoje: CH01–CH20 = Chatka 1–20, PS01–PS11 = Podsadový stan 1–11, _TEEPEE = Teepee.
-   1) Náhled nic nezapisuje: souhrn, nesedící pokoje, kolize se stávajícími rezervacemi, součty.
-   2) Až po kliknutí „Naimportovat“ (a potvrzení) se rezervace uloží – číslo přidělí server,
-      obsazenost ověří znovu. E-maily se neposílají (hosté nemají e-mail, zakládá je správce).
-   3) Každý import má své označení (r.imp) – jde celý vrátit (smazat) tlačítkem „Vrátit import“.
+   Kemp Krumlov – IMPORT REZERVACÍ Z PLAZARA (Nastavení → Import, jen správce)
+   Jednorázové převzetí 84 rezervací ubytování na rok 2027 (čísla VO/2026/…, vytvořené v roce 2026)
+   ze starého rezervačního systému Plazaro. Data jsou přímo v tomto souboru – nic se nenahrává.
+   Jedno tlačítko: rezervace se uloží jako potvrzené a nezaplacené s cenou z Plazara, původní číslo
+   zůstane v historii (jde podle něj hledat). Co by kolidovalo s existující rezervací, se přeskočí.
+   Co už je naimportované, se podruhé nevloží. Celý import jde vrátit jedním tlačítkem.
+   Řádek: [původní číslo, jméno, příjezd, odjezd, místa, dospělí, děti, cena Kč, vytvořeno].
    ===================================================================== */
 (function(){
 'use strict';
+var DATA=[["VO/2026/11483","Klouda","2027-05-27","2027-05-30",["chatka-10","chatka-11","chatka-12"],6,8,8010,"3.12.2026"],["VO/2026/11391","Fusek","2027-05-31","2027-06-01",["chatka-11"],4,0,890,"9.11.2026"],["VO/2026/11406","UNOB","2027-06-01","2027-06-02",["chatka-1","chatka-2","chatka-9","chatka-10","chatka-11","chatka-12"],12,0,5940,"11.11.2026"],["VO/2026/11469","Lavička","2027-06-01","2027-06-02",["chatka-3","chatka-4","chatka-5","chatka-6","chatka-7","podsad-1","podsad-2","podsad-3"],16,0,5850,"26.11.2026"],["VO/2026/11313","Novák","2027-06-02","2027-06-03",["chatka-11"],3,0,990,"22.9.2026"],["VO/2026/10260","Horka zs","2027-06-03","2027-06-04",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-5","chatka-6","chatka-9","chatka-10","chatka-11","chatka-12"],20,0,9900,"30.6.2026"],["VO/2026/11358","CVOK","2027-06-03","2027-06-04",["chatka-7","chatka-8","chatka-13","chatka-14","chatka-15","chatka-16","chatka-17","chatka-18"],8,0,7920,"9.10.2026"],["VO/2026/11175","Novák","2027-06-05","2027-06-06",["chatka-10","chatka-11"],4,0,1980,"27.8.2026"],["VO/2026/11361","Šárka Borůvková","2027-06-07","2027-06-11",["chatka-15","chatka-16","chatka-17","chatka-18","chatka-19","chatka-20","podsad-7","podsad-8","podsad-9","podsad-10","podsad-11"],22,0,29760,"13.10.2026"],["VO/2026/11283","Brazdova","2027-06-08","2027-06-10",["chatka-4","chatka-5","chatka-6","chatka-7","chatka-8","chatka-13","chatka-14","podsad-1","podsad-2","podsad-3","podsad-4","podsad-5","podsad-6"],26,0,17460,"12.9.2026"],["VO/2026/11409","UNOB","2027-06-08","2027-06-09",["chatka-1","chatka-2","chatka-3","chatka-9","chatka-10","chatka-11"],12,0,5940,"11.11.2026"],["VO/2026/11265","ZŠ kyry","2027-06-09","2027-06-10",["chatka-1","chatka-2","chatka-3","chatka-9","chatka-10","chatka-11","chatka-12"],14,0,6930,"10.9.2026"],["VO/2026/11238","gym blansko","2027-06-10","2027-06-11",["chatka-10","chatka-11"],4,0,1980,"7.9.2026"],["VO/2026/11412","UNOB","2027-06-10","2027-06-11",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-5","chatka-6"],12,0,5940,"11.11.2026"],["VO/2026/11220","Buchta","2027-06-12","2027-06-13",["chatka-9","chatka-10","chatka-11","chatka-12"],8,0,3960,"2.9.2026"],["VO/2026/10551","Koys","2027-06-13","2027-06-26",["chatka-10","chatka-11","chatka-12","teepee-1"],8,0,49010,"16.7.2026"],["VO/2026/11415","UNOB","2027-06-15","2027-06-16",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-5","chatka-9"],12,0,5940,"11.11.2026"],["VO/2026/11316","Novák","2027-06-16","2027-06-17",["chatka-9"],3,0,990,"22.9.2026"],["VO/2026/11454","Tučapy","2027-06-16","2027-06-18",["chatka-1","chatka-2","chatka-3"],6,0,5940,"17.11.2026"],["VO/2026/11331","DVOŘAKOVA","2027-06-18","2027-06-20",["chatka-9"],2,0,1980,"30.9.2026"],["VO/2026/11334","DVOŘAKOVA","2027-06-18","2027-06-20",["chatka-1"],2,0,1980,"30.9.2026"],["VO/2026/11352","Synovcová Borovičková","2027-06-18","2027-06-20",["chatka-3"],7,0,1980,"6.10.2026"],["VO/2026/11460","Mikešová","2027-06-18","2027-06-20",["chatka-13"],7,0,1980,"18.11.2026"],["VO/2026/11474","Kouba","2027-06-18","2027-06-20",["chatka-15","chatka-16","chatka-17"],6,0,5940,"30.11.2026"],["VO/2026/11489","Bayer","2027-06-18","2027-06-20",["chatka-18"],6,0,1980,"9.12.2026"],["VO/2026/11492","Mařáková","2027-06-18","2027-06-20",["chatka-19"],2,2,1980,"9.12.2026"],["VO/2026/11498","Knoll","2027-06-18","2027-06-20",["chatka-20"],2,0,1980,"14.12.2026"],["VO/2026/11343","Provazníková","2027-06-19","2027-06-20",["chatka-2"],7,0,990,"4.10.2026"],["VO/2026/11382","Němec","2027-06-19","2027-06-20",["chatka-4","chatka-5","chatka-6","chatka-7"],24,0,3960,"30.10.2026"],["VO/2026/11448","Gajdziok","2027-06-19","2027-06-20",["chatka-8"],2,0,990,"15.11.2026"],["VO/2026/11472","Kubát","2027-06-19","2027-06-20",["chatka-14"],6,0,990,"27.11.2026"],["VO/2026/11501","Wimmer","2027-06-19","2027-06-20",["podsad-1","podsad-2"],4,0,600,"15.12.2026"],["VO/2026/11202","Vláčil","2027-06-20","2027-06-21",["chatka-9"],3,4,990,"31.8.2026"],["VO/2026/11370","Gymnazium Ostrava","2027-06-21","2027-06-25",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-5","chatka-9"],12,0,23760,"17.10.2026"],["VO/2026/11379","Mička","2027-06-21","2027-06-23",["chatka-6","chatka-7","chatka-8","chatka-13","chatka-14","chatka-15","chatka-16"],49,0,13860,"27.10.2026"],["VO/2026/11463","Gympl Špitálská","2027-06-21","2027-06-24",["podsad-3"],2,0,900,"22.11.2026"],["VO/2026/11418","UNOB","2027-06-22","2027-06-23",["chatka-17","chatka-18","chatka-19","chatka-20","podsad-1","podsad-2"],12,0,4560,"11.11.2026"],["VO/2026/11373","Hrubešová Kateřina","2027-06-23","2027-06-26",["chatka-6","chatka-7","chatka-8","chatka-13","chatka-14","chatka-15"],12,0,17820,"17.10.2026"],["VO/2026/11477","Pejchar","2027-06-23","2027-06-24",["chatka-16","chatka-17"],12,0,1980,"1.12.2026"],["VO/2026/11421","UNOB","2027-06-24","2027-06-25",["chatka-16","chatka-17","chatka-18","chatka-19","chatka-20"],10,0,4950,"11.11.2026"],["VO/2026/11394","Mačuha","2027-06-25","2027-06-26",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-5","chatka-9","chatka-16","chatka-17"],32,24,7920,"9.11.2026"],["VO/2026/11466","Říhová","2027-06-25","2027-06-27",["chatka-18"],4,3,1980,"22.11.2026"],["VO/2026/10263","Krtov","2027-06-26","2027-06-27",["chatka-1","chatka-9","chatka-10","chatka-11","chatka-12"],10,0,4950,"30.6.2026"],["VO/2026/11367","Lubá","2027-06-26","2027-06-27",["chatka-2","chatka-3"],14,0,1980,"15.10.2026"],["VO/2026/11480","Severa","2027-06-26","2027-06-27",["chatka-4"],6,0,990,"2.12.2026"],["VO/2026/11424","UNOB","2027-06-29","2027-06-30",["chatka-1","chatka-9","chatka-10","chatka-11","chatka-12"],10,0,4950,"11.11.2026"],["VO/2026/10512","Vidovič","2027-07-01","2027-07-02",["chatka-10","chatka-11"],14,0,1980,"14.7.2026"],["VO/2026/11427","UNOB","2027-07-01","2027-07-02",["chatka-1","chatka-2","chatka-3","chatka-9","chatka-12"],10,0,4950,"11.11.2026"],["VO/2026/11376","Foltýnová","2027-07-02","2027-07-06",["chatka-9"],6,0,3960,"25.10.2026"],["VO/2026/10368","Mandíková","2027-07-03","2027-07-04",["chatka-11","teepee-1"],8,0,1790,"6.7.2026"],["VO/2026/10515","Vidovič","2027-07-03","2027-07-04",["chatka-10","chatka-12"],14,0,1980,"14.7.2026"],["VO/2026/11385","Žemlička","2027-07-03","2027-07-04",["chatka-1","chatka-2"],14,0,1980,"31.10.2026"],["VO/2026/10380","Voldán","2027-07-04","2027-07-05",["chatka-11"],7,0,990,"7.7.2026"],["VO/2026/11235","Křížková","2027-07-04","2027-07-05",["chatka-10"],6,0,990,"5.9.2026"],["VO/2026/11286","Krollová","2027-07-04","2027-07-06",["chatka-12"],6,0,1980,"14.9.2026"],["VO/2026/10251","ružičková","2027-07-06","2027-07-07",["chatka-11"],2,0,990,"29.6.2026"],["VO/2026/10950","Karal","2027-07-07","2027-07-10",["chatka-10","chatka-11","chatka-12"],6,0,8910,"13.8.2026"],["VO/2026/11445","Karal","2027-07-07","2027-07-10",["chatka-1","chatka-2","chatka-3","podsad-1"],8,0,9810,"14.11.2026"],["VO/2026/11292","Řádková","2027-07-09","2027-07-11",["chatka-9"],2,0,1980,"15.9.2026"],["VO/2026/11388","Mandíková","2027-07-10","2027-07-11",["chatka-11"],3,0,990,"3.11.2026"],["VO/2026/11430","UNOB","2027-07-13","2027-07-14",["chatka-1","chatka-9","chatka-10","chatka-11","chatka-12"],10,0,4950,"11.11.2026"],["VO/2026/11106","Karal","2027-07-14","2027-07-17",["chatka-10","chatka-11","chatka-12"],6,0,8910,"21.8.2026"],["VO/2026/11433","UNOB","2027-07-15","2027-07-16",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-9"],10,0,4950,"11.11.2026"],["VO/2026/11295","Stankuš","2027-07-17","2027-07-18",["chatka-10","chatka-11","chatka-12"],21,0,2970,"16.9.2026"],["VO/2026/11486","Řiháčková","2027-07-17","2027-07-18",["chatka-1","chatka-9"],10,0,1980,"4.12.2026"],["VO/2026/11436","UNOB","2027-07-20","2027-07-21",["chatka-1","chatka-2","chatka-9","chatka-10","chatka-11","chatka-12"],12,0,5940,"11.11.2026"],["VO/2026/11442","Hrabovský","2027-07-20","2027-07-22",["chatka-3"],2,2,1980,"13.11.2026"],["VO/2026/11495","Bajtkova","2027-07-20","2027-07-21",["chatka-4","chatka-5","chatka-6","chatka-7","chatka-8","chatka-13"],12,0,5940,"14.12.2026"],["VO/2026/11307","Lukeš","2027-07-22","2027-07-23",["chatka-10","chatka-11","chatka-12"],9,5,2970,"20.9.2026"],["VO/2026/11364","Kaše","2027-07-22","2027-07-23",["chatka-1","chatka-9"],10,0,1980,"14.10.2026"],["VO/2026/11403","Ďurišová","2027-07-22","2027-07-25",["chatka-3","chatka-4"],11,0,5940,"11.11.2026"],["VO/2026/11190","Chuecos","2027-07-23","2027-07-25",["chatka-1","chatka-2","chatka-9"],6,0,5940,"28.8.2026"],["VO/2026/10710","Habichová","2027-07-24","2027-07-25",["chatka-10","chatka-11","chatka-12"],21,0,2970,"27.7.2026"],["VO/2026/10836","Chejlavová","2027-07-31","2027-08-01",["chatka-10","chatka-11"],12,0,1980,"6.8.2026"],["VO/2026/11229","Podmajerský","2027-07-31","2027-08-01",["chatka-1","chatka-2","chatka-3","chatka-4","chatka-5","chatka-6","chatka-9","chatka-12"],40,0,7920,"4.9.2026"],["VO/2026/11163","HOLUB","2027-08-03","2027-08-05",["podsad-1"],2,0,600,"26.8.2026"],["VO/2026/11223","Rychlý","2027-08-03","2027-08-05",["chatka-10"],6,1,1980,"3.9.2026"],["VO/2026/11145","Roubalová","2027-08-04","2027-08-05",["chatka-11"],2,2,990,"25.8.2026"],["VO/2026/11136","Tranová","2027-08-14","2027-08-15",["chatka-11"],6,0,990,"24.8.2026"],["VO/2026/11451","Čadek","2027-08-14","2027-08-15",["chatka-10"],5,0,990,"16.11.2026"],["VO/2026/11397","Vacha","2027-08-15","2027-08-16",["chatka-11"],6,0,990,"10.11.2026"],["VO/2026/11400","Vacha","2027-08-17","2027-08-18",["chatka-11"],6,0,990,"10.11.2026"],["VO/2026/11457","Greguš","2027-08-21","2027-08-22",["chatka-11"],1,6,990,"18.11.2026"],["VO/2026/11217","Mohelský","2027-08-28","2027-08-29",["chatka-10","chatka-11"],4,0,1980,"2.9.2026"]];
 var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var kc=function(n){return Math.round(n).toLocaleString('cs-CZ')+' Kč'};
-var dt=function(s){var p=String(s||'').split('-');return p.length===3?(+p[2])+'. '+(+p[1])+'. '+p[0]:s};
 var pl=function(n,a,b,c){return n===1?a:n>=2&&n<=4?b:c};
-var CSS='.im-sum{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 0}.im-sum>div{flex:1 1 120px;border-radius:14px;padding:12px 14px;background:var(--bg)}.im-sum b{display:block;font-size:24px;line-height:1.15}.im-sum small{font-weight:700;color:var(--mut)}'+
- '.im-sum .ok{background:var(--okBg);color:var(--ok)}.im-sum .ok small,.im-sum .err small,.im-sum .warn small{color:inherit}.im-sum .err{background:var(--errBg);color:var(--err)}.im-sum .warn{background:var(--warnBg);color:var(--warn)}'+
- '.im-pr{margin:14px 0 0;padding:0;list-style:none}.im-pr li{padding:9px 12px;border-radius:10px;margin:0 0 6px;font-size:14px;background:var(--warnBg);color:var(--warn)}.im-pr li.err{background:var(--errBg);color:var(--err)}.im-pr li.ok{background:var(--okBg);color:var(--ok)}'+
- '.im-tw{overflow:auto;margin:14px 0 0;border:1px solid var(--line);border-radius:12px;max-height:520px}.im-t{width:100%;border-collapse:collapse;font-size:13.5px}.im-t th,.im-t td{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}'+
- '.im-t th{position:sticky;top:0;background:var(--card);border-top:0;font-size:12.5px;color:var(--mut);white-space:nowrap}.im-t td.n{text-align:right;white-space:nowrap}.im-t tr.x td{background:var(--errBg)}.im-t tr.u td{color:var(--mut)}'+
- '.im-st{font-weight:700;white-space:nowrap}.im-st.ok{color:var(--ok)}.im-st.err{color:var(--err)}.im-st.u{color:var(--mut)}'+
- '.im-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 0}.im-drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;cursor:pointer;margin:12px 0 0}.im-drop.on{border-color:var(--sun);background:var(--warnBg)}'+
- '.im-drop input{display:block;margin:10px auto 0}';
-
-/* ---------- čtení tabulky ze starého systému ---------- */
-function bunka(td){return td?td.textContent.replace(/\s+/g,' ').trim():''}
-function castka(s){var n=parseFloat(String(s||'').replace(/Kč/g,'').replace(/[\s ]/g,'').replace(',','.'));return isFinite(n)?n:0}
-function termin(s){var m=String(s).match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})?\s*-\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);if(!m)return null;
-  var z=function(x){return ('0'+x).slice(-2)};return {od:(m[3]||m[6])+'-'+z(m[2])+'-'+z(m[1]),do:m[6]+'-'+z(m[5])+'-'+z(m[4])}}
-function datum(s){var m=String(s).match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''}
-function misto(pokoj){var k=String(pokoj).split(/[\s\[]/)[0].toUpperCase(),m;
-  if((m=k.match(/^CH0*(\d+)$/)))return 'chatka-'+m[1];if((m=k.match(/^PS0*(\d+)$/)))return 'podsad-'+m[1];if(/^_?TEEPEE\d*$/.test(k))return 'teepee-1';return null}
-function znamaMista(){var o={};(window.KKR&&KKR.SKUPINY||[]).forEach(function(g){g.c.forEach(function(c){o[g.k+'-'+c]=1})});return o}
+var vysl=null,bezi=false,BOX=null;
 function nazev(m){return window.KKR&&KKR.nazev?KKR.nazev(m):m}
-function noci(od,dk){return Math.max(0,Math.round((new Date(dk+'T12:00')-new Date(od+'T12:00'))/864e5))}
-
-function rozeber(text){
-  var doc=new DOMParser().parseFromString(/<table/i.test(text)?text:'<table>'+text+'</table>','text/html');
-  var tr=[].slice.call(doc.querySelectorAll('tr[id^="snippet-reservationListControl-rows-"]'));
-  var radky=[],smazane=0,chyby=[];
-  tr.forEach(function(t){var td=t.querySelectorAll(':scope>td');
-    var del=t.querySelector('[data-deleted]');if(del&&del.getAttribute('data-deleted')==='1'){smazane++;return}
-    if(td.length<13){chyby.push('Řádek '+t.id.replace(/\D/g,'')+' má nečekaný tvar – přeskočen.');return}
-    var tm=termin(bunka(td[2])),pr=bunka(td[10]),u=pr.match(/Ubytování\s*\(([^)]*)\)/),os=u&&u[1].match(/(\d+)\s*os/);
-    var dite=0;(pr.match(/(\d+)x[^,]*Dítě/g)||[]).forEach(function(x){dite+=parseInt(x,10)||0});
-    radky.push({rid:t.id.replace(/\D/g,''),vytv:datum(bunka(td[1])),tm:tm,pokoj:bunka(td[3]),misto:misto(bunka(td[3])),cislo:bunka(td[4]),hoste:bunka(td[5]),
-      zdroj:bunka(td[8]),stav:bunka(td[9]),prod:pr,osob:os?+os[1]:0,diteKusu:dite,cena:castka(bunka(td[11])),uhrazeno:castka(bunka(td[12]))})});
-  var hl=doc.querySelector('.grid-paginator'),celkem=null;if(hl){var m=hl.textContent.replace(/\s+/g,' ').match(/Celková částka:\s*([\d\s ,]+)Kč/);if(m)celkem=castka(m[1])}
-  return {radky:radky,smazane:smazane,chyby:chyby,celkem:celkem}}
-
-/* řádky → rezervace (podle čísla) + kontrola proti tomu, co už v systému je */
-function sestav(D){
-  var zn=znamaMista(),sk={},poradi=[];
-  D.radky.forEach(function(x){if(!sk[x.cislo]){sk[x.cislo]=[];poradi.push(x.cislo)}sk[x.cislo].push(x)});
-  var vse=(window.KKR?KKR.vse():[]).filter(function(r){return r.stav!=='zru'&&!r.ukazka}),uz={};
-  vse.forEach(function(r){if(r.puvodni)uz[r.puvodni]=r});
-  var obs={};vse.forEach(function(r){(r.mista||[]).forEach(function(m){(obs[m]=obs[m]||[]).push(r)})});
-  var L=poradi.map(function(c){var a=sk[c],x0=a[0],chyby=[],tm=x0.tm;
-    if(!tm)chyby.push('nečitelný termín');
-    if(a.some(function(x){return !x.tm||!tm||x.tm.od!==tm.od||x.tm.do!==tm.do}))chyby.push('řádky mají různé termíny');
-    var mista=[];a.forEach(function(x){if(!x.misto||!zn[x.misto])chyby.push('neznámý pokoj „'+x.pokoj+'“');else if(mista.indexOf(x.misto)<0)mista.push(x.misto)});
-    var n=tm?noci(tm.od,tm.do):0,jm=[];a.forEach(function(x){x.hoste.split(',').forEach(function(s){s=s.trim();if(s&&jm.indexOf(s)<0)jm.push(s)})});
-    var osob=0,dite=0;a.forEach(function(x){osob+=x.osob;dite+=n?Math.round(x.diteKusu/n):0});
-    var r={puvodni:c,jmeno:jm.join(', ')||'(bez jména)',od:tm&&tm.od,do:tm&&tm.do,noci:n,mista:mista,osoby:{dosp:Math.max(0,osob-dite),dite:dite},cena:a.reduce(function(s,x){return s+x.cena},0),
-      uhrazeno:a.reduce(function(s,x){return s+x.uhrazeno},0),vytv:x0.vytv,zdroj:x0.zdroj,radku:a.length,chyby:chyby,kolize:[],uz:uz[c]||null};
-    if(!chyby.length&&!r.uz)r.mista.forEach(function(m){(obs[m]||[]).forEach(function(q){if(q.od<r.do&&r.od<q.do)r.kolize.push(nazev(m)+' – '+(q.cislo||'')+' '+(q.jmeno||'')+' ('+dt(q.od)+' – '+dt(q.do)+')')})});
-    return r});
-  /* kolize uvnitř souboru (dvě rezervace na stejném místě ve stejnou noc) */
-  L.forEach(function(r,i){if(r.chyby.length)return;L.slice(i+1).forEach(function(q){if(q.chyby.length||!(q.od<r.do&&r.od<q.do))return;
-    r.mista.filter(function(m){return q.mista.indexOf(m)>=0}).forEach(function(m){r.kolize.push(nazev(m)+' – v souboru i '+q.puvodni);q.kolize.push(nazev(m)+' – v souboru i '+r.puvodni)})})});
-  L.forEach(function(r){r.ok=!r.chyby.length&&!r.kolize.length&&!r.uz});
-  L.sort(function(a,b){return String(a.od).localeCompare(String(b.od))||a.puvodni.localeCompare(b.puvodni)});
-  return L}
-
-function zaznam(r,ja,imp){var t=Date.now();
-  return {jmeno:r.jmeno,od:r.od,do:r.do,mista:r.mista.slice(),dalsi:{stan:0,karavan:0},osoby:r.osoby,doplnky:{},cena:Math.round(r.cena),stav:'pot',zdroj:'rucne',kdo:ja,
-    telefon:'',email:'',zprava:'',puvodni:r.puvodni,imp:imp,
-    hist:[{t:t,kdo:ja,co:'Převzato ze starého rezervačního systému: č. '+r.puvodni+(r.vytv?', vytvořeno '+dt(r.vytv):'')+(r.zdroj?' ('+r.zdroj+')':'')+'. Cena převzata '+kc(r.cena)+(r.uhrazeno?', uhrazeno '+kc(r.uhrazeno):', nic uhrazeno')+'.'}]}}
-
-/* ---------- obrazovka ---------- */
-/* stav drží modul – administrace může Nastavení překreslit (synchronizace), náhled ani průběh importu se tím neztratí */
-var D=null,L=null,soubor='',bezi=false,vysl=null,BOX=null;
+function stav(){
+  var R=window.KKR,vse=R?R.vse().filter(function(r){return r.stav!=='zru'&&!r.ukazka}):[],uz={},obs={};
+  vse.forEach(function(r){if(r.puvodni)uz[r.puvodni]=1;(r.mista||[]).forEach(function(m){(obs[m]=obs[m]||[]).push(r)})});
+  var ok=[],uzje=0,kol=[];
+  DATA.forEach(function(d){if(uz[d[0]]){uzje++;return}
+    var k=[];d[4].forEach(function(m){(obs[m]||[]).forEach(function(q){if(q.od<d[3]&&d[2]<q.do)k.push(nazev(m)+' – '+(q.cislo||'')+' '+(q.jmeno||''))})});
+    if(k.length)kol.push([d,k]);else ok.push(d)});
+  return {ok:ok,uz:uzje,kol:kol}}
+function zaznam(d,kdo,imp){var v=String(d[8]||'').replace(/^(\d+)\.(\d+)\.(\d{4})$/,'$1. $2. $3');
+  return {jmeno:d[1],od:d[2],do:d[3],mista:d[4].slice(),dalsi:{stan:0,karavan:0},osoby:{dosp:d[5],dite:d[6]},doplnky:{},cena:d[7],stav:'pot',zdroj:'rucne',kdo:kdo,
+    telefon:'',email:'',zprava:'',puvodni:d[0],imp:imp,
+    hist:[{t:Date.now(),kdo:kdo,co:'Převzato z Plazara: č. '+d[0]+(v?', vytvořeno '+v:'')+'. Cena převzata '+kc(d[7])+', nic uhrazeno.'}]}}
 function view(box,o){
   BOX=box;var ptej=o.ptej,toast=o.toast;
-  if(!document.getElementById('im-css')){var s=document.createElement('style');s.id='im-css';s.textContent=CSS;document.head.appendChild(s)}
   var ja=function(){return (KK.auth.meSync()||{}).jmeno||'Správce'};
-  var importy=function(){var o2={};(window.KKR?KKR.vse():[]).forEach(function(r){if(r.imp){(o2[r.imp]=o2[r.imp]||[]).push(r)}});return o2};
-  function kresli(){
-    var I=importy(),ik=Object.keys(I).sort().reverse();
-    var h='<section class="card"><h2>Import rezervací ze starého systému</h2><p class="mut">Nahrajte uloženou tabulku „Seznam rezervací“ ze starého rezervačního systému (soubor .html nebo .txt). '+
-      'Nejdřív se ukáže <b>náhled</b> – nic se neukládá. Rezervace s víc řádky (víc pokojů pod jedním číslem) se spojí do jedné. Pokoje: CH01–CH20 → Chatka 1–20, PS01–PS11 → Podsadový stan 1–11, _TEEPEE → Teepee.</p>'+
-      '<label class="im-drop" id="im-drop"><b>Vyberte soubor</b> nebo ho sem přetáhněte<input type="file" id="im-f" accept=".html,.htm,.txt,text/html,text/plain"></label>';
-    if(L){var ok=L.filter(function(r){return r.ok}),ko=L.filter(function(r){return r.kolize.length&&!r.uz&&!r.chyby.length}),ch=L.filter(function(r){return r.chyby.length}),uz=L.filter(function(r){return r.uz});
-      var sum=function(a,f){return a.reduce(function(s,r){return s+f(r)},0)},cel=sum(L,function(r){return r.cena}),mist=sum(L,function(r){return r.mista.length});
-      h+='<p style="margin:16px 0 0"><b>'+esc(soubor)+'</b> · '+D.radky.length+' '+pl(D.radky.length,'řádek','řádky','řádků')+(D.smazane?' · '+D.smazane+' smazaných přeskočeno':'')+'</p>'+
-        '<div class="im-sum"><div><b>'+L.length+'</b><small>rezervací</small></div><div><b>'+mist+'</b><small>míst (chatky, stany)</small></div><div><b>'+sum(L,function(r){return r.noci*r.mista.length})+'</b><small>nocí celkem</small></div>'+
-        '<div><b>'+sum(L,function(r){return r.osoby.dosp+r.osoby.dite})+'</b><small>osob</small></div><div><b>'+kc(cel)+'</b><small>celkem'+(D.celkem!=null?(Math.abs(D.celkem-cel)<1?' – sedí se souborem':' – v souboru '+kc(D.celkem)+'!'):'')+'</small></div></div>'+
-        '<div class="im-sum"><div class="ok"><b>'+ok.length+'</b><small>připraveno k importu · '+kc(sum(ok,function(r){return r.cena}))+'</small></div><div class="'+(ko.length?'err':'')+'"><b>'+ko.length+'</b><small>kolize – přeskočí se</small></div>'+
-        '<div class="'+(ch.length?'err':'')+'"><b>'+ch.length+'</b><small>nesedící pokoje / termíny</small></div><div class="'+(uz.length?'warn':'')+'"><b>'+uz.length+'</b><small>už v systému</small></div></div>';
-      var P=[];D.chyby.forEach(function(c){P.push(['warn',c])});
-      ch.forEach(function(r){P.push(['err',r.puvodni+' '+r.jmeno+': '+r.chyby.join(', ')])});
-      ko.forEach(function(r){P.push(['err',r.puvodni+' '+r.jmeno+' ('+dt(r.od)+' – '+dt(r.do)+'): obsazeno – '+r.kolize.join('; ')])});
-      L.filter(function(r){return r.uhrazeno>0}).forEach(function(r){P.push(['warn',r.puvodni+' '+r.jmeno+': ve starém systému uhrazeno '+kc(r.uhrazeno)+' – platbu zapište ručně.'])});
-      if(!P.length)P.push(['ok','Všechny pokoje sedí na naše místa a žádná rezervace se nekryje s tím, co už v systému je.']);
-      h+='<ul class="im-pr">'+P.map(function(p){return '<li class="'+p[0]+'">'+esc(p[1])+'</li>'}).join('')+'</ul>';
-      h+='<p class="mut" style="margin:12px 0 0;font-size:13.5px">Rezervace se uloží jako <b>potvrzené</b>, nezaplacené (bez zálohy, platí se celá částka), s převzatou cenou ze starého systému a zdrojem „Administrace / obsluha“. Původní číslo zůstane v historii rezervace a jde podle něj hledat. Hostům nic nepřijde.</p>';
-      h+='<div class="im-bar">'+(ok.length?'<button type="button" class="btn pri" data-im="go"'+(bezi?' disabled':'')+'>Naimportovat '+ok.length+' '+pl(ok.length,'rezervaci','rezervace','rezervací')+'</button>':'')+'<button type="button" class="btn" data-im="zrus"'+(bezi?' disabled':'')+'>Zavřít náhled</button></div>';
-      h+='<div class="im-tw"><table class="im-t"><thead><tr><th>Původní č.</th><th>Jméno</th><th>Termín</th><th>Místa</th><th>Osob</th><th>Cena</th><th>Stav</th></tr></thead><tbody>'+
-        L.map(function(r){var st=r.uz?['u','už je v systému ('+(r.uz.cislo||'')+')']:r.chyby.length?['err','nesedí']:r.kolize.length?['err','kolize']:['ok','k importu'];
-          return '<tr class="'+(r.ok?'':r.uz?'u':'x')+'"><td>'+esc(r.puvodni)+'</td><td>'+esc(r.jmeno)+'</td><td style="white-space:nowrap">'+esc(dt(r.od))+' – '+esc(dt(r.do))+'<br><small class="mut">'+r.noci+' '+pl(r.noci,'noc','noci','nocí')+'</small></td>'+
-            '<td>'+esc(r.mista.map(function(m){return nazev(m).replace('Podsadový stan','Stan')}).join(', '))+'</td><td class="n">'+(r.osoby.dosp+r.osoby.dite)+(r.osoby.dite?'<br><small class="mut">'+r.osoby.dite+' '+pl(r.osoby.dite,'dítě','děti','dětí')+'</small>':'')+'</td><td class="n">'+kc(r.cena)+'</td><td><span class="im-st '+st[0]+'">'+esc(st[1])+'</span></td></tr>'}).join('')+'</tbody></table></div>';
-    }
-    if(vysl)h+='<ul class="im-pr">'+vysl.map(function(p){return '<li class="'+p[0]+'">'+esc(p[1])+'</li>'}).join('')+'</ul>';
+  var importy=function(){var x={};(window.KKR?KKR.vse():[]).forEach(function(r){if(r.imp)(x[r.imp]=x[r.imp]||[]).push(r)});return x};
+  function kresli(){var b=document.getElementById('kkimp')||BOX;if(!b)return;BOX=b;
+    var S=stav(),I=importy(),ik=Object.keys(I).sort().reverse(),cel=DATA.reduce(function(s,d){return s+d[7]},0);
+    var h='<section class="card"><h2>Import rezervací z Plazara</h2><p class="mut" style="margin:0 0 12px">Převezme '+DATA.length+' rezervací ubytování na rok 2027 vytvořených v roce 2026 ('+kc(cel)+'). Rezervace s víc chatkami se spojí do jedné. '+
+      'Uloží se jako potvrzené a nezaplacené s cenou z Plazara, původní číslo VO/2026/… zůstane v historii. Hostům nic nepřijde. Co by se kryjelo s existující rezervací, se přeskočí a co už je naimportované, se podruhé nevloží.</p>';
+    h+='<p style="margin:0 0 12px">'+(S.ok.length?'<span class="badge">K importu: '+S.ok.length+' '+pl(S.ok.length,'rezervace','rezervace','rezervací')+' · '+kc(S.ok.reduce(function(s,d){return s+d[7]},0))+'</span> ':'')+
+      (S.uz?'<span class="badge">Už v systému: '+S.uz+'</span> ':'')+(S.kol.length?'<span class="badge">Kolize (přeskočí se): '+S.kol.length+'</span>':'')+'</p>';
+    if(S.kol.length)h+='<ul style="margin:0 0 12px;padding-left:18px;font-size:14px;color:var(--err)">'+S.kol.map(function(x){return '<li>'+esc(x[0][0]+' '+x[0][1])+': obsazeno – '+esc(x[1].join('; '))+'</li>'}).join('')+'</ul>';
+    h+='<div class="row"><button type="button" class="btn pri" data-im="go"'+(bezi||!S.ok.length?' disabled':'')+'>Importovat rezervace z Plazara</button></div>';
+    if(vysl)h+='<p style="margin:12px 0 0;font-weight:700;color:'+(vysl[0]?'var(--err)':'var(--ok)')+'">'+esc(vysl[1])+'</p>'+(vysl[2]||[]).map(function(c){return '<p class="mut" style="margin:4px 0 0;color:var(--err)">'+esc(c)+'</p>'}).join('');
     h+='</section>';
-    if(ik.length)h+='<section class="card" style="margin-top:16px"><h2>Provedené importy</h2><p class="mut">Import jde celý vrátit – smažou se jen rezervace z tohoto importu. Rezervace, které už mají ubytované hosty nebo platbu, raději opravte ručně.</p>'+
-      ik.map(function(k){var a=I[k],c=a.reduce(function(s,r){return s+(+r.cena||0)},0);return '<div class="im-bar" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px"><span><b>'+esc(new Date(+k.replace(/\D/g,'')||0).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}))+'</b> · '+a.length+' '+pl(a.length,'rezervace','rezervace','rezervací')+' · '+kc(c)+'</span><button type="button" class="btn dan" data-im="vrat" data-k="'+esc(k)+'"'+(bezi?' disabled':'')+'>Vrátit import</button></div>'}).join('')+'</section>';
-    if(BOX&&BOX.isConnected===false){var nb=document.getElementById('kkimp');if(nb)BOX=nb}if(BOX)BOX.innerHTML=h}
-  function nacti(f){if(!f)return;soubor=f.name;vysl=null;var rd=new FileReader();rd.onload=function(){try{D=rozeber(String(rd.result||''));if(!D.radky.length){L=null;toast('V souboru jsem nenašel žádné rezervace – je to tabulka ze starého systému?',1);kresli();return}L=sestav(D);kresli()}catch(e){toast('Soubor se nepodařilo přečíst: '+e.message,1)}};rd.readAsText(f,'utf-8')}
-  function importuj(){var ok=L.filter(function(r){return r.ok});if(!ok.length)return;
-    ptej('Naimportovat '+ok.length+' '+pl(ok.length,'rezervaci','rezervace','rezervací')+' za '+kc(ok.reduce(function(s,r){return s+r.cena},0))+'?\n\nUloží se na ostrý web jako potvrzené a nezaplacené. Hostům nic nepřijde. Import půjde celý vrátit.',{ok:'Naimportovat'}).then(function(a){if(!a)return;
-      bezi=true;kresli();var imp='imp'+Date.now(),kdo=ja(),i=0,hot=0,ch=[];
-      var krok=function(){if(i>=ok.length){bezi=false;
-          KK.zaznam('Rezervace','import ze starého systému ('+soubor+'): '+hot+' rezervací'+(ch.length?', '+ch.length+' se nepovedlo':''));
-          vysl=[[ch.length?'warn':'ok','Naimportováno '+hot+' z '+ok.length+' rezervací.']].concat(ch.map(function(c){return ['err',c]}));
-          L=sestav(D);kresli();toast('Naimportováno '+hot+' '+pl(hot,'rezervace','rezervace','rezervací')+'.',ch.length?1:0);return}
-        var r=ok[i++],z=zaznam(r,kdo,imp);
-        try{if(window.KKS&&KKS.on)KKS.novaRez(z);else KKR.pridej(z);hot++}catch(e){ch.push(r.puvodni+' '+r.jmeno+': '+e.message)}
-        toast('Importuji '+i+' / '+ok.length+'…');setTimeout(krok,30)};
+    if(ik.length)h+='<section class="card" style="margin-top:16px"><h2>Provedené importy</h2><p class="mut" style="margin:0 0 4px">Import jde vrátit – smažou se jen rezervace z něj.</p>'+
+      ik.map(function(k){var a=I[k],c=a.reduce(function(s,r){return s+(+r.cena||0)},0);return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin-top:12px"><span><b>'+esc(new Date(+k.replace(/\D/g,'')||0).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}))+'</b> · '+a.length+' '+pl(a.length,'rezervace','rezervace','rezervací')+' · '+kc(c)+'</span><button type="button" class="btn dan" data-im="vrat" data-k="'+esc(k)+'"'+(bezi?' disabled':'')+'>Vrátit import</button></div>'}).join('')+'</section>';
+    b.innerHTML=h}
+  function importuj(){var S=stav();if(!S.ok.length)return;
+    ptej('Importovat '+S.ok.length+' '+pl(S.ok.length,'rezervaci','rezervace','rezervací')+' za '+kc(S.ok.reduce(function(s,d){return s+d[7]},0))+'?\n\nUloží se na ostrý web jako potvrzené a nezaplacené. Hostům nic nepřijde. Import půjde vrátit.',{ok:'Importovat'}).then(function(a){if(!a)return;
+      bezi=true;vysl=null;kresli();var imp='imp'+Date.now(),kdo=ja(),i=0,hot=0,ch=[];
+      var krok=function(){if(i>=S.ok.length){bezi=false;
+          KK.zaznam('Rezervace','import z Plazara: '+hot+' rezervací'+(ch.length?', '+ch.length+' se nepovedlo':''));
+          vysl=[ch.length,'Naimportováno '+hot+' z '+S.ok.length+' rezervací.',ch];kresli();toast('Naimportováno '+hot+' '+pl(hot,'rezervace','rezervace','rezervací')+'.',ch.length?1:0);return}
+        var d=S.ok[i++];
+        try{var z=zaznam(d,kdo,imp);if(window.KKS&&KKS.on)KKS.novaRez(z);else KKR.pridej(z);hot++}catch(e){ch.push(d[0]+' '+d[1]+': '+e.message)}
+        toast('Importuji '+i+' / '+S.ok.length+'…');setTimeout(krok,30)};
       setTimeout(krok,30)})}
   function vrat(k){var a=importy()[k]||[];if(!a.length)return;var zm=a.filter(function(r){return r.stav==='uby'||r.stav==='odj'||(r.platba&&r.platba.stav&&r.platba.stav!=='ceka')});
     ptej('Vrátit import – smazat '+a.length+' '+pl(a.length,'rezervaci','rezervace','rezervací')+'?\n\n'+(zm.length?'Pozor: '+zm.length+' z nich už má ubytované hosty nebo platbu.\n\n':'')+'Smažou se jen rezervace z tohoto importu, ostatní zůstanou.',{ok:'Smazat '+a.length,nebezp:1}).then(function(ok){if(!ok)return;
       try{KKR.obnov(KKR.vse().filter(function(r){return r.imp!==k}))}catch(e){toast(e.message,1);return}
-      KK.zaznam('Rezervace','vrácen import ze starého systému: smazáno '+a.length+' rezervací');vysl=[['ok','Import vrácen – smazáno '+a.length+' rezervací.']];if(D)L=sestav(D);kresli();toast('Import vrácen.')})}
-  box.addEventListener('change',function(e){if(e.target.id==='im-f')nacti(e.target.files[0])});
-  box.addEventListener('dragover',function(e){var d=e.target.closest&&e.target.closest('#im-drop');if(d){e.preventDefault();d.classList.add('on')}});
-  box.addEventListener('dragleave',function(e){var d=e.target.closest&&e.target.closest('#im-drop');if(d)d.classList.remove('on')});
-  box.addEventListener('drop',function(e){var d=e.target.closest&&e.target.closest('#im-drop');if(!d)return;e.preventDefault();d.classList.remove('on');nacti(e.dataTransfer.files[0])});
-  box.addEventListener('click',function(e){var b=e.target.closest('[data-im]');if(!b||bezi)return;var a=b.getAttribute('data-im');
-    if(a==='go')importuj();else if(a==='zrus'){D=L=null;vysl=null;kresli()}else if(a==='vrat')vrat(b.getAttribute('data-k'))});
+      KK.zaznam('Rezervace','vrácen import z Plazara: smazáno '+a.length+' rezervací');vysl=[0,'Import vrácen – smazáno '+a.length+' rezervací.'];kresli();toast('Import vrácen.')})}
+  if(!box.dataset.im){box.dataset.im=1;box.addEventListener('click',function(e){var b=e.target.closest('[data-im]');if(!b||bezi||b===box)return;var a=b.getAttribute('data-im');if(a==='go')importuj();else if(a==='vrat')vrat(b.getAttribute('data-k'))})}
   kresli()}
-window.KKI={view:view,rozeber:rozeber,sestav:sestav,zaznam:zaznam};
+window.KKI={view:view};
 })();
