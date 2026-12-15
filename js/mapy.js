@@ -565,7 +565,7 @@ function fit(box,sel){const {W,H}=size(),i=insets(sel),aw=Math.max(80,W-i.l-i.r)
   const cxp=i.l+aw/2,cyp=i.t+ah/2,cx=box.x+box.w/2,cy=box.y+box.h/2;
   return clamp({x:cx-cxp/s,y:cy-cyp/s,w:W/s,h:H/s})}
 function cover(){const {W,H}=size(),i=insets(false);
-  const B=mob()?{x:820,y:120,w:1000,h:780}:FULL;const aw=W-i.l-i.r,ah=H-i.t-i.b;const s=Math.min(aw/B.w,ah/B.h);
+  const B=mob()?{x:820,y:120,w:1000,h:780}:FULL;const aw=W-i.l-i.r,ah=H-i.t-i.b;/* náklon mapy (scale 1.3) okraje ořízne – na PC trochu oddálit, aby byl vidět celý areál */const s=Math.min(aw/B.w,ah/B.h)/(mob()?1:1.2);
   return clamp({x:B.x+B.w/2-(i.l+aw/2)/s,y:B.y+B.h/2-(i.t+ah/2)/s,w:W/s,h:H/s})}
 function clamp(b){const mw=LIM.x1-LIM.x0,mh=LIM.y1-LIM.y0,cx=b.x+b.w/2,cy=b.y+b.h/2;let k=Math.min(1,mw/b.w,mh/b.h);if(k<1){b.w*=k;b.h*=k;b.x=cx-b.w/2;b.y=cy-b.h/2}
   b.x=Math.min(Math.max(b.x,LIM.x0),LIM.x1-b.w);b.y=Math.min(Math.max(b.y,LIM.y0),LIM.y1-b.h);return b}
