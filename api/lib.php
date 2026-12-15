@@ -16,7 +16,6 @@ function kk_env_cesty() {
   $www = dirname(__DIR__);                 // www/
   $c[] = dirname($www) . '/private/.env';  // <kořen>/private/.env (WEDOS)
   $c[] = $www . '/../private/.env';
-  $c[] = $www . '/.env';                   // jen pro vývoj na vlastním počítači
   return $c;
 }
 function kk_env($klic = null, $vychozi = null) {
@@ -61,7 +60,13 @@ function kk_vstup() {
 }
 function kk_ms() { return (int) round(microtime(true) * 1000); }
 /* návštěvník; u požadavků přes web PE-LA (rez.php) jeho adresa z X-Forwarded-For */
-function kk_proxy() { return ($_SERVER['HTTP_X_KK_PROXY'] ?? '') === 'pela'; }
+/* požadavek přes web PE-LA (rez.php) – věří se mu jen se sdíleným klíčem PELA_PROXY_KEY (stejný v .env kempu a v secretu repa pela),
+   jinak by si kdokoli hlavičkou X-Forwarded-For vymyslel adresu a obešel limity (audit V3) */
+function kk_proxy() {
+  if (($_SERVER['HTTP_X_KK_PROXY'] ?? '') !== 'pela') return false;
+  $k = (string) kk_env('PELA_PROXY_KEY', '');
+  return strlen($k) >= 16 && hash_equals($k, (string) ($_SERVER['HTTP_X_KK_PROXY_KLIC'] ?? ''));
+}
 function kk_ip() {
   $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
   if (kk_proxy() && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) $ip = 'pela:' . trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
@@ -189,7 +194,7 @@ function kk_verejna_data() {
   $db = kk_db(); $o = [];
   foreach ($db->query("SELECT klic, hodnota FROM kk_kv WHERE hodnota IS NOT NULL")->fetchAll() as $r) {
     if (kk_klic_soukromy($r['klic'])) continue;
-    $o[$r['klic']] = $r['klic'] === 'rez.nast' ? kk_nast_verejne($r['hodnota']) : $r['hodnota'];
+    $o[$r['klic']] = $r['klic'] === 'rez.nast' ? kk_nast_verejne($r['hodnota']) : kk_kv_cisti($r['klic'], $r['hodnota']);
   }
   $rez = [];
   $s = $db->prepare("SELECT data FROM kk_rezervace WHERE smazano = 0 AND stav <> 'zru' AND (`do` IS NULL OR `do` >= ?)");
@@ -208,7 +213,7 @@ function kk_verejna_cache_obnov($vzdy) {
   $f = kk_verejna_cache_soubor();
   if (!$vzdy && is_file($f) && filemtime($f) > time() - 540) return;
   $c = kk_kv('cron', []);
-  $t = json_encode(['ok' => true, 'staticky' => true, 'gen' => time(), 'rev' => kk_rev_ted(), 'cronKdy' => (int) ($c['kdy'] ?? 0), 'data' => kk_verejna_data()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  $t = json_encode(['ok' => true, 'staticky' => true, 'gen' => time(), 'rev' => kk_rev_ted(), 'cronKdy' => (int) ($c['kdy'] ?? 0), 'cronWeb' => !kk_env('CRON_KEY'), 'data' => kk_verejna_data()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   $tmp = $f . '.' . getmypid() . '.tmp';
   if (@file_put_contents($tmp, $t) !== false) @rename($tmp, $f); else @unlink($tmp);
 }
@@ -222,10 +227,12 @@ function kk_znacka_prihlaseni($ano) {
 /* ---------------- ochrana proti zkoušení (počet pokusů za okno) ---------------- */
 /* limit jen na úspěšné akce: nejdřív kk_limit_plno() (nic nepřičte), po úspěchu kk_limit_pricti() */
 function kk_limit_plno($klic, $max) {
+  if (kk_proxy() && strpos($klic, 'pela-celkem:') !== 0) kk_limit_plno('pela-celkem:' . explode(':', $klic)[0], $max * 15);
   $s = kk_db()->prepare("SELECT pocet FROM kk_limity WHERE klic = ? AND do_kdy >= ?"); $s->execute([$klic, time()]);
   if ((int) $s->fetchColumn() >= $max) kk_chyba('Příliš mnoho pokusů. Zkuste to prosím za chvíli znovu.', 429);
 }
 function kk_limit_pricti($klic, $okno) {
+  if (kk_proxy() && strpos($klic, 'pela-celkem:') !== 0) kk_limit_pricti('pela-celkem:' . explode(':', $klic)[0], $okno);
   $t = time();
   kk_db()->prepare("DELETE FROM kk_limity WHERE klic = ? AND do_kdy < ?")->execute([$klic, $t]);
   kk_db()->prepare("INSERT INTO kk_limity (klic, pocet, do_kdy) VALUES (?, 1, ?) ON DUPLICATE KEY UPDATE pocet = pocet + 1")->execute([$klic, $t + $okno]);
@@ -263,9 +270,13 @@ function kk_ja() {
   if (($_SESSION['od'] ?? 0) < time() - KK_SESSION_HODIN * 3600) { kk_odhlas(); return null; }
   $u = kk_uzivatel($_SESSION['uid']);
   if (!$u || (isset($u['data']['aktivni']) && $u['data']['aktivni'] === false)) { kk_odhlas(); return null; }
+  /* po změně hesla platí jen přihlášení, kde se heslo měnilo (audit N2); starší přihlášení bez otisku ho dostanou teď */
+  if (!isset($_SESSION['hv'])) $_SESSION['hv'] = kk_heslo_otisk($u);
+  elseif (!hash_equals($_SESSION['hv'], kk_heslo_otisk($u))) { kk_odhlas(); return null; }
   $ja = $u;
   return $ja;
 }
+function kk_heslo_otisk($u) { return substr(hash_hmac('sha256', (string) ($u['heslo'] ?? ''), (string) kk_env('APP_KEY', 'kk')), 0, 20); }
 function kk_odhlas() {
   if (session_status() !== PHP_SESSION_ACTIVE) kk_session(false);
   if (session_status() === PHP_SESSION_ACTIVE) {
@@ -280,7 +291,7 @@ function kk_prihlas($u) {
   kk_uloz_uzivatele($u);
   kk_session(true);
   session_regenerate_id(true);
-  $_SESSION = ['uid' => $u['id'], 'od' => time()];
+  $_SESSION = ['uid' => $u['id'], 'od' => time(), 'hv' => kk_heslo_otisk($u)];
   kk_znacka_prihlaseni(true);
 }
 function kk_musi() { $j = kk_ja(); if (!$j) kk_chyba('Nejste přihlášen.', 401); return $j; }
@@ -377,6 +388,38 @@ function kk_uzivatele_ven() {
   }
   return $o;
 }
+/* ---------------- co smí přihlášený vidět (audit S1) ----------------
+   Údaje hostů (jména, telefony, e-maily, poznámky) jen účty s prací na rezervacích; ostatní vidí obsazenost jako web.
+   Seznam uživatelů s e-maily a nastavením jen správce; ostatní vlastní záznam a u kolegů jméno a roli. */
+const KK_REZ_SEKCE = ['rezervace', 'ubytovani', 'pujcovna', 'doprava', 'platby', 'rez_nastaveni'];
+function kk_smi_hosty($ja) { return kk_smi_nekde($ja, KK_REZ_SEKCE); }
+function kk_rez_pro($ja, $r) { return kk_smi_hosty($ja) ? $r : kk_rez_verejna($r); }
+/* hodnota klíče pro přihlášeného (null = neposílat) */
+function kk_kv_pro($ja, $klic, $hodnota) {
+  if ($hodnota === null) return null;
+  if (!kk_smi_hosty($ja)) {
+    if ($klic === 'rez.archiv') return null;
+    if ($klic === 'rez.nast') return kk_nast_verejne($hodnota);
+  }
+  return kk_kv_cisti($klic, $hodnota);
+}
+function kk_uzivatele_pro($ja) {
+  $v = kk_uzivatele_ven();
+  if (kk_smi($ja, 'uzivatele')) return $v;
+  return array_map(function ($u) use ($ja) {
+    return $u['id'] === $ja['id'] ? $u : ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'role' => $u['role'], 'aktivni' => $u['aktivni'], 'vzhled' => $u['vzhled']];
+  }, $v);
+}
+/* e-mail všem aktivním správcům (citlivé změny – účet pro platby, e-mail kempu …); chyba odeslání změnu nezastaví */
+function kk_upozorni_spravce($predmet, $text) {
+  $adr = [];
+  foreach (kk_db()->query("SELECT email, data FROM kk_users WHERE role = 'admin'")->fetchAll() as $u) {
+    $d = json_decode($u['data'] ?: '{}', true) ?: [];
+    if (($d['aktivni'] ?? true) !== false && filter_var($u['email'], FILTER_VALIDATE_EMAIL)) $adr[strtolower($u['email'])] = $u['email'];
+  }
+  if (!$adr && filter_var(kk_env('ADMIN_EMAIL'), FILTER_VALIDATE_EMAIL)) $adr[] = kk_env('ADMIN_EMAIL');
+  foreach ($adr as $a) try { kk_mail($a, 'Kemp Krumlov – ' . $predmet, nl2br(htmlspecialchars($text, ENT_QUOTES, 'UTF-8')), $text); } catch (Throwable $e) { error_log('KK upozornění: ' . $e->getMessage()); }
+}
 /* první spuštění: správce „admin“ s heslem ADMIN_PASSWORD z .env (bez něj se účet nezaloží – web je veřejný) */
 function kk_prvni_spravce() {
   $db = kk_db();
@@ -449,7 +492,8 @@ function kk_totp_over($b32, $kod, $posledni = -1) {
   return null;
 }
 function kk_mfa_zap($u) { return !empty($u['data']['mfa']['t']); }            /* nastavené (telefon spárovaný) */
-function kk_mfa_povinne($u) { return !empty($u['data']['mfaPovinne']) || kk_mfa_zap($u); } /* zapnul správce */
+/* zapnul správce; pro roli správce je povinné vždy (audit N1) – vypnout jde jen v .env (MFA_SPRAVCE=0, např. pro automatické testy) */
+function kk_mfa_povinne($u) { return !empty($u['data']['mfaPovinne']) || kk_mfa_zap($u) || (($u['role'] ?? '') === 'admin' && (string) kk_env('MFA_SPRAVCE', '1') !== '0'); }
 /* 10 záložních kódů ve tvaru abcd-efgh; vrací [kódy k zobrazení, otisky k uložení] */
 function kk_mfa_zalozni() {
   $a = 'abcdefghjkmnpqrstuvwxyz23456789'; $k = []; $h = [];
@@ -475,6 +519,48 @@ function kk_mfa_over(&$u, $kod) {
     array_splice($u['data']['mfa']['z'], $i, 1); return 'zalozni';
   }
   return false;
+}
+
+/* ---------------- čištění obsahu webu (bezpečnostní audit K1) ----------------
+   Texty webu se na stránce vkládají jako HTML. Server proto uloží (i vydá) jen základní formátování
+   – stejné jako editor (KK.cisti v js/kk-data.js) – a ikony jen jako čisté tvary SVG. Skript, obsluha
+   událostí (onerror …) ani odkaz javascript: se tak na web nedostane, ani když ho někdo pošle přímo do API. */
+const KK_HTML_TAGY = ['em', 'strong', 'b', 'i', 'br', 'sup', 'small', 'u'];
+function kk_html_cisty($h) {
+  if (!is_string($h)) return is_scalar($h) ? (string) $h : '';
+  $h = preg_replace('#<(script|style|iframe|object|embed|template|svg|math)\b.*?</\1\s*>#is', '', $h);
+  $h = strip_tags($h, '<' . implode('><', KK_HTML_TAGY) . '>');
+  /* povolené značky bez atributů */
+  return preg_replace('#<(/?)(' . implode('|', KK_HTML_TAGY) . ')\b[^>]*?(/?)>#i', '<$1$2$3>', $h);
+}
+/* ikona = jen tvary (path, circle …) s geometrickými atributy */
+function kk_svg_cisty($s) {
+  if (!is_string($s)) return '';
+  $atr = 'd|cx|cy|r|rx|ry|x|y|x1|y1|x2|y2|width|height|points|transform|stroke-width|fill|stroke|opacity';
+  $ok = preg_match_all('#<(path|circle|ellipse|line|polyline|polygon|rect)((?:\s+(?:' . $atr . ')="[0-9a-zA-Z .,\-\#%()]*")*)\s*/?>(?:</\1>)?#', $s, $m);
+  return $ok ? implode('', $m[0]) : '';
+}
+/* adresa fotky: jen vlastní soubor (relativní cesta) nebo https */
+function kk_url_cista($u) {
+  $u = trim((string) $u);
+  if ($u === '') return '';
+  if (preg_match('#^https://[^\s"\'<>\\\\]+$#i', $u)) return $u;
+  if (preg_match('#^/?[a-z0-9_\-./]+(\?[a-z0-9=&_\-.]*)?$#i', $u) && strpos($u, '//') === false && strpos($u, '..') === false) return $u;
+  return '';
+}
+function kk_kv_cisti($klic, $json) {
+  if ($json === null || $json === 'null') return $json;
+  $b = strpos($klic, 'pela.') === 0 ? substr($klic, 5) : $klic;
+  $html = (bool) preg_match('/^texty(\.(en|de))?$/', $b);
+  if (!$html && $b !== 'ikony' && $b !== 'obrazky') return $json;
+  $v = json_decode($json, true);
+  if (!is_array($v)) return '{}';
+  foreach ($v as $k => $x) {
+    if ($html) $v[$k] = kk_html_cisty($x);
+    elseif ($b === 'ikony') { if (!is_array($x)) { unset($v[$k]); continue; } $v[$k] = ['n' => preg_replace('/[^a-z0-9\-]/i', '', (string) ($x['n'] ?? '')), 's' => kk_svg_cisty($x['s'] ?? '')]; }
+    else { if (!is_array($x)) { unset($v[$k]); continue; } if (isset($x['url'])) $v[$k]['url'] = kk_url_cista($x['url']); }
+  }
+  return json_encode((object) $v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 /* ---------------- klíče obsahu (stejné jako kkt.* v prohlížeči) ---------------- */
@@ -530,8 +616,10 @@ function kk_rez_uloz($r, $rev = null) {
   return true;
 }
 /* jen to, co web potřebuje ke kontrole obsazenosti míst a vybavení – žádné osobní údaje */
+/* veřejné id rezervace: bez času vytvoření a pořadového čísla (audit N7), pro stejnou rezervaci vždy stejné */
+function kk_verejne_id($id) { return 'v' . substr(hash_hmac('sha256', (string) $id, 'verejne-id:' . kk_env('APP_KEY', 'kk')), 0, 12); }
 function kk_rez_verejna($r) {
-  $o = ['id' => $r['id'] ?? '', 'stav' => $r['stav'] ?? '', 'od' => $r['od'] ?? '', 'do' => $r['do'] ?? '', 'mista' => $r['mista'] ?? []];
+  $o = ['id' => kk_verejne_id($r['id'] ?? ''), 'stav' => $r['stav'] ?? '', 'od' => $r['od'] ?? '', 'do' => $r['do'] ?? '', 'mista' => $r['mista'] ?? []];
   if (!empty($r['lode']) && is_array($r['lode'])) {
     $l = $r['lode'];
     $o['lode'] = ['den' => $l['den'] ?? null, 'dni' => $l['dni'] ?? 1, 'kusy' => $l['kusy'] ?? new stdClass()];
@@ -684,6 +772,14 @@ function kk_maily_zapis(&$r, $druh, $kdy) {
    Všechny tabulky kk_* jako SQL (gzip) do <kořen FTP>/private/zalohy/ – mimo web.
    Cron ji dělá jednou denně (ostrý web), správce ji může spustit a stáhnout v Nastavení → Záloha dat. */
 const KK_ZALOHY_DRZET = 30;
+/* veřejný klíč pro šifrování záloh (ZALOHA_VEREJNY_KLIC v .env, PEM; \n smí být napsané jako text) */
+function kk_zaloha_klic() {
+  $k = trim(str_replace('\\n', "\n", (string) kk_env('ZALOHA_VEREJNY_KLIC', '')), " \t\n\r\"'");
+  if ($k === '') return null;
+  $p = openssl_pkey_get_public($k);
+  if (!$p) throw new Exception('ZALOHA_VEREJNY_KLIC v .env není platný veřejný klíč – záloha se nešifrovaná neuloží.');
+  return $p;
+}
 function kk_zalohy_dir() {
   $www = dirname(__DIR__);
   $d = dirname($www) . '/private/zalohy';
@@ -745,9 +841,18 @@ function kk_zaloha_db($kdo = 'Systém') {
     gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n-- konec zálohy\n");
   } catch (Throwable $e) { gzclose($gz); @unlink($tmp); throw $e; }
   gzclose($gz);
+  /* audit N11: s veřejným klíčem v .env se záloha zašifruje (RSA + AES-256) a nešifrovaná nezůstane; soukromý klíč na serveru není */
+  if (($pk = kk_zaloha_klic())) {
+    $data = file_get_contents($tmp); @unlink($tmp);
+    $iv = random_bytes(16);
+    if (!openssl_seal($data, $sif, $ek, [$pk], 'aes-256-cbc', $iv)) throw new Exception('Zálohu se nepodařilo zašifrovat (zkontrolujte ZALOHA_VEREJNY_KLIC).');
+    $jm .= '.enc'; $cesta .= '.enc';
+    file_put_contents($tmp, 'KKZ1' . pack('n', strlen($ek[0])) . $ek[0] . $iv . $sif);
+    unset($data, $sif);
+  }
   rename($tmp, $cesta);
   /* staré automatické zálohy pryč – drží se posledních KK_ZALOHY_DRZET */
-  $vse = glob("$dir/kk-*.sql.gz") ?: []; rsort($vse);
+  $vse = array_merge(glob("$dir/kk-*.sql.gz") ?: [], glob("$dir/kk-*.sql.gz.enc") ?: []); rsort($vse);
   foreach (array_slice($vse, KK_ZALOHY_DRZET) as $f) @unlink($f);
   kk_meta('zaloha_posledni', json_encode(['kdy' => time(), 'soubor' => $jm, 'tabulek' => count($tab), 'radku' => $radku, 'kdo' => $kdo], JSON_UNESCAPED_UNICODE));
   kk_meta('zaloha_chyba', '');
@@ -755,7 +860,7 @@ function kk_zaloha_db($kdo = 'Systém') {
 }
 function kk_zalohy_seznam() {
   $o = [];
-  foreach (glob(kk_zalohy_dir() . '/kk-*.sql.gz') ?: [] as $f) $o[] = ['soubor' => basename($f), 'velikost' => filesize($f), 'kdy' => filemtime($f) * 1000];
+  foreach (array_merge(glob(kk_zalohy_dir() . '/kk-*.sql.gz') ?: [], glob(kk_zalohy_dir() . '/kk-*.sql.gz.enc') ?: []) as $f) $o[] = ['soubor' => basename($f), 'velikost' => filesize($f), 'kdy' => filemtime($f) * 1000];
   usort($o, function ($a, $b) { return strcmp($b['soubor'], $a['soubor']); });
   return $o;
 }

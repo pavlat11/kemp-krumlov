@@ -74,7 +74,7 @@ function staticka(q){
     x.open('GET',ROOT+'data/cache/verejne.json?t='+Math.floor(Date.now()/60000),false);x.send(null);
     if(x.status!==200)return null;var d=JSON.parse(x.responseText);
     if(!d||!d.data||Date.now()-d.gen*1000>600000)return null;
-    return{ok:true,rev:d.rev,prihlasen:false,autoMaily:'server',cron:Date.now()/1000-d.cronKdy>3000,data:d.data}}catch(e){return null}}
+    return{ok:true,rev:d.rev,prihlasen:false,autoMaily:'server',cron:d.cronWeb!==false&&Date.now()/1000-d.cronKdy>3000,data:d.data}}catch(e){return null}}
 S.nacti=function(){
   var q='&web='+(window.KK_WEB==='pela'?'pela':'kemp'),p=new URLSearchParams(location.search);
   if(/storno\.html$/.test(location.pathname)&&p.get('r'))q+='&r='+encodeURIComponent(p.get('r'))+'&k='+encodeURIComponent(p.get('k')||'');

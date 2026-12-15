@@ -17,7 +17,15 @@ if(t){
   [].forEach.call(document.querySelectorAll('[data-t-ceny]'),function(el){var v=t[el.dataset.tCeny];if(!v)return;var p=String(v).split('|');if(+p[0])el.dataset.p1=+p[0];if(+p[1])el.dataset.pm=+p[1]});
   [].forEach.call(document.querySelectorAll('[data-t-n]'),function(el){var v=t[el.dataset.tN];if(v==null||v==='')return;el.dataset.n=+v;el.textContent=(el.dataset.prefix||'')+(+v)+(el.dataset.suffix||'')});
 }
-function pouzij(m){if(m)Object.keys(m).forEach(function(k){[].forEach.call(document.querySelectorAll('[data-t="'+k+'"]'),function(el){if(!el.hasAttribute('data-cena'))el.innerHTML=m[k]})})}
+/* jen základní formátování – skript ani obsluha událostí se do stránky nedostane (stejně čistí server) */
+var OKT={EM:1,STRONG:1,B:1,I:1,BR:1,SUP:1,SMALL:1,U:1};
+function cisti(h){var t=document.createElement('template');t.innerHTML=String(h==null?'':h);
+  (function walk(n){[].slice.call(n.childNodes).forEach(function(c){if(c.nodeType===3)return;if(c.nodeType!==1){n.removeChild(c);return}
+    if(/^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|EMBED|SVG|MATH)$/i.test(c.tagName)){n.removeChild(c);return}
+    walk(c);if(OKT[c.tagName]){[].slice.call(c.attributes).forEach(function(a){c.removeAttribute(a.name)});return}
+    while(c.firstChild)n.insertBefore(c.firstChild,c);n.removeChild(c)})})(t.content);
+  var d=document.createElement('div');d.appendChild(t.content);return d.innerHTML}
+function pouzij(m){if(m)Object.keys(m).forEach(function(k){var h=cisti(m[k]);[].forEach.call(document.querySelectorAll('[data-t="'+k+'"]'),function(el){if(!el.hasAttribute('data-cena'))el.innerHTML=h})})}
 pouzij(t);
 /* překlad: anglické / německé texty přes české (co chybí, zůstane česky) */
 var L=window.KK_LANG||'cs';if(L!=='cs'){var VP=window.KK_PREKLADY&&KK_PREKLADY[L];if(VP)pouzij(VP.texty);pouzij(get('texty.'+L))}
@@ -44,7 +52,7 @@ if(s){
 }
 
 function nactiSkript(src){return new Promise(function(ok,no){var e=document.createElement('script');e.src=BASE+src;e.onload=ok;e.onerror=no;document.body.appendChild(e)})}
-function nactiData(){return window.KK&&KK.galerie?Promise.resolve():nactiSkript('js/kk-data.js?v=16S7o1')}
+function nactiData(){return window.KK&&KK.galerie?Promise.resolve():nactiSkript('js/kk-data.js?v=bezp1')}
 
 /* 3) galerie z administrace */
 if(get('galerie'))document.addEventListener('DOMContentLoaded',function(){

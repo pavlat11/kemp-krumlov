@@ -358,6 +358,8 @@ function kk_doch_smi_admin($ja) {
   if (($d['vzhled'] ?? 'plna') === 'aplikace') return false;
   return !empty($d['prava']['dochazka']);
 }
+/* audit S8: vlastní docházku vedoucímu schvaluje správce – vedoucí (ne správce) si ji smí zapsat jen „ke schválení“ */
+function kk_doch_vlastni($ja, $uid) { return $ja && $ja['role'] !== 'admin' && (string) $uid === (string) $ja['id']; }
 function kk_doch_admin() { $ja = kk_musi(); if (!kk_doch_smi_admin($ja)) kk_chyba('Do docházky nemáte přístup.', 403); return $ja; }
 
 /* ---------------- zařízení píchačky ---------------- */
@@ -380,6 +382,9 @@ function kk_doch_https() { return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'
 
 /* ---------------- PIN ---------------- */
 function kk_doch_pin_blok($uid) {
+  /* audit N3: po třetím zablokování za 24 hodin zůstane PIN zamčený, dokud správce nenastaví nový (nejdéle 24 h) */
+  $s = kk_doch_db()->prepare("SELECT do_kdy FROM kk_limity WHERE klic = ? AND do_kdy > ?"); $s->execute(['dochpin-zamek:' . $uid, time()]);
+  if ($z = (int) $s->fetchColumn()) return $z;
   $s = kk_doch_db()->prepare("SELECT pocet, do_kdy FROM kk_limity WHERE klic = ?"); $s->execute(['dochpin:' . $uid]);
   $x = $s->fetch();
   if ($x && (int) $x['pocet'] >= 5 && (int) $x['do_kdy'] > time()) return (int) $x['do_kdy'];
@@ -388,6 +393,8 @@ function kk_doch_pin_blok($uid) {
 function kk_doch_pin_over($uid, $pin) {
   $db = kk_doch_db();
   $blok = kk_doch_pin_blok($uid);
+  $s = $db->prepare("SELECT 1 FROM kk_limity WHERE klic = ? AND do_kdy > ?"); $s->execute(['dochpin-zamek:' . $uid, time()]);
+  if ($blok && $s->fetchColumn()) kk_out(['chyba' => 'PIN je kvůli opakovaným pokusům zamčený. Požádejte správce o nový PIN.', 'blok' => date('G:i', $blok)], 423);
   if ($blok) kk_out(['chyba' => 'Zadávání PINu je zablokované do ' . date('G:i', $blok) . '.', 'blok' => date('G:i', $blok)], 423);
   $s = $db->prepare("SELECT pin_hash FROM kk_users WHERE id = ? AND eviduje_dochazku = 1"); $s->execute([$uid]);
   $h = $s->fetchColumn();
@@ -401,7 +408,18 @@ function kk_doch_pin_over($uid, $pin) {
   $db->prepare("INSERT INTO kk_limity (klic, pocet, do_kdy) VALUES (?, 1, ?) ON DUPLICATE KEY UPDATE pocet = pocet + 1, do_kdy = VALUES(do_kdy)")->execute(['dochpin:' . $uid, $t + 300]);
   usleep(250000);
   $blok = kk_doch_pin_blok($uid);
-  if ($blok) kk_out(['chyba' => 'Pětkrát špatný PIN. Zadávání je zablokované na 5 minut (do ' . date('G:i', $blok) . ').', 'blok' => date('G:i', $blok)], 423);
+  if ($blok) {
+    $db->prepare("DELETE FROM kk_limity WHERE klic = ? AND do_kdy < ?")->execute(['dochpin-den:' . $uid, $t]);
+    $db->prepare("INSERT INTO kk_limity (klic, pocet, do_kdy) VALUES (?, 1, ?) ON DUPLICATE KEY UPDATE pocet = pocet + 1")->execute(['dochpin-den:' . $uid, $t + 86400]);
+    $s = $db->prepare("SELECT pocet FROM kk_limity WHERE klic = ?"); $s->execute(['dochpin-den:' . $uid]);
+    if ((int) $s->fetchColumn() >= 3) {
+      $db->prepare("REPLACE INTO kk_limity (klic, pocet, do_kdy) VALUES (?, 1, ?)")->execute(['dochpin-zamek:' . $uid, $t + 86400]);
+      $jm = kk_doch_jmena()[$uid] ?? $uid;
+      kk_upozorni_spravce('Zamčený PIN na píchačce', 'Na píchačce někdo potřetí za den zadal pětkrát špatný PIN pro: ' . $jm . '. PIN je zamčený na 24 hodin – odemknete ho nastavením nového PINu (Docházka → Lidé).');
+      kk_out(['chyba' => 'PIN je kvůli opakovaným pokusům zamčený. Požádejte správce o nový PIN.', 'blok' => date('G:i', $t + 86400)], 423);
+    }
+    kk_out(['chyba' => 'Pětkrát špatný PIN. Zadávání je zablokované na 5 minut (do ' . date('G:i', $blok) . ').', 'blok' => date('G:i', $blok)], 423);
+  }
   $s = $db->prepare("SELECT pocet FROM kk_limity WHERE klic = ?"); $s->execute(['dochpin:' . $uid]);
   $zbyva = max(0, 5 - (int) $s->fetchColumn());
   kk_out(['chyba' => 'Špatný PIN.', 'zbyva' => $zbyva], 401);
@@ -1533,6 +1551,7 @@ function kk_doch($A, $POST) {
       if (kk_doch_pin_slaby($pn)) kk_chyba('Tento PIN je moc jednoduchý (stejné číslice, řada nebo rok). Zvolte jiný.');
       if (kk_doch_pin_obsazeny($pn, $uid)) kk_chyba('Tento PIN už má někdo jiný. Zvolte jiný.');
       $db->prepare("UPDATE kk_users SET pin_hash = ?, pin_sifra = ? WHERE id = ?")->execute([password_hash($pn, PASSWORD_DEFAULT), kk_doch_pin_zasifruj($pn), $uid]);
+      $db->prepare("DELETE FROM kk_limity WHERE klic IN (?, ?, ?)")->execute(['dochpin:' . $uid, 'dochpin-den:' . $uid, 'dochpin-zamek:' . $uid]);
       $jmP = kk_doch_jmena()[$uid] ?? $uid;
       kk_doch_zaznam($jmP . ' – změnil(a) si PIN na píchačce', $jmP);
       kk_out(['ok' => true]);
@@ -1615,7 +1634,7 @@ function kk_doch($A, $POST) {
       if ($akce === 'pridat') {
         $uid = (string) ($V['uid'] ?? ''); $L = kk_doch_lide(false);
         if (!isset($L[$uid])) kk_chyba('Vyberte, o koho jde.');
-        $id = kk_doch_volno_pridej($uid, $V, 'admin', $ja['id'], true);
+        $id = kk_doch_volno_pridej($uid, $V, 'admin', $ja['id'], !kk_doch_vlastni($ja, $uid));
         kk_out(['ok' => true, 'id' => $id]);
       }
       if ($akce === 'zrus') kk_out(['ok' => true, 'volno' => kk_doch_volno_zrus((int) ($V['id'] ?? 0), '', $ja['id'], true)]);
@@ -1721,7 +1740,8 @@ function kk_doch($A, $POST) {
     if (strtotime($odc) - strtotime($r['prichod']) > 20 * 3600) kk_chyba('Směna nemůže být delší než 20 hodin.');
     if ($opr = kk_doch_hlidej_uzaverku([$r['prichod']], $V, $ja)) kk_doch_hist($r['id'], $ja['id'], null, ['uzaverka' => $opr]);
     $pozn = trim(($r['poznamka'] ? $r['poznamka'] . "\n" : '') . 'Zapomenutý odchod – doplnil(a) ' . $ja['jmeno'] . ' ' . date('j. n. G:i') . (!empty($V['podlePlanu']) ? ' podle rozpisu' : ''));
-    kk_doch_zmen($r['id'], ['odchod' => $odc, 'stav' => $r['stav'] === 'ke_kontrole' ? 'schvaleno' : 'ok', 'ke_schvaleni' => 0, 'poznamka' => $pozn], $ja['id']);
+    $vl = kk_doch_vlastni($ja, $r['user_id']);
+    kk_doch_zmen($r['id'], ['odchod' => $odc, 'stav' => $r['stav'] === 'ke_kontrole' && !$vl ? 'schvaleno' : 'ok', 'ke_schvaleni' => $vl ? 1 : 0, 'poznamka' => $pozn], $ja['id']);
     kk_out(['ok' => true, 'min' => kk_doch_minuty(kk_doch_radek($r['id']), $nast)]);
 
   case 'doch_plan_vs':
@@ -1802,6 +1822,9 @@ function kk_doch($A, $POST) {
     /* ručně zapsaný čas, který se liší od aktuálního → ke schválení */
     $keSchv = !empty($V['keSchvaleni']) && empty($V['schvalit']) ? 1 : 0;
     $r0 = $id ? kk_doch_radek($id) : null;
+    $vlastni = kk_doch_vlastni($ja, $r0 ? $r0['user_id'] : ($V['uid'] ?? ''));
+    if ($vlastni && !empty($V['schvalit'])) kk_chyba('Vlastní docházku schvaluje správce.', 403);
+    if ($vlastni) $keSchv = 1;
     $opr = kk_doch_hlidej_uzaverku([$pri, $r0 ? $r0['prichod'] : null], $V, $ja);
     $db->beginTransaction();
     if (!$id) {
@@ -1823,7 +1846,7 @@ function kk_doch($A, $POST) {
       $ins = $db->prepare("INSERT INTO kk_dochazka_pauzy (dochazka_id, zacatek, konec) VALUES (?, ?, ?)");
       foreach ($pauzy as $p) $ins->execute([$id, $p[0], $p[1]]);
       /* otevřená směna zůstane otevřená; ručně opravená směna ke kontrole s odchodem se uloží jako ok, „Uložit a schválit“ = schváleno */
-      $novyStav = $stav ?: ($r['stav'] === 'ke_kontrole' && !$odc ? 'ke_kontrole' : ($r['stav'] === 'schvaleno' ? 'schvaleno' : ($r['stav'] === 'ke_kontrole' ? 'ke_kontrole' : 'ok')));
+      $novyStav = $stav ?: ($r['stav'] === 'ke_kontrole' && !$odc ? 'ke_kontrole' : ($r['stav'] === 'schvaleno' ? ($vlastni ? 'ok' : 'schvaleno') : ($r['stav'] === 'ke_kontrole' ? 'ke_kontrole' : 'ok')));
       $ks = $stav ? 0 : ($keSchv ? 1 : (int) $r['ke_schvaleni']);
       $db->prepare("UPDATE kk_dochazka SET prichod = ?, odchod = ?, pauza_min = ?, stav = ?, poznamka = ?, ke_schvaleni = ?, updated_at = ? WHERE id = ?")
          ->execute([$pri, $odc, kk_doch_prepocti_pauzy($id), $novyStav, $pozn ?: null, $ks, kk_doch_ted(), $id]);
@@ -1838,6 +1861,7 @@ function kk_doch($A, $POST) {
     $ja = kk_doch_admin();
     $r = kk_doch_radek((int) ($V['id'] ?? 0));
     if (!$r) kk_chyba('Záznam neexistuje.', 404);
+    if (kk_doch_vlastni($ja, $r['user_id'])) kk_chyba('Vlastní docházku schvaluje správce.', 403);
     if ($opr = kk_doch_hlidej_uzaverku([$r['prichod']], $V, $ja)) kk_doch_hist($r['id'], $ja['id'], null, ['uzaverka' => $opr]);
     /* ručně zapsaný příchod probíhající směny: jen potvrdit čas, směna běží dál */
     if (!$r['odchod'] && $r['stav'] === 'ok' && (int) $r['ke_schvaleni']) { kk_doch_zmen($r['id'], ['ke_schvaleni' => 0], $ja['id']); kk_out(['ok' => true]); }
@@ -2219,6 +2243,7 @@ function kk_doch($A, $POST) {
       do { $pin = kk_doch_novy_pin(); } while (kk_doch_pin_obsazeny($pin, $uid));
     }
     $db->prepare("UPDATE kk_users SET pin_hash = ?, pin_sifra = ? WHERE id = ?")->execute([password_hash($pin, PASSWORD_DEFAULT), kk_doch_pin_zasifruj($pin), $uid]);
+    $db->prepare("DELETE FROM kk_limity WHERE klic IN (?, ?, ?)")->execute(['dochpin:' . $uid, 'dochpin-den:' . $uid, 'dochpin-zamek:' . $uid]);
     $db->prepare("DELETE FROM kk_limity WHERE klic = ?")->execute(['dochpin:' . $uid]);
     kk_out(['pin' => $pin]);
 

@@ -41,7 +41,15 @@ function ceny(){znacky();$$('[data-pc]').forEach(function(el){var t=cena(el.getA
 
 /* ---------- 2) texty z administrace (jen jazyk stránky; co není upravené, zůstane z šablony PE-LA) ---------- */
 var T=get(L==='cs'?'texty':'texty.'+L);
-if(T)Object.keys(T).forEach(function(k){$$('[data-t="'+k+'"]').forEach(function(el){el.innerHTML=T[k]})});
+/* jen základní formátování – skript ani obsluha událostí se do stránky nedostane (stejně čistí server) */
+var OKT={EM:1,STRONG:1,B:1,I:1,BR:1,SUP:1,SMALL:1,U:1};
+function cisti(h){var t=document.createElement('template');t.innerHTML=String(h==null?'':h);
+  (function walk(n){[].slice.call(n.childNodes).forEach(function(c){if(c.nodeType===3)return;if(c.nodeType!==1){n.removeChild(c);return}
+    if(/^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|EMBED|SVG|MATH)$/i.test(c.tagName)){n.removeChild(c);return}
+    walk(c);if(OKT[c.tagName]){[].slice.call(c.attributes).forEach(function(a){c.removeAttribute(a.name)});return}
+    while(c.firstChild)n.insertBefore(c.firstChild,c);n.removeChild(c)})})(t.content);
+  var d=document.createElement('div');d.appendChild(t.content);return d.innerHTML}
+if(T)Object.keys(T).forEach(function(k){var h=cisti(T[k]);$$('[data-t="'+k+'"]').forEach(function(el){el.innerHTML=h})});
 ceny();
 /* po uložení v editačním režimu se text vrátí se značkami {price:…} → hned je překreslit */
 if(window.MutationObserver)new MutationObserver(function(rs){if(rs.some(function(r){var t=r.target;return t&&(t.nodeType===3?t.data:t.textContent||'').indexOf('{price:')>=0}))ceny()}).observe(document.body,{childList:true,subtree:true,characterData:true});
@@ -57,7 +65,7 @@ if(S&&L==='cs'&&window.KK_PELA_STRANKA==='index'){
 
 /* ---------- 4) galerie z administrace ---------- */
 function nactiSkript(src){return new Promise(function(ok,no){var e=document.createElement('script');e.src=BASE+src;e.onload=ok;e.onerror=no;document.body.appendChild(e)})}
-function nactiData(){return window.KK&&KK.galerie?Promise.resolve():nactiSkript('js/kk-data.js?v=16S7o1')}
+function nactiData(){return window.KK&&KK.galerie?Promise.resolve():nactiSkript('js/kk-data.js?v=bezp1')}
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 var gal=document.querySelector('#fotogalerie .gallery');
 if(gal&&get('galerie'))nactiData().then(function(){return KK.galerie.seznam()}).then(function(f){
