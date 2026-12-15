@@ -674,6 +674,7 @@ try {
   case 'fotky':
     $web = ($_GET['web'] ?? '') === 'pela' ? 'pela' : 'kemp';
     $ja = kk_ja();
+    if ($web === 'kemp') kk_galerie_doplnit($db);
     $s = $db->prepare("SELECT data FROM kk_fotky WHERE web = ? ORDER BY poradi, id"); $s->execute([$web]);
     $o = [];
     foreach ($s->fetchAll() as $r) { $f = json_decode($r['data'], true); if ($ja || !isset($f['viditelna']) || $f['viditelna'] !== false) $o[] = $f; }
