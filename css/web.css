@@ -3672,7 +3672,7 @@ footer.ft .ft-col a,footer.ft .ft-col>span{display:block;width:max-content;max-w
 .am-real .am-mk:hover .rl,.am-real .am-mk.on .rl{transform:translateY(-3px)}
 .am-real .am-mk.on .rl-b{fill:#14201a}.am-real .am-mk.on .rl text{fill:#fff}.am-real .am-mk.on .rl-i{color:#fff}
 .am-real .am-mk.dim{opacity:.45}
-@media (max-width:700px){/* mapa kempu se vykresluje jen když je poblíž obrazovky – mimo ni prohlížeč uvolní paměť pro její vykreslení */
+/* mapa kempu se vykresluje jen když je poblíž obrazovky – mimo ni prohlížeč uvolní paměť pro její vykreslení */
 #areal{content-visibility:auto;contain-intrinsic-size:auto 900px}
 
 
