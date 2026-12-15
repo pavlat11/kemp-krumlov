@@ -332,6 +332,7 @@ function kk_klic_sekce($k) {
   if (preg_match('/^((texty|dtexty)(\.(en|de))?|ikony|obrazky)$/', $b)) return [$p . 'upravit'];
   if ($b === 'seo') return [$p . 'seo'];
   if ($b === 'galerie' || $b === 'galerie.kat') return [$p . 'galerie'];
+  if ($b === 'upozorneni') return [$p . 'upravit', 'rez_nastaveni']; /* upozornění na webu (Nastavení → Upozornění na webu) */
   if ($k === 'cenik') return ['cenik'];
   if ($k === 'rez.nast') return ['rez_nastaveni'];
   if ($k === 'rez.cislo') return KK_PROVOZ;
@@ -479,7 +480,7 @@ function kk_mfa_over(&$u, $kod) {
 /* ---------------- klíče obsahu (stejné jako kkt.* v prohlížeči) ---------------- */
 function kk_klic_ok($k) {
   return (bool) preg_match('/^(pela\.)?((texty|dtexty)(\.(en|de))?|ikony|obrazky|seo|galerie|galerie\.kat)$/', $k)
-      || in_array($k, ['cenik', 'rez.nast', 'rez.archiv', 'rez.cislo', 'prava'], true);
+      || in_array($k, ['cenik', 'rez.nast', 'rez.archiv', 'rez.cislo', 'prava', 'upozorneni', 'pela.upozorneni'], true);
 }
 /* klíče, které návštěvník webu nedostane */
 function kk_klic_soukromy($k) { return in_array($k, ['rez.archiv', 'rez.cislo', 'prava', 'cron', 'voda.dny'], true); }

@@ -27,7 +27,7 @@ var rset=function(k,v){try{oSet.call(localStorage,'kkt.'+k,v)}catch(e){}},
     rget=function(k){try{return oGet.call(localStorage,'kkt.'+k)}catch(e){return null}};
 S.uloz=function(k,o){rset(k,JSON.stringify(o))};
 /* klíče, které se ukládají na server (bez předpony kkt.) */
-var SYNC=/^(pela\.)?((texty|dtexty)(\.(en|de))?|ikony|obrazky|seo|galerie|galerie\.kat)$|^(cenik|rez\.nast|rez\.archiv|rez\.cislo|prava|voda\.data)$/;
+var SYNC=/^(pela\.)?((texty|dtexty)(\.(en|de))?|ikony|obrazky|seo|galerie|galerie\.kat)$|^(cenik|rez\.nast|rez\.archiv|rez\.cislo|prava|voda\.data|upozorneni|pela\.upozorneni)$/;
 var SPEC={rezervace:1,historie:1,uzivatele:1,session:1};
 
 /* ---------- požadavky ---------- */

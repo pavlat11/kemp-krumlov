@@ -283,3 +283,44 @@ if(maObr)KKP.fotky.vse().then(function(a){
 }).catch(function(){[].forEach.call(document.querySelectorAll('img[data-kkp-ceka]'),function(i){i.removeAttribute('data-kkp-ceka')})});
 })();
 ;
+
+/* ===== upozornění na webu (Nastavení → Upozornění na webu) =====
+   Klíč „upozorneni“ (web kempu) / „pela.upozorneni“ (web PE-LA):
+   {zap, text, textEn, textDe, odkaz, tlacitko, tlacitkoEn, tlacitkoDe, do:'YYYY-MM-DD', id}
+   Okénko vlevo dole, návštěvník ho může zavřít (zapamatuje se, dokud se text nezmění).
+   Prázdný překlad = v tom jazyce se upozornění neukáže. */
+(function(){
+'use strict';
+var PELA=window.KK_WEB==='pela',k=(PELA?'pela.':'')+'upozorneni',U=null;
+if(/[?&]edit(=1)?(&|$)/.test(location.search)||/\/admin\//.test(location.pathname))return;
+try{U=window.KK_DATA?KK_DATA[k]:JSON.parse(localStorage.getItem('kkt.'+k)||'null')}catch(e){U=null}
+if(!U||!U.zap)return;
+var d=new Date(),dnes=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+if(U.do&&U.do<dnes)return;
+if(U.od&&U.od>dnes)return;
+var L=window.KK_LANG||document.documentElement.lang||'cs',suf=L==='en'?'En':L==='de'?'De':'';
+var text=String(U['text'+suf]||'').trim();if(!text)return;
+var ZK='kk-upozorneni-zavreno';
+try{if(localStorage.getItem(ZK)===k+':'+(U.id||''))return}catch(e){}
+var odkaz=String(U.odkaz||'').trim();if(odkaz&&!/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(odkaz))odkaz='https://'+odkaz;
+var tl=String(U['tlacitko'+suf]||'').trim()||(odkaz?({cs:'Více informací',en:'More info',de:'Mehr erfahren'}[L]||'Více informací'):'');
+function ukaz(){
+  if(document.getElementById('kk-upoz'))return;
+  var s=document.createElement('style');
+  s.textContent='#kk-upoz{position:fixed;left:18px;bottom:18px;z-index:990;max-width:min(400px,calc(100vw - 36px));display:flex;gap:12px;align-items:flex-start;background:var(--deep,#0f2219);color:#fff;border-radius:18px;padding:16px 14px 16px 18px;box-shadow:0 22px 50px -18px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);font:500 15px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;transform:translateY(24px);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s;text-align:left}'+
+   '#kk-upoz.on{transform:none;opacity:1}#kk-upoz .ku-i{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:var(--sun,#f4a64a);color:var(--deep,#0f2219);display:grid;place-items:center}'+
+   '#kk-upoz .ku-t{flex:1;min-width:0;white-space:pre-line;overflow-wrap:anywhere;padding-top:5px}#kk-upoz .ku-a{display:inline-block;margin-top:10px;background:var(--sun,#f4a64a);color:var(--deep,#0f2219);font-weight:700;font-size:14px;padding:8px 16px;border-radius:999px;text-decoration:none;white-space:pre-line}#kk-upoz .ku-a:hover{filter:brightness(1.06)}'+
+   '#kk-upoz .ku-x{flex:0 0 auto;width:32px;height:32px;margin:-4px -2px 0 0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font-size:20px;line-height:1;cursor:pointer}#kk-upoz .ku-x:hover{background:rgba(255,255,255,.2)}'+
+   '@media(max-width:640px){#kk-upoz{left:10px;right:86px;bottom:12px;max-width:none;font-size:14.5px;padding:14px 12px 14px 14px}#kk-upoz .ku-i{display:none}}@media print{#kk-upoz{display:none}}@media(prefers-reduced-motion:reduce){#kk-upoz{transition:none}}';
+  document.head.appendChild(s);
+  var b=document.createElement('aside');b.id='kk-upoz';b.setAttribute('role','status');b.setAttribute('aria-label',{cs:'Upozornění',en:'Notice',de:'Hinweis'}[L]||'Upozornění');
+  b.innerHTML='<span class="ku-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span><div class="ku-t"></div><button type="button" class="ku-x"></button>';
+  var t=b.querySelector('.ku-t');t.appendChild(document.createTextNode(text));
+  if(odkaz){var a=document.createElement('a');a.className='ku-a';a.href=odkaz;a.textContent=tl;if(/^https?:/i.test(odkaz)&&odkaz.indexOf(location.host)<0){a.target='_blank';a.rel='noopener'}
+    t.appendChild(document.createElement('br'));t.appendChild(a)}
+  var x=b.querySelector('.ku-x');x.textContent='×';x.setAttribute('aria-label',{cs:'Zavřít',en:'Close',de:'Schließen'}[L]||'Zavřít');
+  x.onclick=function(){try{localStorage.setItem(ZK,k+':'+(U.id||''))}catch(e){}b.classList.remove('on');setTimeout(function(){b.remove()},450)};
+  document.body.appendChild(b);setTimeout(function(){b.classList.add('on')},40)}
+function start(){setTimeout(ukaz,2000)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
