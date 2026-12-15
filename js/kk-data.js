@@ -268,6 +268,13 @@ KK.galerie={
     return tx('readwrite',function(s){polozky.forEach(function(p,i){s.put({id:'web-'+i,popis:p.popis,kat:p.kat,poradi:i,viditelna:true,src:p.src,full:p.full||'',w:p.w||1536,h:p.h||1024,velikost:0,pridano:Date.now(),zdroj:'web'})})})
       .then(function(){LS.set('galerie',{v:1});return KK.galerie.seznam()});
   },
+  /* doplnit nové fotky, které přibyly do galerie na webu (index.html, složka img/galerie/), na konec galerie; id podle názvu souboru */
+  doplnZWebu:function(polozky,start){
+    var P=polozky.map(function(p,i){return{id:(KK.WEB==='pela'?'pela-web-':'web-')+String(p.src).split('/').pop().replace(/\.[a-z]+$/i,'').toLowerCase().replace(/[^a-z0-9-]/g,'-'),popis:p.popis,kat:p.kat,src:p.src,full:p.full||'',w:p.w||1536,h:p.h||1024,poradi:start+i}});
+    var hotovo=function(){LS.set('galerie',{v:1,zmena:Date.now()});historie('Galerie','doplněno '+P.length+' fotek z webu');return KK.galerie.seznam()};
+    if(SRV())return KKS.post('fotky_web',{web:KK.WEB,polozky:P}).then(function(){pelaHned();return hotovo()});
+    return tx('readwrite',function(s){P.forEach(function(p){s.put(Object.assign({viditelna:true,velikost:0,pridano:Date.now(),zdroj:'web'},p))})}).then(hotovo);
+  },
   pridej:function(soubory,vychoziKat,prubeh){
     if(KK.MODE==='server'){var fd=new FormData();soubory.forEach(function(f){fd.append('fotky[]',f)});fd.append('kat',vychoziKat||'');return api('POST','/fotky',fd)}
     var vysledky=[];

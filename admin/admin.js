@@ -250,12 +250,13 @@ function prehled(m){
 /* ---------- GALERIE ---------- */
 function galerie(m){
   var urls=[];function u(f,n){if(f.src)return WEB+f.src;var x=KK.galerie.url(f,n);urls.push(x);return x}
-  return zdroj().then(function(z){return KK.galerie.aktivni()?KK.galerie.seznam():KK.galerie.zalozZWebu(z.fotky)}).then(function(fotky){
+  var z;
+  return zdroj().then(function(zz){z=zz;return KK.galerie.aktivni()?KK.galerie.seznam():KK.galerie.zalozZWebu(z.fotky)}).then(function(fotky){
     var vyber={};
     m.innerHTML='<div class="ph"><div><h1>Galerie'+(PELA?' PE-LA':'')+'</h1><p>Nahrajte více fotek najednou, upravte popisky a kategorie a přetažením změňte pořadí. Prvních '+(PELA?12:9)+' fotek vidí návštěvník hned, ostatní po kliknutí na „Zobrazit další fotky“.</p></div><a class="btn gh" href="'+WEB+(PELA?'index.html#fotogalerie':'#galerie')+'" target="_blank" rel="noopener">Zobrazit na webu '+SV(IC.ven,16)+'</a></div>'+
     '<div class="drop" id="dz" tabindex="0" role="button" aria-describedby="dzh">'+SV(IC.upl,34)+'<b>Přetáhněte sem fotky</b><span class="mut" id="dzh">nebo je vyberte z počítače či telefonu · JPG, PNG, WebP · fotky se automaticky zmenší a převedou do WebP</span>'+
     '<div class="row"><label class="row" style="font-weight:600" for="dk">Kategorie nových fotek</label><select id="dk" class="inp" style="width:auto;min-height:40px">'+katOpts('')+'</select><button type="button" class="btn sm gh" id="gkat">'+SV('<path d="M12 5v14M5 12h14"/>',16)+'Kategorie</button><button type="button" class="btn pri sm" id="dv">Vybrat fotky</button></div>'+
-    '<input type="file" id="df" accept="image/*" multiple hidden></div><ul class="up-list" id="ul" aria-live="polite"></ul>'+
+    '<input type="file" id="df" accept="image/*" multiple hidden></div><ul class="up-list" id="ul" aria-live="polite"></ul><div id="gnew"></div>'+
     '<div class="gtools"><label class="row" style="font-weight:600"><input type="checkbox" id="ga" style="width:18px;height:18px;accent-color:#f4a64a"> Vybrat vše</label><span id="gs" class="mut"></span><span class="sp"></span>'+
     '<span class="row" id="gb" hidden><label class="sr" for="gk">Změnit kategorii vybraných</label><select id="gk" class="inp" style="width:auto;min-height:36px"><option value="-">Změnit kategorii…</option>'+katOpts(null)+'</select><button type="button" class="btn sm gh" data-h="0">Skrýt</button><button type="button" class="btn sm gh" data-h="1">Zobrazit</button><button type="button" class="btn sm dan" id="gd">Smazat</button></span></div>'+
     '<div class="ggrid" id="gg" role="list"></div>';
@@ -350,6 +351,17 @@ function galerie(m){
     ['dragenter','dragover'].forEach(function(t){dz.addEventListener(t,function(e){if(dragId)return;e.preventDefault();dz.classList.add('over')})});
     ['dragleave','drop'].forEach(function(t){dz.addEventListener(t,function(){dz.classList.remove('over')})});
     dz.addEventListener('drop',function(e){if(dragId)return;e.preventDefault();nahraj(e.dataTransfer.files)});
+    /* nové fotky, které přibyly přímo na web (složka img/galerie/) a v galerii ještě nejsou – nabídnout je doplnit */
+    var NEP='galerie.nepridavat';
+    function novinky(){var box=$('#gnew'),ne=KK.LS.get(NEP,[]),ma={};fotky.forEach(function(f){if(f.src)ma[f.src]=1});
+      var chybi=z.fotky.filter(function(f){return /^img\/galerie\//.test(f.src)&&!ma[f.src]&&ne.indexOf(f.src)<0});
+      if(!chybi.length){box.innerHTML='';return}
+      box.innerHTML='<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0"><span style="flex:1 1 260px"><b>Na webu '+pl(chybi.length,'je '+chybi.length+' nová fotka, která','jsou '+chybi.length+' nové fotky, které','je '+chybi.length+' nových fotek, které')+' v galerii ještě '+(chybi.length===1?'není':'nejsou')+'.</b><br><span class="mut">Přidají se na konec galerie, popisky a kategorie pak můžete upravit.</span></span>'+
+        '<button type="button" class="btn pri sm" data-n="1">Přidat do galerie</button><button type="button" class="btn gh sm" data-n="0">Nepřidávat</button></div>';
+      $('[data-n="1"]',box).addEventListener('click',function(e){e.target.disabled=true;var start=fotky.length?Math.max.apply(null,fotky.map(function(f){return +f.poradi||0}))+1:0;
+        KK.galerie.doplnZWebu(chybi,start).then(function(a){fotky=a;kresli();novinky();toast('Přidáno '+chybi.length+' '+pl(chybi.length,'fotka','fotky','fotek')+' do galerie.')}).catch(function(){e.target.disabled=false;toast('Fotky se nepodařilo přidat.',1)})});
+      $('[data-n="0"]',box).addEventListener('click',function(){KK.LS.set(NEP,ne.concat(chybi.map(function(f){return f.src})));novinky()})}
+    novinky();
     kresli();
   });
 }

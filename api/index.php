@@ -701,11 +701,13 @@ try {
     $web = ($V['web'] ?? '') === 'pela' ? 'pela' : 'kemp';
     $s = $db->prepare("INSERT IGNORE INTO kk_fotky (id, web, poradi, data, updated_at) VALUES (?, ?, ?, ?, NOW())");
     foreach (array_values((array) ($V['polozky'] ?? [])) as $i => $p) {
-      $fid = ($web === 'pela' ? 'pela-web-' : 'web-') . $i;
-      $f = ['id' => $fid, 'popis' => (string) ($p['popis'] ?? ''), 'kat' => (string) ($p['kat'] ?? ''), 'poradi' => $i, 'viditelna' => true,
+      /* první spuštění: web-0, web-1 …; doplnění nových fotek z webu posílá vlastní id (web-název-souboru) a pořadí */
+      $fid = ($web === 'pela' ? 'pela-web-' : 'web-') . $i; $po = $i;
+      if (isset($p['id']) && preg_match('/^(pela-)?web-[a-z0-9-]{1,80}$/', (string) $p['id'])) { $fid = (string) $p['id']; $po = (int) ($p['poradi'] ?? $i); }
+      $f = ['id' => $fid, 'popis' => (string) ($p['popis'] ?? ''), 'kat' => (string) ($p['kat'] ?? ''), 'poradi' => $po, 'viditelna' => true,
             'src' => (string) ($p['src'] ?? ''), 'full' => (string) ($p['full'] ?? ''), 'w' => (int) ($p['w'] ?? 1536), 'h' => (int) ($p['h'] ?? 1024),
             'velikost' => 0, 'pridano' => kk_ms(), 'zdroj' => 'web'];
-      $s->execute([$fid, $web, $i, json_encode($f, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+      $s->execute([$fid, $web, $po, json_encode($f, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
     }
     kk_out(['ok' => true]);
 
