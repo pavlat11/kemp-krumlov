@@ -189,8 +189,7 @@ select('zamek',false);
 (()=>{const svg=document.getElementById('amSvg');if(!svg)return;
 svg.replaceChildren();
 const NS='http://www.w3.org/2000/svg',sec=document.getElementById('areal'),stage=document.getElementById('amStage'),tip=document.getElementById('amTip');
-/* styl mapy: realistická (tlumené přírodní barvy, bílé štítky jako na leteckém snímku) / kreslená */
-const REAL=(()=>{try{return localStorage.getItem('kk.mapa.styl')==='real'}catch(e){return false}})();
+/* mapa je jen realistická (tlumené přírodní barvy, bílé štítky jako na leteckém snímku) – RC přebarví kreslené barvy */
 const RC=(()=>{const hx=c=>{c=String(c).trim();if(c[0]==='#'){if(c.length===4)c='#'+[...c.slice(1)].map(x=>x+x).join('');if(c.length!==7)return null;return [1,3,5].map(i=>parseInt(c.substr(i,2),16))}const m=c.match(/^rgba?\(([^)]+)\)$/);if(m){const q=m[1].split(',').map(Number);if(q.length>3&&q[3]<1)return null;return q.slice(0,3)}return null};
  const hsl=([r,g,b])=>{r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2;let h=0,s=0;if(M!==m){const d=M-m;s=l>.5?d/(2-M-m):d/(M+m);h=M===r?(g-b)/d+(g<b?6:0):M===g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s,l]};
  const rgb=(h,s,l)=>{const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return '#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('')};
@@ -203,7 +202,7 @@ const RC=(()=>{const hx=c=>{c=String(c).trim();if(c[0]==='#'){if(c.length===4)c=
 /* podklad přes WebGL (js/mapa3d.js) – výchozí; vypne ?mapa3d=0 (zapne zpět ?mapa3d=1); bez WebGL zůstane čisté SVG */
 const M3=(()=>{try{const q=new URLSearchParams(location.search).get('mapa3d');if(q==='0')localStorage.setItem('kk.mapa.3d','0');if(q==='1')localStorage.removeItem('kk.mapa.3d');
   if(localStorage.getItem('kk.mapa.3d')==='0')return false;const c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');if(!g)return false;const x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();return true}catch(e){return false}})();
-const E=(t,a={},p=svg,html)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,REAL&&(k==='fill'||k==='stop-color')?RC(a[k]):a[k]);if(html){e.innerHTML=html;if(REAL)e.querySelectorAll('[fill],[stop-color]').forEach(x=>['fill','stop-color'].forEach(k=>{const v=x.getAttribute(k);if(v)x.setAttribute(k,RC(v))}))}p.append(e);return e};
+const E=(t,a={},p=svg,html)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,(k==='fill'||k==='stop-color')?RC(a[k]):a[k]);if(html){e.innerHTML=html;e.querySelectorAll('[fill],[stop-color]').forEach(x=>['fill','stop-color'].forEach(k=>{const v=x.getAttribute(k);if(v)x.setAttribute(k,RC(v))}))}p.append(e);return e};
 const G=(p,a={})=>E('g',a,p);
 let seed=5;const R=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
 const FONT='Plus Jakarta Sans,sans-serif';
@@ -649,8 +648,8 @@ const legH=()=>sec.style.setProperty('--legH',mob()&&!sec.classList.contains('co
 function setCol(v){sec.classList.toggle('collapsed',v);opn.hidden=!v;tog.setAttribute('aria-expanded',!v);legH();if(cur)select(cur);else go(cover(),500)}
 tog.onclick=()=>setCol(true);opn.onclick=()=>setCol(false);
 legH();
-/* realistický styl má názvy přímo na mapě – seznam míst je schovaný, zůstává jen tlačítko pro zobrazení */
-if(REAL){sec.classList.add('collapsed');opn.hidden=false;tog.setAttribute('aria-expanded',false);legH()}
+/* názvy jsou přímo na mapě – seznam míst je schovaný, zůstává jen tlačítko pro zobrazení */
+sec.classList.add('collapsed');opn.hidden=false;tog.setAttribute('aria-expanded',false);legH();
 /* ===== ŽIVÁ SCÉNA: raft připluje ke kotvišti, lidé ho vynesou na břeh a donesou do půjčovny k boudě ===== */
 {const act=G(S2,{'pointer-events':'none'});
  const ln=(a,b,k)=>a+(b-a)*k,eo=k=>1-Math.pow(1-k,3),ei=k=>k*k*(3-2*k),cl=k=>Math.max(0,Math.min(1,k));
@@ -731,8 +730,8 @@ if(REAL){sec.classList.add('collapsed');opn.hidden=false;tog.setAttribute('aria-
  const go=()=>('requestIdleCallback'in window?requestIdleCallback(bake,{timeout:3000}):setTimeout(bake,800));window.__amBake=bake;
  /* zapéct až když se k mapě přiblížíte – na mobilu to jinak blokovalo načtení stránky */
  if('IntersectionObserver' in window){const z=new IntersectionObserver(e=>{if(e[0].isIntersecting){z.disconnect();go()}},{rootMargin:'800px 0px'});z.observe(svg)}else if(document.readyState==='complete')go();else addEventListener('load',go)}
-/* realistický styl: špendlíky -> bílé štítky s ikonou a názvem, čísla míst -> bílé štítky s tečkou */
-if(REAL){sec.classList.add('am-real');
+/* špendlíky -> bílé štítky s ikonou a názvem, čísla míst -> bílé štítky s tečkou */
+{sec.classList.add('am-real');
  svg.querySelectorAll('.am-mk').forEach(g=>{const up=g.querySelector('.up');if(!up)return;const name=(g.querySelector('.mlb text')||{}).textContent||'',ic=g.querySelector('.mc svg');
   [...up.children].forEach(c=>{c.style.display='none'});
   const L=document.createElementNS(NS,'g');L.setAttribute('class','rl');up.append(L);
@@ -750,13 +749,6 @@ if(REAL){sec.classList.add('am-real');
     `<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${rx}" fill="#fff"/>`+
     (siroky?`<circle cx="${x-w/2+.78*r}" cy="${y}" r="${.36*r}" fill="#36b25a"/>`:`<circle cx="${x}" cy="${y-h/2}" r="${.34*r}" fill="#36b25a" stroke="#fff" stroke-width="${.14*r}"/>`)+
     `<text x="${tx}" y="${ty}" dominant-baseline="central" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${fs}" letter-spacing="${-.03*r}" fill="#16231c">${n}</text>`})}}
-/* přepínač stylu mapy */
-{const tg=document.createElement('div');tg.className='am-styl';tg.setAttribute('role','group');tg.setAttribute('aria-label','Styl mapy');
- tg.innerHTML=`<button type="button" data-s="real" aria-pressed="${REAL}">Realistická</button><button type="button" data-s="kresl" aria-pressed="${!REAL}">Kreslená</button>`;
- tg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||(b.dataset.s==='real')===REAL)return;try{localStorage.setItem('kk.mapa.styl',b.dataset.s)}catch(_){}
-  try{sessionStorage.setItem('kk.mapa.skok','1')}catch(_){}location.hash='areal';location.reload()});
- stage.append(tg);
- try{if(sessionStorage.getItem('kk.mapa.skok')){sessionStorage.removeItem('kk.mapa.skok');setTimeout(()=>sec.scrollIntoView({block:'start'}),60)}}catch(_){}}
 apply(cover());
 window.__am={Z:Z,icon:icon,select:select};
 if(M3){sec.classList.add('am-3d');
@@ -764,7 +756,7 @@ if(M3){sec.classList.add('am-3d');
  const hv=e=>{e.classList.add('am-hv')},skryj=el=>{[...el.children].forEach(c=>{if(c.classList.contains('hl')||c.classList.contains('am-cnum'))return;if(c.querySelector('.hl,.am-cnum'))skryj(c);else hv(c)})};
  const bg=svg.querySelector('.am-bg');if(bg)hv(bg);svg.querySelectorAll('.am-zone').forEach(skryj);svg.querySelectorAll('[data-y]').forEach(t=>{if(!t.closest('.am-mk,.am-fleet'))hv(t)});
  const base=new URL('.',document.baseURI).href;
- import(base+'js/mapa3d.js?v=12').then(m=>m.start({stage,svg,base,styl:REAL?'real':'kresl'})).then(a=>{window.__am3d=a;a.view(vb);if(cur)a.focus(cur.k)})
+ import(base+'js/mapa3d.js?v=13').then(m=>m.start({stage,svg,base})).then(a=>{window.__am3d=a;a.view(vb);if(cur)a.focus(cur.k)})
   .catch(e=>{console.warn('Mapa: WebGL podklad nejde, zůstává SVG',e);window.__am3d=null;sec.classList.remove('am-3d');if(window.__amBake)window.__amBake()})}
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{legH();if(cur)select(cur);else apply(cover())},120)});
 })();

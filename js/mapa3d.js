@@ -5,7 +5,7 @@
    Textury img/mapa3d-*.webp a js/mapa3d-data.json vyrábí nastroje/mapa3d-export.py. */
 import * as THREE from './vendor/three.module.min.js';
 
-export async function start({stage,svg,base,styl}){
+export async function start({stage,svg,base}){
  const D=await (await fetch(base+'js/mapa3d-data.json')).json(),T=D.tex;
  const R=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:'low-power'});
  R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputColorSpace=THREE.SRGBColorSpace;R.setClearColor(0x000000,0);
@@ -16,7 +16,7 @@ export async function start({stage,svg,base,styl}){
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;ok(t)},undefined,no));
  /* rovina v souřadnicích mapy (osa y obrácená, jako v SVG) */
  /* vybrané místo zůstane barevné, zbytek se ztlumí – jako .focus u SVG zón */
- const U={map:{value:await nacti(styl)},dim:{value:0},rc:{value:new THREE.Vector4(0,0,0,0)}};
+ const U={map:{value:await nacti('real')},dim:{value:0},rc:{value:new THREE.Vector4(0,0,0,0)}};
  const mat=new THREE.ShaderMaterial({uniforms:U,
   vertexShader:'varying vec2 vUv;varying vec2 vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=vec2(w.x,-w.y);gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:'uniform sampler2D map;uniform float dim;uniform vec4 rc;varying vec2 vUv;varying vec2 vW;void main(){vec4 c=texture2D(map,vUv);'+
@@ -33,7 +33,6 @@ export async function start({stage,svg,base,styl}){
  new ResizeObserver(naplanuj).observe(stage);
  return {
   view(b){vb={x:b.x,y:b.y,w:b.w,h:b.h};naplanuj()},
-  async styl(s){const t=await nacti(s),o=U.map.value;U.map.value=t;if(o)o.dispose();naplanuj()},
   focus(k){const it=k&&D.items.find(i=>i.k===k);if(it&&it.r){const P=10;U.rc.value.set(it.r[0]-P,it.r[1]-P,it.r[0]+it.r[2]+P,it.r[1]+it.r[3]+P)}
    const od=U.dim.value,cil=it?1:0,t0=performance.now();const krok=t=>{const k2=Math.min(1,(t-t0)/450);U.dim.value=od+(cil-od)*k2;kresli();if(k2<1)requestAnimationFrame(krok)};requestAnimationFrame(krok)},
   destroy(){R.dispose();cv.remove()}
