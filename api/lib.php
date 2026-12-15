@@ -696,6 +696,26 @@ function kk_meta($k, $v = null) {
   $db->prepare("REPLACE INTO kk_meta (k, v) VALUES (?, ?)")->execute([$k, (string) $v]);
   return $v;
 }
+/* jednorázové doplnění fotek přidaných přímo na web (api/galerie-doplnit.json, 12/2026: 23 fotek ze staré fotogalerie)
+   na konec galerie kempu. Když galerie v databázi ještě není, nic se nevkládá – převezme je z index.html sama při prvním otevření. */
+function kk_galerie_doplnit($db) {
+  $klic = 'galerie_doplneno_2026_12';
+  try {
+    if (kk_meta($klic)) return;
+    $max = $db->query("SELECT COUNT(*) AS n, MAX(poradi) AS m FROM kk_fotky WHERE web = 'kemp'")->fetch();
+    $L = json_decode((string) @file_get_contents(__DIR__ . '/galerie-doplnit.json'), true);
+    if ((int) $max['n'] > 0 && is_array($L)) {
+      $s = $db->prepare("INSERT IGNORE INTO kk_fotky (id, web, poradi, data, updated_at) VALUES (?, 'kemp', ?, ?, NOW())");
+      $po = (int) $max['m'] + 1;
+      foreach ($L as $p) {
+        $f = ['id' => (string) $p['id'], 'popis' => (string) $p['popis'], 'kat' => (string) $p['kat'], 'poradi' => $po, 'viditelna' => true,
+              'src' => (string) $p['src'], 'full' => '', 'w' => (int) $p['w'], 'h' => (int) $p['h'], 'velikost' => 0, 'pridano' => kk_ms(), 'zdroj' => 'web'];
+        $s->execute([$f['id'], $po++, json_encode($f, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+      }
+    }
+    kk_meta($klic, (string) time());
+  } catch (Throwable $e) {}
+}
 function kk_zaloha_db($kdo = 'Systém') {
   @set_time_limit(300);
   $dir = kk_zalohy_dir();

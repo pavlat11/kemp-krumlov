@@ -1,0 +1,209 @@
+[
+ {
+  "id": "web-kemp-z-vysky",
+  "src": "img/galerie/kemp-z-vysky.webp",
+  "full": "",
+  "popis": "Kemp u Vltavy z výšky",
+  "kat": "reka",
+  "w": 960,
+  "h": 720
+ },
+ {
+  "id": "web-kemp-a-reka-z-vysky",
+  "src": "img/galerie/kemp-a-reka-z-vysky.webp",
+  "full": "",
+  "popis": "Louka se stany a řeka z výšky",
+  "kat": "reka",
+  "w": 960,
+  "h": 720
+ },
+ {
+  "id": "web-areal-u-reky-z-vysky",
+  "src": "img/galerie/areal-u-reky-z-vysky.webp",
+  "full": "",
+  "popis": "Areál kempu podél řeky",
+  "kat": "reka",
+  "w": 960,
+  "h": 720
+ },
+ {
+  "id": "web-louka-se-stany-u-reky",
+  "src": "img/galerie/louka-se-stany-u-reky.webp",
+  "full": "",
+  "popis": "Louka se stany u řeky",
+  "kat": "reka",
+  "w": 960,
+  "h": 720
+ },
+ {
+  "id": "web-velka-drevena-chata",
+  "src": "img/galerie/velka-drevena-chata.webp",
+  "full": "",
+  "popis": "Velká dřevěná chata",
+  "kat": "ubyt",
+  "w": 1024,
+  "h": 768
+ },
+ {
+  "id": "web-chatky-na-kraji-louky",
+  "src": "img/galerie/chatky-na-kraji-louky.webp",
+  "full": "",
+  "popis": "Chatky na kraji louky",
+  "kat": "ubyt",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-rada-chatek",
+  "src": "img/galerie/rada-chatek.webp",
+  "full": "",
+  "popis": "Řada chatek na louce",
+  "kat": "ubyt",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-chatky-s-terasami",
+  "src": "img/galerie/chatky-s-terasami.webp",
+  "full": "",
+  "popis": "Chatky s terasami",
+  "kat": "ubyt",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-male-chatky-pod-strani",
+  "src": "img/galerie/male-chatky-pod-strani.webp",
+  "full": "",
+  "popis": "Malé chatky pod strání",
+  "kat": "ubyt",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-mala-chatka",
+  "src": "img/galerie/mala-chatka.webp",
+  "full": "",
+  "popis": "Malá dřevěná chatka",
+  "kat": "ubyt",
+  "w": 900,
+  "h": 1200
+ },
+ {
+  "id": "web-chatka-s-palandami",
+  "src": "img/galerie/chatka-s-palandami.webp",
+  "full": "",
+  "popis": "Chatka s palandami",
+  "kat": "ubyt",
+  "w": 1200,
+  "h": 656
+ },
+ {
+  "id": "web-chatka-dve-luzka",
+  "src": "img/galerie/chatka-dve-luzka.webp",
+  "full": "",
+  "popis": "Chatka se dvěma lůžky",
+  "kat": "ubyt",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-luzko-v-chatce",
+  "src": "img/galerie/luzko-v-chatce.webp",
+  "full": "",
+  "popis": "Lůžko v podkrovní chatce",
+  "kat": "ubyt",
+  "w": 900,
+  "h": 1200
+ },
+ {
+  "id": "web-louka-s-teepee-a-hristem",
+  "src": "img/galerie/louka-s-teepee-a-hristem.webp",
+  "full": "",
+  "popis": "Louka s teepee a dětským hřištěm",
+  "kat": "",
+  "w": 1200,
+  "h": 686
+ },
+ {
+  "id": "web-budova-se-sprchami",
+  "src": "img/galerie/budova-se-sprchami.webp",
+  "full": "",
+  "popis": "Nová budova se sprchami a toaletami",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-sprchy",
+  "src": "img/galerie/sprchy.webp",
+  "full": "",
+  "popis": "Sprchy",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-sprchove-kouty",
+  "src": "img/galerie/sprchove-kouty.webp",
+  "full": "",
+  "popis": "Sprchové kouty",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-toalety",
+  "src": "img/galerie/toalety.webp",
+  "full": "",
+  "popis": "Toalety",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-toalety-2",
+  "src": "img/galerie/toalety-2.webp",
+  "full": "",
+  "popis": "Toalety v novém sociálním zařízení",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-toalety-a-pisoary",
+  "src": "img/galerie/toalety-a-pisoary.webp",
+  "full": "",
+  "popis": "Toalety a pisoáry",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-umyvarna",
+  "src": "img/galerie/umyvarna.webp",
+  "full": "",
+  "popis": "Umývárna",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-parkoviste-a-recepce",
+  "src": "img/galerie/parkoviste-a-recepce.webp",
+  "full": "",
+  "popis": "Parkoviště u recepce",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ },
+ {
+  "id": "web-parkoviste",
+  "src": "img/galerie/parkoviste.webp",
+  "full": "",
+  "popis": "Parkoviště",
+  "kat": "",
+  "w": 1200,
+  "h": 900
+ }
+]
