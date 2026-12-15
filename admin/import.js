@@ -3,7 +3,7 @@
    Jednorázové převzetí 84 rezervací ubytování na rok 2027 (čísla VO/2026/…, vytvořené v roce 2026)
    ze starého rezervačního systému Plazaro. Data jsou přímo v tomto souboru – nic se nenahrává.
    Jedno tlačítko: rezervace se uloží jako potvrzené a nezaplacené s cenou z Plazara, původní číslo
-   zůstane v historii (jde podle něj hledat). Co by kolidovalo s existující rezervací, se přeskočí.
+   zůstane jako číslo rezervace. Co by kolidovalo s existující rezervací, se přeskočí.
    Co už je naimportované, se podruhé nevloží. Celý import jde vrátit jedním tlačítkem.
    Řádek: [původní číslo, jméno, příjezd, odjezd, místa, dospělí, děti, cena Kč, vytvořeno].
    ===================================================================== */
@@ -17,7 +17,7 @@ var vysl=null,bezi=false,BOX=null;
 function nazev(m){return window.KKR&&KKR.nazev?KKR.nazev(m):m}
 function stav(){
   var R=window.KKR,vse=R?R.vse().filter(function(r){return r.stav!=='zru'&&!r.ukazka}):[],uz={},obs={};
-  vse.forEach(function(r){if(r.puvodni)uz[r.puvodni]=1;(r.mista||[]).forEach(function(m){(obs[m]=obs[m]||[]).push(r)})});
+  vse.forEach(function(r){if(r.puvodni)uz[r.puvodni]=1;if(/^VO\//.test(r.cislo||''))uz[r.cislo]=1;(r.mista||[]).forEach(function(m){(obs[m]=obs[m]||[]).push(r)})});
   var ok=[],uzje=0,kol=[];
   DATA.forEach(function(d){if(uz[d[0]]){uzje++;return}
     var k=[];d[4].forEach(function(m){(obs[m]||[]).forEach(function(q){if(q.od<d[3]&&d[2]<q.do)k.push(nazev(m)+' – '+(q.cislo||'')+' '+(q.jmeno||''))})});
@@ -34,7 +34,7 @@ function view(box,o){
   function kresli(){var b=document.getElementById('kkimp')||BOX;if(!b)return;BOX=b;
     var S=stav(),I=importy(),ik=Object.keys(I).sort().reverse(),cel=DATA.reduce(function(s,d){return s+d[7]},0);
     var h='<section class="card"><h2>Import rezervací z Plazara</h2><p class="mut" style="margin:0 0 12px">Převezme '+DATA.length+' rezervací ubytování na rok 2027 vytvořených v roce 2026 ('+kc(cel)+'). Rezervace s víc chatkami se spojí do jedné. '+
-      'Uloží se jako potvrzené a nezaplacené s cenou z Plazara, původní číslo VO/2026/… zůstane v historii. Hostům nic nepřijde. Co by se kryjelo s existující rezervací, se přeskočí a co už je naimportované, se podruhé nevloží.</p>';
+      'Uloží se jako potvrzené a nezaplacené s cenou z Plazara, číslo rezervace zůstane stejné jako v Plazaru (VO/2026/…). Hostům nic nepřijde. Co by se kryjelo s existující rezervací, se přeskočí a co už je naimportované, se podruhé nevloží.</p>';
     h+='<p style="margin:0 0 12px">'+(S.ok.length?'<span class="badge">K importu: '+S.ok.length+' '+pl(S.ok.length,'rezervace','rezervace','rezervací')+' · '+kc(S.ok.reduce(function(s,d){return s+d[7]},0))+'</span> ':'')+
       (S.uz?'<span class="badge">Už v systému: '+S.uz+'</span> ':'')+(S.kol.length?'<span class="badge">Kolize (přeskočí se): '+S.kol.length+'</span>':'')+'</p>';
     if(S.kol.length)h+='<ul style="margin:0 0 12px;padding-left:18px;font-size:14px;color:var(--err)">'+S.kol.map(function(x){return '<li>'+esc(x[0][0]+' '+x[0][1])+': obsazeno – '+esc(x[1].join('; '))+'</li>'}).join('')+'</ul>';

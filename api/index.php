@@ -456,13 +456,19 @@ try {
       $k = kk_kolize($r['mista'], $od, $do);
       if ($k) kk_chyba('obsazeno', 409);
       if (!$ja && !empty($r['lode']) && kk_lode_chybi($r['lode'])) kk_chyba('vybavení', 409);
+      /* import ze starého systému (jen přihlášený správce): zachová původní číslo VO/2026/…, pokud ho už jiná rezervace nemá */
+      $pc = ($ja && ($ja['role'] ?? '') === 'admin' && !empty($r['puvodni']) && is_string($r['puvodni']) && preg_match('~^VO/\d{4}/\d{1,8}$~', $r['puvodni'])) ? $r['puvodni'] : '';
+      if ($pc !== '') { $s0 = $db->prepare("SELECT COUNT(*) FROM kk_rezervace WHERE cislo = ? AND smazano = 0"); $s0->execute([$pc]); if ((int) $s0->fetchColumn() > 0) $pc = ''; }
       $rada = (string) ($nast['rada'] ?? '') !== '' ? (string) $nast['rada'] : date('y');
       $c = (int) kk_kv('rez.cislo', 0);
       /* číslo rezervace je zároveň variabilní symbol – jen číslice; kontrola i proti starému tvaru R26-0231 */
       $s = $db->prepare("SELECT COUNT(*) FROM kk_rezervace WHERE cislo = ? OR cislo = ?");
-      do { $c++; $cislo = kk_cislo_nove($rada, $c); $s->execute([$cislo, 'R' . substr($cislo, 0, -4) . '-' . substr($cislo, -4)]); } while ((int) $s->fetchColumn() > 0);
-      kk_kv_uloz('rez.cislo', (string) $c, $ja ? $ja['jmeno'] : 'Web');
-      $r['id'] = 'r' . base_convert((string) kk_ms(), 10, 36) . $c;
+      if ($pc !== '') $cislo = $pc;
+      else {
+        do { $c++; $cislo = kk_cislo_nove($rada, $c); $s->execute([$cislo, 'R' . substr($cislo, 0, -4) . '-' . substr($cislo, -4)]); } while ((int) $s->fetchColumn() > 0);
+        kk_kv_uloz('rez.cislo', (string) $c, $ja ? $ja['jmeno'] : 'Web');
+      }
+      $r['id'] = 'r' . base_convert((string) kk_ms(), 10, 36) . ($pc !== '' ? substr(md5($pc), 0, 6) : $c);
       $r['cislo'] = $cislo;
       $r['vytvoreno'] = kk_ms();
       if (empty($r['stok'])) $r['stok'] = bin2hex(random_bytes(8));
