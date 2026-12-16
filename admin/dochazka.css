@@ -822,3 +822,6 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-vpo.prch{border-color:#f1d3a8;background:#fdf0de;color:#8f5208}
 .dh-vpo.prch:hover{background:#fbe3c2}
 .dh-col.ne .dh-vp .dh-vpn b{color:inherit}
+.dh-auzb{display:inline-flex;align-items:center;gap:4px;margin:6px 0 0;padding:6px 12px;min-height:34px;border:1.5px solid #2F6B4F;border-radius:999px;background:#EAF3EE;color:#2F6B4F;font:inherit;font-size:14px;font-weight:700;cursor:pointer;width:max-content}
+.dh-auzb:hover,.dh-auzb:focus-visible{background:#2F6B4F;color:#fff}
+.dh-vo label.f{display:block;margin:0 0 14px}

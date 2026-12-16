@@ -331,3 +331,6 @@ html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff
 .pk-zadf{display:flex;flex-direction:column;gap:14px}
 .pk-app .kka>div{justify-content:center}
 .pk-zadf[hidden],.pk-zad [hidden]{display:none}
+.pk-vpz{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:14px;font-weight:700}.pk-vpz small{font-weight:400;opacity:.75}
+.pk-vpz input{min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:16px;font-weight:400;background:#fff;user-select:text;-webkit-user-select:text}
+html[data-tema="tma"] .pk-vpz input{background:var(--card);color:#e8f1ec;border-color:var(--ln2)}

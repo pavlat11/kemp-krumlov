@@ -1425,7 +1425,7 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
           '<small class="'+st[1]+'">'+esc(st[0])+(z.odpoved&&z.stav!=='zruseno'?' – „'+esc(z.odpoved)+'“':'')+'</small></span>'+(z.stav==='ceka'?'<button type="button" class="ob-ic dh-avb" data-auzr="'+z.id+'">Stáhnout</button>':'')+'</li>'}).join('')+'</ul>':'')+
       '<div class="dh-am"><button type="button" class="ob-ic" data-am="-1" aria-label="Předchozí měsíc">‹</button><b>Odpracováno · '+MES[mo-1]+' '+y+'</b><button type="button" class="ob-ic" data-am="1" aria-label="Další měsíc"'+(akt?' disabled':'')+'>›</button>'+(d.profil?'<button type="button" class="ob-ic dh-avb" data-auzn>+ Chybějící směna</button>':'')+'</div>'+
       (d.smeny.length?'<ul class="dh-al">'+d.smeny.map(function(z){var poz=!z.odchod&&z.stav==='ok'?['probíhá','ok']:z.stav==='ke_kontrole'?[z.odchod?'odchod doplněn, čeká na schválení':'neukončeno – při příštím příchodu doplňte odchod','w']:z.rucne?['zapsáno vedoucím, čeká na schválení','w']:z.stav==='schvaleno'?['schváleno vedoucím','']:[z.zdroj==='profil'?'píchnuto z profilu':'',''];
-        return '<li'+dq(den(z.prichod)+' '+z.prichod.slice(0,10)+' '+cas(z.prichod)+' '+(z.odchod?cas(z.odchod):'')+' '+poz[0]+' odpracovano')+'><b>'+den(z.prichod)+'</b><span>'+cas(z.prichod)+' – '+(z.odchod?cas(z.odchod):z.stav==='ok'?'teď':'?')+(poz[0]?'<small class="'+poz[1]+'">'+esc(poz[0])+'</small>':'')+(ZCK[z.id]?'<small class="w">úprava na '+cas(ZCK[z.id].navrh.prichod)+' – '+(ZCK[z.id].navrh.odchod?cas(ZCK[z.id].navrh.odchod):'…')+' čeká na schválení</small>':smiUp(z)?'<small><button type="button" class="lnk" data-auz="'+z.id+'">Upravit čas</button></small>':'')+'</span><strong>'+(z.odchod||z.stav==='ok'?hm(z.min):'')+'</strong></li>'}).join('')+'</ul>':'<p class="ob-0"><span>V tomto měsíci žádné směny.</span></p>')+
+        return '<li'+dq(den(z.prichod)+' '+z.prichod.slice(0,10)+' '+cas(z.prichod)+' '+(z.odchod?cas(z.odchod):'')+' '+poz[0]+' odpracovano')+'><b>'+den(z.prichod)+'</b><span>'+cas(z.prichod)+' – '+(z.odchod?cas(z.odchod):z.stav==='ok'?'teď':'?')+(poz[0]?'<small class="'+poz[1]+'">'+esc(poz[0])+'</small>':'')+(ZCK[z.id]?'<small class="w">úprava na '+cas(ZCK[z.id].navrh.prichod)+' – '+(ZCK[z.id].navrh.odchod?cas(ZCK[z.id].navrh.odchod):'…')+' čeká na schválení</small>':smiUp(z)?'<button type="button" class="dh-auzb" data-auz="'+z.id+'">✎ Upravit čas</button>':'')+'</span><strong>'+(z.odchod||z.stav==='ok'?hm(z.min):'')+'</strong></li>'}).join('')+'</ul>':'<p class="ob-0"><span>V tomto měsíci žádné směny.</span></p>')+
       '<p class="ob-sum">'+(d.profil?'Píchat můžete tady nebo na recepci. Špatný čas opravíte přes Upravit čas – změna platí po schválení vedoucím.':'Píchá se na recepci. Chybu ve směně nahlaste vedoucímu nebo ji opravte na píchačce.')+'</p>';
     el.innerHTML=h;casObnov();if(window.KKD&&KKD.po)KKD.po();
     var chyb=function(t){var p=$('.dh-pperr',el);if(p){p.textContent=t;p.hidden=false}};
@@ -1441,7 +1441,7 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
       if(t.hasAttribute('data-auzn'))return appUprava(el,null,d);
       if(t.dataset.auzr)return potvrd('Stáhnout žádost o úpravu?','Záznam zůstane tak, jak je.','Stáhnout').then(function(ok){if(ok)post('doch_moje_zadost_zrus',{id:+t.dataset.auzr}).then(function(){APPH='Žádost stažena.';app(el)}).catch(function(x){chyb(x.message)})});
       var vym=function(body,nad,txt,ok){return potvrd(nad,txt,ok).then(function(a){if(a)post('doch_moje_vymena',body).then(function(r){APPH=r.hlaska;app(el)}).catch(function(x){chyb(x.message);var p=$('.dh-pperr',el);if(!p)el.insertAdjacentHTML('afterbegin','<p class="err-msg" role="alert">'+esc(x.message)+'</p>')})})};
-      if(t.dataset.avn){var pn=VS[+t.dataset.avn];return vym({akce:'nabidni',plan:+t.dataset.avn},'Nabídnout směnu k výměně?',(pn?vsT(pn)+'. ':'')+'Kolegové ji uvidí a kdo si ji vezme, tomu ji vedoucí jedním klikem přepíše. Do té doby je směna vaše.','Nabídnout')}
+      if(t.dataset.avn){var pn=VS[+t.dataset.avn];return appNabidka(el,+t.dataset.avn,pn?vsT(pn):'')}
       if(t.dataset.avx)return vym({akce:'zrus',id:+t.dataset.avx},'Stáhnout nabídku?','Směna zůstane vaše.','Stáhnout');
       if(t.dataset.avp){var vp=VN.filter(function(x){return x.id===+t.dataset.avp})[0];return vym({akce:'prevezmi',id:+t.dataset.avp},'Vzít si tuto směnu?',(vp?vsT(vp)+' od '+vp.jmeno+'. ':'')+'Vaše bude, až to schválí vedoucí.','Vezmu si ji')}
       if(t.dataset.avr)return vym({akce:'vrat',id:+t.dataset.avr},'Vrátit směnu?','Směna bude zase nabídnutá ostatním.','Vrátit');
@@ -1456,6 +1456,17 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
       pichni(t,{akce:a})};
   }).catch(function(x){el.innerHTML='<p class="ob-0"><span>'+esc(x.message)+'</span></p>'})}
 
+/* aplikace obsluhy: nabídnout směnu k výměně s volitelnou poznámkou pro kolegy */
+function appNabidka(el,plan,popis){var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-vo';dl.setAttribute('aria-labelledby','dhanv');
+  dl.innerHTML='<form method="dialog" novalidate><h2 id="dhanv">Nabídnout směnu k výměně?</h2><p class="mut">'+(popis?esc(popis)+'. ':'')+'Kolegové ji uvidí a kdo si ji vezme, tomu ji vedoucí jedním klikem přepíše. Do té doby je směna vaše.</p>'+
+    '<label class="f">Poznámka pro kolegy<input class="inp" name="pozn" maxlength="300" placeholder="nepovinné – např. proč měníte"></label><p class="err-msg" role="alert" hidden></p>'+
+    '<div class="dh-potb"><button type="button" class="btn gh" data-x>Zpět</button><button type="submit" class="btn pri">Nabídnout</button></div></form>';
+  document.body.appendChild(dl);var f=$('form',dl),er=$('.err-msg',dl),zav=function(){try{dl.close()}catch(e){}dl.remove()};
+  dl.addEventListener('click',function(e){if(e.target===dl)return zav();var t=e.target.closest('button');if(t&&t.hasAttribute('data-x'))zav()});
+  dl.addEventListener('cancel',function(e){e.preventDefault();zav()});
+  f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;var b=$('[type=submit]',dl);b.disabled=true;
+    post('doch_moje_vymena',{akce:'nabidni',plan:plan,pozn:f.pozn.value.trim()}).then(function(r){zav();APPH=r.hlaska;app(el)}).catch(function(x){b.disabled=false;er.textContent=x.message;er.hidden=false})});
+  dl.showModal();f.pozn.focus()}
 var vApl=function(){return document.documentElement.classList.contains('ob-on')};
 /* aplikace obsluhy: úprava vlastního příchodu / odchodu (z = záznam, null = chybějící směna) → žádost ke schválení */
 function appUprava(el,z,d){var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-vo';dl.setAttribute('aria-labelledby','dhauz');
