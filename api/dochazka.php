@@ -1678,7 +1678,9 @@ function kk_doch($A, $POST) {
     $zap = kk_doch_zapomenuta($ja['id']);
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), $ja['id']);
     $MZ = kk_doch_moje_zadosti($ja['id'], $nast);
-    kk_out(['zadosti' => $MZ['zadosti'], 'zadostDny' => KK_DOCH_ZADOST_DNY, 'vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
+    /* uzavřené měsíce (výplaty) v okně, kde jde žádat o úpravu – v nich se Upravit čas neukazuje */
+    $UZ = []; foreach (array_unique([$m, date('Y-m'), date('Y-m', strtotime('-' . KK_DOCH_ZADOST_DNY . ' days'))]) as $mm) if (kk_doch_uzavreno($mm . '-01')) $UZ[] = $mm;
+    kk_out(['uzavreno' => $UZ, 'zadosti' => $MZ['zadosti'], 'zadostDny' => KK_DOCH_ZADOST_DNY, 'vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
       'zapomenuto' => $zap && !kk_doch_otevrena($ja['id']) ? ['den' => substr($zap['prichod'], 0, 10), 'prichod' => kk_doch_hm($zap['prichod']), 'navrh' => ($pk = kk_doch_plan_k($ja['id'], $zap['prichod'])) ? substr($pk['do'], 11, 5) : null] : null, 'tyden' => $tyd, 'mesicMin' => $mes,
       'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null,
         /* pruh průběhu: uplynulo od příchodu a zbývá do konce směny z rozpisu */
