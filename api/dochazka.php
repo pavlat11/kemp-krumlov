@@ -974,6 +974,11 @@ function kk_doch_zadost_vyrid($id, $schvalit, $ja, $odpoved) {
   if (!$z) { $db->rollBack(); kk_chyba('Žádost neexistuje.', 404); }
   if ($z['stav'] !== 'ceka') { $db->rollBack(); kk_chyba('Žádost už je vyřízená.', 409); }
   $jm = kk_doch_jmena(); $kdo = $jm[$z['user_id']] ?? $z['user_id'];
+  /* vlastní žádost správce schvaluje jiný správce (když nějaký je); zamítnout / stáhnout ji smí sám */
+  if ($schvalit && $z['user_id'] === $ja['id']) {
+    $n = $db->prepare("SELECT COUNT(*) FROM kk_users WHERE role = 'admin' AND id <> ? AND (data IS NULL OR data NOT LIKE '%\"aktivni\":false%')"); $n->execute([$ja['id']]);
+    if ((int) $n->fetchColumn() > 0) { $db->rollBack(); kk_chyba('Vlastní žádost musí schválit jiný správce.', 403); }
+  }
   $ted = kk_doch_ted(); $zid = (int) $z['dochazka_id'];
   if ($schvalit) foreach ([$z['prichod'], $z['puv_prichod']] as $x) if ($u = kk_doch_uzavreno($x)) { $db->rollBack(); kk_chyba('Měsíc ' . kk_doch_mesic_txt($u['mesic']) . ' je uzavřený. Žádost zamítněte, nebo záznam opravte ručně s důvodem.', 423); }
   if ($schvalit) {
@@ -1580,6 +1585,17 @@ function kk_doch($A, $POST) {
     kk_doch_pichni($uid, $V, 'recepce');
 
   /* ---------- píchání z vlastního profilu (jen komu to správce povolil) ---------- */
+  /* ---------- úprava vlastního příchodu / odchodu z profilu → žádost ke schválení (jako na píchačce po PINu) ---------- */
+  case 'doch_moje_zadost':
+  case 'doch_moje_zadost_zrus':
+    if (!$POST) kk_chyba('POST', 405);
+    $ja = kk_musi();
+    $s = $db->prepare("SELECT eviduje_dochazku, pichani_profil FROM kk_users WHERE id = ?"); $s->execute([$ja['id']]); $x = $s->fetch();
+    if (!$x || !(int) $x['eviduje_dochazku'] || (!(int) $x['pichani_profil'] && $ja['role'] !== 'admin')) kk_chyba('Upravovat docházku ze svého účtu vám správce nepovolil. Opravu podejte na píchačce.', 403);
+    kk_limit('dochprofil:' . $ja['id'], 30, 600);
+    if ($A === 'doch_moje_zadost_zrus') { kk_doch_zadost_zrus($ja['id'], (int) ($V['id'] ?? 0)); kk_out(['ok' => true]); }
+    kk_out(['ok' => true, 'id' => kk_doch_zadost_podej($ja['id'], $V, 'profil')]);
+
   case 'doch_moje_pichni':
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_musi();
@@ -1661,7 +1677,8 @@ function kk_doch($A, $POST) {
     $pp = $db->prepare("SELECT pichani_profil OR (? AND eviduje_dochazku) FROM kk_users WHERE id = ?"); $pp->execute([$ja['role'] === 'admin' ? 1 : 0, $ja['id']]);
     $zap = kk_doch_zapomenuta($ja['id']);
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), $ja['id']);
-    kk_out(['vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
+    $MZ = kk_doch_moje_zadosti($ja['id'], $nast);
+    kk_out(['zadosti' => $MZ['zadosti'], 'zadostDny' => KK_DOCH_ZADOST_DNY, 'vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
       'zapomenuto' => $zap && !kk_doch_otevrena($ja['id']) ? ['den' => substr($zap['prichod'], 0, 10), 'prichod' => kk_doch_hm($zap['prichod']), 'navrh' => ($pk = kk_doch_plan_k($ja['id'], $zap['prichod'])) ? substr($pk['do'], 11, 5) : null] : null, 'tyden' => $tyd, 'mesicMin' => $mes,
       'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null] : null]);
 
