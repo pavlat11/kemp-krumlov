@@ -825,3 +825,11 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-auzb{display:inline-flex;align-items:center;gap:4px;margin:6px 0 0;padding:6px 12px;min-height:34px;border:1.5px solid #2F6B4F;border-radius:999px;background:#EAF3EE;color:#2F6B4F;font:inherit;font-size:14px;font-weight:700;cursor:pointer;width:max-content}
 .dh-auzb:hover,.dh-auzb:focus-visible{background:#2F6B4F;color:#fff}
 .dh-vo label.f{display:block;margin:0 0 14px}
+/* pruh průběhu běžící směny v Moje docházka */
+.dh-apr{flex-basis:100%;width:100%;margin-top:2px}
+.dh-apr .dh-aprb{height:8px;margin:0 0 6px;border-radius:99px}
+.dh-apr .dh-aprb i{border-radius:99px}
+.dh-aprt{display:flex!important;justify-content:space-between;gap:10px;font-size:13px!important;font-weight:500;color:var(--mut)}
+.dh-aprt b{color:var(--ink,#14201a);font-weight:700}
+.dh-aprt .w,.dh-aprt .w b{color:#A3501A}
+.dh-ted{flex-wrap:wrap}.dh-ted>span{display:inline-flex;align-items:center;gap:10px}

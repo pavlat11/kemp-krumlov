@@ -1397,10 +1397,21 @@ function potvrd(nadpis,text,ok){return new Promise(function(res){var dl=document
   dl.showModal();var a=$('[data-a]',dl);if(a)a.focus()})}
 
 /* píchání z vlastního profilu – jen když to správce u člověka povolil */
+/* pruh průběhu běžící směny (jako karty Dnes): uplynulo od příchodu, zbývá do konce směny z rozpisu; obnovuje se každých 30 s */
+var aprIn=function(t0,t1,kd){var n=Date.now(),up=(n-t0)/6e4;
+  if(t1==null)return '<div class="dh-aprt"><span>Uplynulo <b>'+dobaTxt(up)+'</b></span><span>bez směny v rozpisu</span></div>';
+  var zb=(t1-n)/6e4,po=Math.max(0,Math.min(100,Math.round((n-t0)/Math.max(1,t1-t0)*100)));
+  return '<span class="dh-vpb dh-aprb'+(zb<0?' w':'')+'" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+po+'" aria-label="Průběh směny"><i style="width:'+po+'%"></i></span>'+
+    '<div class="dh-aprt"><span>Uplynulo <b>'+dobaTxt(up)+'</b></span><span'+(zb<0?' class="w"':'')+'>'+(zb<0?'Přes čas <b>'+dobaTxt(-zb)+'</b>':'Zbývá <b>'+dobaTxt(zb)+'</b>')+(kd?' · konec '+esc(kd):'')+'</span></div>'};
+var aprTik=0;
+var aprHtml=function(t){if(!t||t.sek==null)return '';var n=Date.now(),t0=n-t.sek*1e3,t1=t.zbyva!=null?n+t.zbyva*1e3:null;
+  if(!aprTik)aprTik=setInterval(function(){var L=document.querySelectorAll('.dh-apr');if(!L.length){clearInterval(aprTik);aprTik=0;return}
+    [].forEach.call(L,function(x){x.innerHTML=aprIn(+x.dataset.t0,x.dataset.t1?+x.dataset.t1:null,x.dataset.kd)})},30000);
+  return '<div class="dh-apr" data-t0="'+t0+'"'+(t1!=null?' data-t1="'+t1+'" data-kd="'+esc(t.planDo||'')+'"':'')+'>'+aprIn(t0,t1,t.planDo)+'</div>'};
 function pichPanel(d){
   if(d.zapomenuto)return '<div class="dh-pp w"><b>Neukončená směna '+den(d.zapomenuto.den)+' od '+esc(d.zapomenuto.prichod)+'</b><span>Kdy jste ten den odešli? Čas půjde ke schválení vedoucímu a hned se píchne dnešní příchod.</span>'+
     '<div class="dh-zs"><label>Odchod<input class="inp" type="time" data-zt aria-label="Čas odchodu"'+(d.zapomenuto.navrh?' value="'+esc(d.zapomenuto.navrh)+'"':'')+'></label><button type="button" class="dh-pb pr" data-pp="zapomenuto">Uložit a píchnout příchod</button></div><p class="dh-pperr" role="alert" hidden></p></div>';
-  if(d.ted)return '<div class="dh-pp"><span class="dh-ppt"><i></i><span>V práci od <b>'+esc(d.ted.od)+'</b> · '+hm(d.ted.min)+'</span></span><button type="button" class="dh-pb od" data-pp="odchod">Odchod</button><p class="dh-pperr" role="alert" hidden></p></div>';
+  if(d.ted)return '<div class="dh-pp"><span class="dh-ppt"><i></i><span>V práci od <b>'+esc(d.ted.od)+'</b> · '+hm(d.ted.min)+'</span></span><button type="button" class="dh-pb od" data-pp="odchod">Odchod</button>'+aprHtml(d.ted)+'<p class="dh-pperr" role="alert" hidden></p></div>';
   return '<div class="dh-pp"><span class="dh-ppt"><i class="ne"></i>Nejste v práci</span><button type="button" class="dh-pb pr" data-pp="prichod">Příchod</button><p class="dh-pperr" role="alert" hidden></p></div>'}
 var dq=function(t){return ' data-q="'+esc(norm(t))+'"'};
 function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML='<p class="ob-sum">Načítám…</p>';
@@ -1412,7 +1423,7 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
     var odDne=(function(){var x=new Date();x.setDate(x.getDate()-(d.zadostDny||31));return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())})();
     var smiUp=function(z){return d.profil&&z.prichod.slice(0,10)>=odDne&&!(!z.odchod&&z.stav==='ok')};
     var ZST={ceka:['čeká na schválení','w'],schvaleno:['schváleno',''],zamitnuto:['zamítnuto','w'],zruseno:['staženo','']};
-    var h=(hl0?'<p class="dh-ahl" role="status">'+esc(hl0)+'</p>':'')+(d.profil?pichPanel(d):d.ted&&akt?'<div class="dh-ted"><i></i>Teď v práci od '+esc(d.ted.od)+' · '+hm(d.ted.min)+'</div>':'')+
+    var h=(hl0?'<p class="dh-ahl" role="status">'+esc(hl0)+'</p>':'')+(d.profil?pichPanel(d):d.ted&&akt?'<div class="dh-ted"><span><i></i>Teď v práci od '+esc(d.ted.od)+' · '+hm(d.ted.min)+'</span>'+aprHtml(d.ted)+'</div>':'')+
       '<div class="dh-as">'+(akt?'<div><small>Tento týden</small><b>'+hm(d.tyden)+'</b></div>':'')+'<div><small>'+MES[mo-1].replace(/^./,function(c){return c.toUpperCase()})+(akt?'':' '+y)+'</small><b>'+hm(d.mesicMin)+'</b></div></div>'+
       ((d.plan||[]).length?'<div class="dh-am"><b>Můj rozpis směn</b></div><ul class="dh-al dh-plist">'+d.plan.map(function(p){var vs=VS[p.id];return '<li'+dq((p.den===dn?'dnes ':'')+den(p.den)+' '+p.den+' '+p.od+' '+p.do+' '+(p.poznamka||'')+' smena rozpis'+(vs&&vs.vymena?' vymena':''))+(p.den===dn?' class="dn"':'')+'><b>'+(p.den===dn?'dnes':den(p.den))+'</b><span>'+p.od+' – '+p.do+(p.poznamka?'<small>'+esc(p.poznamka)+'</small>':'')+
         (vs&&vs.vymena?'<small class="w">'+(vs.vymena.stav==='prevzato'?'⇄ převezme '+esc(vs.vymena.komuJmeno)+' – čeká na vedoucího':'⇄ nabízíte k výměně')+' · <button type="button" class="lnk" data-avx="'+vs.vymena.id+'">stáhnout</button></small>':vs?'<small><button type="button" class="lnk" data-avn="'+p.id+'">⇄ Nabídnout k výměně</button></small>':'')+'</span><strong>'+hm(p.min)+'</strong></li>'}).join('')+'</ul>':'<div class="dh-am"><b>Můj rozpis směn</b></div><p class="ob-0"><span>Na příštích 14 dní nemáte naplánovanou směnu.</span></p>')+
