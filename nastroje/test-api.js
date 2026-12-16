@@ -96,7 +96,8 @@ function klient() {
     y = await obs('doch_profese', { profese: [{ id: '', nazev: 'CI', barva: '#000000' }] });
     over(y.kod === 403, 'obsluha nesmí měnit seznam profesí', y.d);
     y = await obs('doch_rozpis_tym');
-    over(y.kod === 200 && Array.isArray(y.d.smeny) && !JSON.stringify(y.d).includes('pozn'), 'obsluha vidí rozpis směn týmu jen ke čtení (bez poznámek)', y.d);
+    over(y.kod === 200 && Array.isArray(y.d.plan) && Array.isArray(y.d.lide) && !JSON.stringify(y.d).includes('pozn') && !JSON.stringify(y.d).includes('sazba'), 'obsluha vidí rozpis směn týmu jen ke čtení (bez poznámek a mezd)', y.d);
+    y = await obs('doch_rozpis_tym&dny=42&od=2000-01-01'); over(y.kod === 200 && y.d.od === y.d.dnes && y.d.dny === 42, 'rozpis týmu: datum mimo rozsah se nahradí dneškem', y.d);
     y = await anon('doch_rozpis_tym');
     over(y.kod === 401, 'rozpis týmu bez přihlášení nejde', y.d);
     y = await spr('doch_profese', { profese: P0.concat([{ id: '', nazev: 'CI plavčík', barva: '#123456' }]) });
@@ -225,6 +226,25 @@ function klient() {
     y = await spr('platby&co=vse'); over(!(y.d.platby || []).some(p => p.zdroj === 'demo') && !(y.d.faktury || []).some(f => f.demo), 'jen docházka – žádné zkušební platby ani faktury', null);
     y = await spr('zkusebni', { akce: 'doch_smaz' }); over(y.kod === 200 && y.d.lidi === 24, 'zkušební docházka smazána', y.d);
     y = await spr('zkusebni', { akce: 'stav' }); over(y.kod === 200 && y.d.dochazka === false, 'žádní zkušební lidé nezůstali', y.d);
+  }
+
+  console.log('== Docházka – žádost o povolení zařízení s píchačkou');
+  {
+    const zad = klient(), zad2 = klient();
+    let y = await zad('doch_zar_zadost', { nazev: '', kdo: '' }); over(y.kod === 400, 'žádost bez názvu zařízení nejde', y.d);
+    y = await zad('doch_zar_zadost', { nazev: 'CI mobil', kdo: 'CI <b>tester</b>' }); over(y.kod === 200, 'žádost o povolení zařízení se pošle bez přihlášení', y.d);
+    y = await zad('doch_kiosk'); over(y.kod === 200 && y.d.zarizeni === false && y.d.zadost && y.d.zadost.stav === 'ceka', 'píchačka ukáže, že žádost čeká', y.d);
+    y = await zad('doch_zar_zadost', { nazev: 'CI mobil' }); over(y.kod === 409, 'druhá žádost ze stejného zařízení se odmítne', y.d);
+    y = await spr('doch_kontrola'); const zz = (y.d.zarZadosti || []).filter(z => z.nazev === 'CI mobil');
+    over(zz.length === 1 && zz[0].kdo === 'CI <b>tester</b>', 'správce vidí čekající žádost', y.d.zarZadosti);
+    y = await spr('doch_pocet'); over(y.kod === 200 && y.d.pocet >= 1, 'žádost se počítá do odznaku Ke schválení', y.d);
+    y = await obs('doch_zar_vyrid', { id: zz[0] && zz[0].id, povolit: true }); over(y.kod === 403, 'obsluha žádost nepovolí', y.d);
+    y = await spr('doch_zar_vyrid', { id: zz[0] && zz[0].id, povolit: true }); over(y.kod === 200, 'správce žádost povolí', y.d);
+    y = await zad('doch_kiosk'); over(y.kod === 200 && y.d.zarizeni === true, 'po povolení píchačka na zařízení funguje', y.d);
+    y = await zad2('doch_zar_zadost', { nazev: 'CI cizí' }); const y2 = await spr('doch_kontrola'); const z2 = (y2.d.zarZadosti || []).filter(z => z.nazev === 'CI cizí')[0];
+    y = await spr('doch_zar_vyrid', { id: z2 && z2.id, povolit: false }); over(y.kod === 200, 'správce žádost zamítne', y.d);
+    y = await zad2('doch_kiosk'); over(y.d.zarizeni === false && y.d.zadost && y.d.zadost.stav === 'zamitnuto', 'zamítnuté zařízení píchačku neotevře a ukáže zamítnutí', y.d);
+    y = await spr('doch_nast'); for (const z of (y.d.zarizeni || []).filter(z => z.nazev === 'CI mobil')) await spr('doch_zarizeni_smaz', { id: z.id });
   }
 
   console.log('== Docházka – úpravy z píchačky jen jako žádost, schvaluje správce');
