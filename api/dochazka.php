@@ -346,7 +346,7 @@ function kk_doch_lide($jenEvid = true) {
     $akt = !isset($d['aktivni']) || $d['aktivni'] !== false;
     if ($jenEvid && (!(int) $u['eviduje_dochazku'] || !$akt)) continue;
     $o[$u['id']] = ['id' => $u['id'], 'jmeno' => $u['jmeno'], 'aktivni' => $akt, 'eviduje' => (bool) (int) $u['eviduje_dochazku'],
-      'uvazek' => $u['uvazek'] ?: '', 'sazba' => $u['sazba'] !== null ? (float) $u['sazba'] : null, 'foto' => $u['foto'] ?: '', 'maPin' => (bool) $u['pin_hash'], 'pinVidet' => (bool) $u['pin_hash'] && (bool) $u['pin_sifra'], 'profil' => (bool) (int) $u['pichani_profil'],
+      'uvazek' => $u['uvazek'] ?: '', 'sazba' => $u['sazba'] !== null ? (float) $u['sazba'] : null, 'foto' => $u['foto'] ?: '', 'maPin' => (bool) $u['pin_hash'], 'pinVidet' => (bool) $u['pin_hash'] && (bool) $u['pin_sifra'], 'profil' => (bool) (int) $u['pichani_profil'] || ($u['role'] === 'admin' && (int) $u['eviduje_dochazku']), 'role' => $u['role'],
       'email' => (string) $u['email'], 'upozorneni' => $u['upozorneni'] ?: 'email'];
   }
   return $o;
@@ -1518,7 +1518,8 @@ function kk_doch($A, $POST) {
     if (!$POST) kk_chyba('POST', 405);
     $ja = kk_musi();
     $s = $db->prepare("SELECT eviduje_dochazku, pichani_profil FROM kk_users WHERE id = ?"); $s->execute([$ja['id']]); $x = $s->fetch();
-    if (!$x || !(int) $x['eviduje_dochazku'] || !(int) $x['pichani_profil']) kk_chyba('Píchat ze svého profilu vám správce nepovolil. Píchejte na recepci.', 403);
+    /* správce nepotřebuje povolení – smí ze svého účtu vždy, když eviduje docházku */
+    if (!$x || !(int) $x['eviduje_dochazku'] || (!(int) $x['pichani_profil'] && $ja['role'] !== 'admin')) kk_chyba('Píchat ze svého profilu vám správce nepovolil. Píchejte na recepci.', 403);
     kk_limit('dochprofil:' . $ja['id'], 30, 600);
     kk_doch_pichni($ja['id'], $V, 'profil');
 
@@ -1573,7 +1574,7 @@ function kk_doch($A, $POST) {
     $po = date('Y-m-d 00:00:00', strtotime('monday this week')); $tyd = 0;
     foreach (kk_doch_radky($po, date('Y-m-d H:i:s', strtotime('+7 days', strtotime($po))), $ja['id']) as $r) if (kk_doch_pocita($r)) $tyd += kk_doch_minuty($r, $nast);
     $o = kk_doch_otevrena($ja['id']);
-    $pp = $db->prepare("SELECT pichani_profil FROM kk_users WHERE id = ?"); $pp->execute([$ja['id']]);
+    $pp = $db->prepare("SELECT pichani_profil OR (? AND eviduje_dochazku) FROM kk_users WHERE id = ?"); $pp->execute([$ja['role'] === 'admin' ? 1 : 0, $ja['id']]);
     $zap = kk_doch_zapomenuta($ja['id']);
     $plan = kk_doch_plan(date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), $ja['id']);
     kk_out(['vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],

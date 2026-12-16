@@ -1354,7 +1354,8 @@ function uzivatel(u0,api,hotovo){A=api||A;
     var foto=function(){return '<div class="dh-foto">'+avatar(u,'dh-av xl')+'<div class="row"><label class="btn sm gh">Nahrát fotku<input type="file" accept="image/*" hidden data-foto></label>'+(u.foto?'<button type="button" class="btn sm gh" data-fx>Odebrat</button>':'')+'</div></div>'};
     dl.innerHTML='<form method="dialog" novalidate><h2 id="dhut">Docházka – '+esc(u.jmeno)+'</h2><div class="grid" style="gap:14px"><div id="dhf">'+foto()+'</div>'+
       '<label class="sw"><input type="checkbox" name="ev"'+(u.eviduje?' checked':'')+'><span aria-hidden="true"></span>Eviduje docházku (ukáže se na píchačce)</label>'+
-      '<label class="sw"><input type="checkbox" name="pf"'+(u.profil?' checked':'')+'><span aria-hidden="true"></span><i class="dh-swt">Smí zaznamenat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci obsluhy i v administraci (Moje docházka).</small></i></label>'+
+      /* správce smí ze svého účtu vždy (když eviduje) – přepínač u něj nemá smysl */
+      (u.role==='admin'?'<p class="mut dh-uzk">Správce může příchod a odchod zaznamenat i ze svého účtu (Moje docházka), stačí, když eviduje docházku.</p>':'<label class="sw"><input type="checkbox" name="pf"'+(u.profil?' checked':'')+'><span aria-hidden="true"></span><i class="dh-swt">Smí zaznamenat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci obsluhy i v administraci (Moje docházka).</small></i></label>')+
       '<div class="dh-2c"><label class="f">Typ úvazku<select class="inp" name="uv"><option value="">—</option>'+['DPP','DPČ','HPP','OSVČ'].map(function(x){return '<option'+(u.uvazek===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'+
       '<label class="f">Hodinová sazba (Kč/h)<input class="inp" name="sz" inputmode="decimal" placeholder="nepovinné" value="'+(u.sazba!=null?esc(String(u.sazba).replace('.',',')):'')+'"></label></div>'+
       '<div class="dh-2c"><label class="f">Upozornění na změny rozpisu<select class="inp" name="upo">'+Object.keys(KANAL).map(function(k){return '<option value="'+k+'"'+((u.upozorneni||'email')===k?' selected':'')+'>'+KANAL[k].replace(/^./,function(c){return c.toUpperCase()})+'</option>'}).join('')+'</select></label></div>'+
@@ -1378,7 +1379,7 @@ function uzivatel(u0,api,hotovo){A=api||A;
       if(t.hasAttribute('data-pin'))(u.maPin?A.ptej('Vygenerovat nový PIN?\n\nStarý PIN přestane platit.',{ok:'Vygenerovat'}):Promise.resolve(true)).then(function(ok){if(!ok)return;
         post('doch_pin',{id:u.id}).then(function(r){u.maPin=true;zm=true;$('#dhpn',dl).innerHTML='<div class="dh-pinok"><b>Nový PIN: '+esc(r.pin.split('').join(' '))+'</b><span>Předejte ho: '+esc(u.jmeno)+'. Později ho najdete přes Zobrazit PIN.</span></div>'}).catch(function(x){er.textContent=x.message;er.hidden=false})})});
     f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;
-      post('doch_uziv_uloz',{id:u.id,eviduje:f.ev.checked,profil:f.pf.checked,uvazek:f.uv.value,sazba:f.sz.value.trim(),upozorneni:f.upo.value}).then(function(){zm=true;A.toast('Uloženo.');zav()}).catch(function(x){er.textContent=x.message;er.hidden=false})});
+      post('doch_uziv_uloz',{id:u.id,eviduje:f.ev.checked,profil:!!(f.pf&&f.pf.checked),uvazek:f.uv.value,sazba:f.sz.value.trim(),upozorneni:f.upo.value}).then(function(){zm=true;A.toast('Uloženo.');zav()}).catch(function(x){er.textContent=x.message;er.hidden=false})});
     dl.addEventListener('cancel',function(e){e.preventDefault();zav()});dl.showModal();f.ev.focus()}).catch(function(x){A&&A.toast(x.message,1)})}
 
 /* ---------------- APLIKACE OBSLUHY: moje docházka ---------------- */
