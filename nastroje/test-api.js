@@ -486,6 +486,8 @@ function klient() {
     over(y.kod === 200 && y.d.uzaverka.stav === 'uzavreno' && (y.d.uzaverka.souhrn || []).some(x => x.uid === U && x.min === 510), 'správce uzavře měsíc, souhrn hodin se uloží', y.d);
     y = await spr('doch_mesic&mesic=' + M);
     over(y.kod === 200 && y.d.uzaverka && y.d.uzaverka.stav === 'uzavreno', 'Měsíc ukazuje uzávěrku', y.d.uzaverka);
+    y = await spr('doch_moje&mesic=' + M);
+    over(y.kod === 200 && (y.d.uzavreno || []).includes(M), 'Moje docházka ví o uzavřeném měsíci (Upravit čas se neukáže)', y.d.uzavreno);
     y = await spr('doch_uloz', { id, prichod: M + '-10 07:30', odchod: M + '-10 16:30', pauzy: [] });
     over(y.kod === 423, 'změna v uzavřeném měsíci bez důvodu se odmítne', y.d);
     y = await spr('doch_smaz', { id });
