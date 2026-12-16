@@ -830,6 +830,9 @@ try {
       kk_verejna_cache_obnov(true);
       kk_out(['ok' => true, 'rezervaci' => $n, 'lidi' => $lidi]);
     }
+    /* jen docházka (Nastavení → Import → Zkušební data jen pro docházku): rezervace, platby a faktury zůstanou */
+    if ($akce === 'doch_vloz') { $smen = kk_doch_demo_vloz($ja); kk_out(['ok' => true, 'lidi' => count(KK_DOCH_DEMO), 'smen' => $smen]); }
+    if ($akce === 'doch_smaz') { $lidi = kk_doch_demo_je() ? count(KK_DOCH_DEMO) : 0; kk_doch_demo_smaz(); kk_out(['ok' => true, 'lidi' => $lidi]); }
     if ($akce !== 'vloz') kk_chyba('Neznámá akce.');
     $pl = kk_platby_zkusebni_vloz($ja['jmeno']);
     $smen = kk_doch_demo_vloz($ja);
