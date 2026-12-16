@@ -296,6 +296,55 @@ function klient() {
     over(y.kod === 200 && !y.d.mfa, 'po vypnutí stačí heslo', y.d);
   }
 
+  console.log('== Bezpečnost (audit 15. 12. 2026)');
+  {
+    /* účet bez práv: nula */
+    let y = await spr('uziv_pridej', { login: 'ci-nula', jmeno: 'CI Nula', heslo: 'CiNula12345', role: 'obsluha', prava: { upravit: 0, galerie: 0, seo: 0, pela_upravit: 0, pela_galerie: 0, pela_seo: 0, ubytovani: 0, pujcovna: 0, doprava: 0, rez_nastaveni: 0, rezervace: 0, cenik: 0, nastaveni: 0, zaznam: 0, kalkulace: 0, dochazka: 0, platby: 0 } });
+    const nulaId = y.d.id;
+    const nula = klient(); await nula('login', { login: 'ci-nula', heslo: 'CiNula12345' });
+    /* K1: HTML v textech webu – zůstane jen formátování */
+    y = await spr('data'); const texty0 = (y.d.data || {}).texty || null;
+    y = await spr('kv', { klic: 'texty', hodnota: JSON.stringify({ 'ci.test': 'A <b onclick="x()">b</b><img src=x onerror=alert(1)><script>alert(2)</script>' }) });
+    y = await anon('data');
+    const tx = JSON.parse(((y.d.data || {}).texty) || '{}')['ci.test'] || '';
+    over(tx === 'A <b>b</b>', 'K1: text webu bez skriptu a obsluhy událostí', tx);
+    y = await spr('kv', { klic: 'ikony', hodnota: JSON.stringify({ k: { n: 'tent', s: '<path d="M1 2"/><script>alert(1)</script><image href="x" onerror="alert(1)"/>' } }) });
+    y = await anon('data');
+    over((JSON.parse(((y.d.data || {}).ikony) || '{}').k || {}).s === '<path d="M1 2"/>', 'K1: ikona jen jako tvary SVG', (y.d.data || {}).ikony);
+    await spr('kv', { klic: 'texty', hodnota: texty0 });
+    await spr('kv', { klic: 'ikony', hodnota: null });
+    /* V1: e-mail hostovi jen s právem */
+    y = await nula('mail', { id: A.id, druh: 'pripominka', znovu: 1, predmet: 'x', html: '<p>x</p>', text: 'x' });
+    over(y.kod === 403, 'V1: účet bez práv nepošle e-mail hostovi', y.d);
+    /* S1: účet bez práv nevidí údaje hostů ani e-maily kolegů */
+    y = await nula('data');
+    const rz = JSON.parse((y.d.data || {}).rezervace || '[]'), uz = JSON.parse((y.d.data || {}).uzivatele || '[]');
+    over(y.kod === 200 && rz.length && rz.every(r => !r.jmeno && !r.telefon && !r.email), 'S1: bez práv jen obsazenost, bez jmen a kontaktů', rz[0]);
+    over(uz.filter(u => u.id !== nulaId).every(u => !('email' in u) && !('login' in u)), 'S1: bez práva Uživatelé jen jména kolegů', uz[0]);
+    /* S3: záznam akcí podepíše server */
+    y = await nula('hist', { polozky: [{ kdy: Date.now(), co: 'Test', popis: 'ci-padelek', kdo: 'Správce' }] });
+    y = await spr('data');
+    const h = JSON.parse((y.d.data || {}).historie || '[]').filter(z => z.popis === 'ci-padelek')[0] || {};
+    over(h.kdo === 'CI Nula', 'S3: jméno v záznamu akcí určí server', h);
+    /* S6: číslo účtu pro zálohy mění jen správce */
+    await spr('uziv_uprav', { id: nulaId, zmena: { prava: { rez_nastaveni: 1 } } });
+    y = await nula('data'); const rn = JSON.parse((y.d.data || {})['rez.nast'] || '{}');
+    rn.zaloha = Object.assign({}, rn.zaloha || {}, { ucet: '2900000000/2010' });
+    y = await nula('kv', { klic: 'rez.nast', hodnota: JSON.stringify(rn) });
+    over(y.kod === 403, 'S6: účet pro zálohy nezmění ne-správce', y.d);
+    /* V2: druhá část pobytu za 0 Kč jen se stejnými místy a osobami */
+    const S = n => `${rok}-08-${String(10 + n).padStart(2, '0')}`;
+    y = await anon('rez_nova', { r: Object.assign({}, host, { od: S(0), do: S(1), dalsi: { stan: 1 }, casti: [[S(0), S(1)], [S(2), S(3)]] }) });
+    const p1 = y.d.r; if (p1) ids.push(p1.id);
+    y = await anon('rez_nova', { r: Object.assign({}, host, { od: S(2), do: S(3), mista: ['chatka-18', 'chatka-19'], osoby: { dosp: 8 }, spoj: p1 && p1.id, cena: 0 }) });
+    if (y.d.r) ids.push(y.d.r.id);
+    over(y.kod === 200 && y.d.r.cena > 0 && !y.d.r.spoj, 'V2: jiná místa ve druhé části se platí podle ceníku', y.d.r);
+    y = await anon('rez_nova', { r: Object.assign({}, host, { od: S(2), do: S(3), dalsi: { stan: 1 }, spoj: p1 && p1.id, cena: 0 }) });
+    if (y.d.r) ids.push(y.d.r.id);
+    over(y.kod === 200 && y.d.r.cena === 0 && y.d.r.spoj === p1.id, 'V2: stejná druhá část zůstane v ceně první', y.d.r);
+    await spr('uziv_smaz', { id: nulaId });
+  }
+
   await uklid(uid);
   console.log(`\n${ok} v pořádku, ${chyb} chyb`);
   process.exit(chyb ? 1 : 0);

@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # akce v GitHub Actions jsou připnuté na otisk commitu – Dependabot hlídá nové verze (audit N5)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

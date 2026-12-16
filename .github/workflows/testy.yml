@@ -27,14 +27,14 @@ jobs:
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
           extensions: pdo_mysql, mbstring, gd
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
 
@@ -58,6 +58,10 @@ jobs:
           ADMIN_EMAIL=ci@example.test
           ADMIN_PASSWORD=CiSpravce123
           CRON_KEY=ci
+          # povinné 2FA správce a kód z e-mailu při nastavení 2FA ověřuje zvláštní test (e-maily v CI nikam nejdou)
+          MFA_SPRAVCE=0
+          MFA_EMAIL_KOD=0
+          PELA_PROXY_KEY=ci-pela-proxy-klic-0123456789
           EOF
           sed -i 's/^ *//' "$RUNNER_TEMP/.env"
           KK_ENV="$RUNNER_TEMP/.env" nohup php -d sendmail_path=/bin/true -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/php.log" 2>&1 &

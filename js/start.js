@@ -158,6 +158,10 @@ function pozadi(el){
   if(c&&O[c]&&URLY[c]){el.__kkbo=c;el.style.backgroundImage='url("'+URLY[c]+'")'}
   el.__kkb=el.style.backgroundImage;
 }
+/* ikona z administrace: jen tvary SVG (path, circle …) s geometrickými atributy, nic jiného (stejně čistí server) */
+var SVGT={path:1,circle:1,ellipse:1,line:1,polyline:1,polygon:1,rect:1},SVGA=/^(d|cx|cy|r|rx|ry|x|y|x1|y1|x2|y2|width|height|points|transform|stroke-width|fill|stroke|opacity)$/;
+function svgCisty(s){var t=document.createElement('template');t.innerHTML='<svg xmlns="http://www.w3.org/2000/svg">'+String(s||'')+'</svg>';var g=t.content.firstChild,o='';
+  if(g)[].forEach.call(g.children,function(c){var n=c.tagName.toLowerCase();if(!SVGT[n])return;o+='<'+n;[].forEach.call(c.attributes,function(a){if(SVGA.test(a.name)&&/^[0-9a-zA-Z .,\-#%()]*$/.test(a.value))o+=' '+a.name+'="'+a.value+'"'});o+='/>'});return o}
 function ikona(svg){
   if(svg.__kkl!==undefined&&svg.innerHTML===svg.__kkl)return;
   if(!jeIkona(svg))return;
@@ -166,7 +170,7 @@ function ikona(svg){
   if(z&&z.s){
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
     if(!svg.getAttribute('stroke-width'))svg.setAttribute('stroke-width','2');
-    svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.innerHTML=z.s;
+    svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.innerHTML=svgCisty(z.s);
   }
   svg.__kkl=svg.innerHTML;
 }
@@ -236,7 +240,7 @@ window.KKP={
   },
   nastavIkonu:function(k,z){if(z)I[k]=z;else delete I[k];
     [].forEach.call(document.getElementsByTagName('svg'),function(s){if(s.__kkpuv==null||klicIkony(s)!==k)return;
-      if(z){s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');if(!s.getAttribute('stroke-width'))s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.innerHTML=z.s}
+      if(z){s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');if(!s.getAttribute('stroke-width'))s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.innerHTML=svgCisty(z.s)}
       else{s.innerHTML=s.__kkpuv;if(s.__kkvb)s.setAttribute('viewBox',s.__kkvb)}
       s.__kkl=s.innerHTML})},
   puvodniIkona:function(svg){return svg.__kkpuv!=null?svg.__kkpuv:svg.innerHTML},

@@ -88,21 +88,25 @@ var K=[
  ['bezpecnost','Přihlášení a bezpečnost','Odhlášení, dvoufázové ověření, PINy, píchačka',function(){return ''+
   '<ul class="np-ul">'+
    '<li><b>Odhlášení po 12 hodinách.</b> Přihlášení do administrace platí nejvýš 12 hodin, pak se musíte přihlásit znovu. Zavřením prohlížeče se odhlásíte také.</li>'+
-   '<li><b>Ochrana proti hádání hesla.</b> Po 10 pokusech o přihlášení z jednoho připojení během 15 minut se přihlašování na zbytek té čtvrthodiny zablokuje.</li>'+
-   '<li><b>Dvoufázové ověření.</b> Správce může komukoli zapnout, že se k heslu přidává i kód z aplikace v telefonu – viz kapitola Dvoufázové ověření.</li>'+
+   '<li><b>Změna hesla odhlásí ostatní zařízení.</b> Kdo si změní heslo (nebo mu ho změní správce), zůstane přihlášený jen tam, kde heslo měnil – všude jinde se odhlásí.</li>'+
+   '<li><b>Ochrana proti hádání hesla.</b> Počítají se jen <b>špatné</b> pokusy: po 10 za 15 minut z jednoho připojení, nebo na jeden účet, se přihlašování na zbytek té čtvrthodiny zablokuje. Správná přihlášení se nepočítají, takže víc lidí na recepci se nezablokuje.</li>'+
+   '<li><b>Dvoufázové ověření.</b> Pro <b>správce je povinné</b>; ostatním ho správce může zapnout – viz kapitola Dvoufázové ověření.</li>'+
+   '<li><b>Citlivé změny hlásí e-mail.</b> Číslo účtu pro zálohy a e-mail kempu smí měnit jen správce a každá změna přijde všem správcům e-mailem. Fakturu jde poslat jen na e-mail hosta; jinam ji pošle správce.</li>'+
+   '<li><b>Vlastní docházka.</b> Vedoucí s právem Docházka si vlastní směny zapíše jen „ke schválení“ – schvaluje je správce.</li>'+
    '<li><b>Práva hlídá server.</b> Co kdo smí (sekce, souhrny, docházka), nastavíte v <b>Uživatelé</b>. Bez práva se člověk do sekce nedostane ani přímým odkazem.</li>'+
    '<li><b>Píchačka jen na povolených zařízeních.</b> Píchačku na recepci musí na daném tabletu či počítači jednou odemknout správce. Seznam povolených zařízení je v Nastavení → Docházka, kde je jde i zrušit.</li>'+
-   '<li><b>PIN.</b> Pětkrát špatný PIN zablokuje zadávání pro toho člověka na 5 minut. PINy jsou v databázi zašifrované; správce je smí zobrazit, ale ze zálohy je nikdo nepřečte.</li>'+
+   '<li><b>PIN.</b> Pětkrát špatný PIN zablokuje zadávání pro toho člověka na 5 minut. Když se to stane <b>potřetí za den</b>, PIN se zamkne na 24 hodin a správcům přijde e-mail – odemknete ho nastavením nového PINu. PINy jsou v databázi zašifrované; správce je smí zobrazit, ale ze zálohy je nikdo nepřečte.</li>'+
+   '<li><b>Texty webu.</b> V textech webu se uloží jen základní formátování (tučně, kurzíva, zalomení řádku). Kód, skripty ani odkazy do textu vložit nejde – server je při uložení vyřadí.</li>'+
   '</ul>'+
   '<div class="np-go">'+jdi('uzivatele','Uživatelé')+'</div>'}],
 
  ['dvoufazove','Dvoufázové ověření','Kód z telefonu navíc k heslu – zapíná správce',function(){return ''+
-  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. Je to <b>volitelné</b> a <b>rozhoduje o něm jen správce</b> – u každého uživatele zvlášť. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
+  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. Pro účty <b>správců je povinné</b>; ostatním ho <b>zapíná jen správce</b> – u každého uživatele zvlášť. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
   '<h3>Zapnutí a vypnutí (správce)</h3>'+
   '<ol class="np-ol">'+
    '<li>V <b>Uživatelé</b> klikněte u člověka na <b>Upravit</b>.</li>'+
    '<li>V části <b>Dvoufázové ověření</b> zapněte <b>Vyžadovat kód z telefonu</b> a uložte.</li>'+
-   '<li>Při <b>příštím přihlášení</b> si ho uživatel sám nastaví: po hesle naskenuje QR kód do aplikace <b>Google Authenticator</b> nebo <b>Microsoft Authenticator</b>, opíše první kód a dostane <b>10 záložních kódů</b>. Bez nastavení se dovnitř nedostane.</li>'+
+   '<li>Při <b>příštím přihlášení</b> si ho uživatel sám nastaví: po hesle mu přijde <b>kód na e-mail</b> jeho účtu (tím se ověří, že telefon páruje opravdu on), naskenuje QR kód do aplikace <b>Google Authenticator</b> nebo <b>Microsoft Authenticator</b>, opíše oba kódy a dostane <b>10 záložních kódů</b>. Bez nastavení se dovnitř nedostane. Účet bez e-mailu kód z e-mailu nedostává – doplňte lidem e-mail v Uživatelé.</li>'+
   '</ol>'+
   '<p>Vypnutí: stejné místo, přepínač vypněte. Tím se smaže i spárovaný telefon a záložní kódy. Uživatel sám ověření vypnout nemůže.</p>'+
   '<p>V seznamu <b>Uživatelé</b> je u jména štítek <b>2FA</b> (nastaveno) nebo <b>2FA čeká</b> (zapnuto, ale ještě se nepřihlásil a nenastavil si ho).</p>'+
@@ -217,7 +221,10 @@ var K=[
   '<p>Tato část je jen pro toho, kdo spravuje hosting. Běžně ji nepotřebujete.</p>'+
   '<ul class="np-ul">'+
    '<li><b>Adresa webu PE-LA pro kontrolu</b>: výchozí je <code>https://www.pe-la.cz/</code>. Jinou (např. dočasnou adresu hostingu) nastavíte v <code>.env</code> jako <code>PELA_URL=…</code>. Web PE-LA bere data z adresy v secretu <code>KEMP_URL</code> svého repozitáře – když kontrola hlásí, že si data nestáhl, je chyba většinou tam.</li>'+
-   '<li><b>Cron na WEDOSu</b> (Webhosting → Cron úlohy): spouštět <b>každou hodinu</b> adresu<br><code>'+esc(api())+'?a=cron&amp;klic=…&amp;hned=1</code><br>Místo tří teček patří hodnota <code>CRON_KEY</code> ze souboru <code>.env</code> na hostingu (ve složce private). Bez správného klíče server odpoví „Špatný klíč“.</li>'+
+   '<li><b>Cron na WEDOSu</b> (Webhosting → Cron úlohy): spouštět <b>každou hodinu</b> adresu<br><code>'+esc(api())+'?a=cron&amp;klic=…&amp;hned=1</code><br>Místo tří teček patří hodnota <code>CRON_KEY</code> ze souboru <code>.env</code> na hostingu (ve složce private). Bez správného klíče server odpoví „Špatný klíč“. Když je <code>CRON_KEY</code> vyplněný, úlohy bez klíče spustí jen přihlášená administrace – cron na WEDOSu proto opravdu nastavte.</li>'+
+   '<li><b>Web PE-LA</b> posílá rezervace přes svůj průchod <code>/rez/</code>. Kemp mu věří adresu hosta (kvůli limitům) jen se sdíleným klíčem: <code>PELA_PROXY_KEY</code> v <code>.env</code> kempu a stejná hodnota v secretu <code>PELA_PROXY_KEY</code> repozitáře pela. Secret <code>KEMP_URL</code> v pela má začínat <code>https://</code>.</li>'+
+   '<li><b>Šifrování záloh</b>: na svém počítači spusťte <code>bash nastroje/zaloha-klic.sh</code>, vypsaný řádek <code>ZALOHA_VEREJNY_KLIC=…</code> dejte do <code>.env</code> a soubor <code>zaloha-soukromy.pem</code> si bezpečně uložte mimo server. Zálohy pak mají příponu <code>.enc</code>; otevřete je příkazem <code>php nastroje/zaloha-rozsifruj.php soubor.enc zaloha-soukromy.pem</code>. Aspoň jednou týdně si zálohu stáhněte mimo hosting.</li>'+
+   '<li><b>Bezpečnostní hlavičky</b> (CSP a další) jsou v <code>.htaccess</code>. Otisky vložených skriptů do něj při každém nasazení zapíše <code>nastroje/csp.js</code> – ručně ho neupravujte.</li>'+
    '<li><b>Zálohy</b> se ukládají do <code>private/zalohy</code> vedle složky www. Složka musí být zapisovatelná; když není, ukáže se chyba v Nastavení → Záloha a úlohy.</li>'+
    '<li><b>Dvoufázové ověření</b> – klíče z autentikačních aplikací jsou v databázi zašifrované klíčem odvozeným z <code>APP_KEY</code>, <code>DB_PASSWORD</code> a <code>DB_DATABASE</code> v <code>.env</code>. Když se některá z těchto hodnot změní, kódy z aplikací přestanou sedět (záložní kódy fungují dál) a správce musí lidem v Uživatelé → Upravit dát „Nový telefon – nastavit znovu“. Kdyby se jediný správce zamkl bez telefonu i záložních kódů: v phpMyAdminu v tabulce <code>kk_users</code> u jeho řádku smažte ze sloupce <code>data</code> části <code>"mfa":{…}</code> a <code>"mfaPovinne":true</code>.</li>'+
    '<li><b>E-maily</b> odcházejí přes poštovní účet nastavený v <code>.env</code>. Adresa kempu pro upozornění je v Nastavení → E-maily.</li>'+

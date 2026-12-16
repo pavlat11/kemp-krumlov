@@ -18,5 +18,7 @@ for f in admin/dochazka.js; do
   [ -f "$f" ] || continue
   if grep -nE "type=\"time\"[^>]*value=\"'\+[^']*[^a-zA-Z]cas\(" "$f"; then echo "$f: do pole s časem patří casIn() (7:05 → 07:05), ne cas()"; chyb=1; fi
 done
+echo "== Bezpečnostní hlavička CSP odpovídá vloženým skriptům ve stránkách"
+node nastroje/csp.js . --kontrola || chyb=1
 [ $chyb = 0 ] && echo "Vše v pořádku." || echo "KONTROLA SELHALA – web se nenahraje."
 exit $chyb

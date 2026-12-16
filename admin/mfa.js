@@ -97,17 +97,18 @@ function nastaveni(f,logo,hotovo,zpet){
   Promise.all([KK.mfa.nastav(),nactiQR().catch(function(){})]).then(function(r){var d=r[0],qr='';
     try{var q=qrcode(0,'M');q.addData(d.uri);q.make();qr=q.createSvgTag(5,2,'QR kód pro autentikační aplikaci')}catch(_){}
     var klic=d.tajne.replace(/(.{4})/g,'$1 ').trim();
-    f.innerHTML=logo+'<h1 id="lt">Nastavení ověření</h1><p>Správce vám zapnul <b>dvoufázové ověření</b>. Při přihlášení budete kromě hesla opisovat i kód z aplikace v telefonu. Nastavení zabere minutu.</p>'+
+    f.innerHTML=logo+'<h1 id="lt">Nastavení ověření</h1><p>'+(d.spravce?'Účty správců mají <b>dvoufázové ověření</b> povinné.':'Správce vám zapnul <b>dvoufázové ověření</b>.')+' Při přihlášení budete kromě hesla opisovat i kód z aplikace v telefonu. Nastavení zabere minutu.</p>'+
       '<ol class="mfa-kr">'+
       '<li><b>Nainstalujte si do telefonu</b> aplikaci <b>Google Authenticator</b> nebo <b>Microsoft Authenticator</b> (zdarma v Google Play i App Store).</li>'+
       '<li><b>V aplikaci přidejte účet</b> (tlačítko +) a <b>naskenujte QR kód</b>:'+(qr?'<div class="mfa-qr">'+qr+'</div>':'')+
         '<details class="mfa-ruc"><summary>Nejde naskenovat? Zadejte klíč ručně</summary><p>Účet: <b>Kemp Krumlov</b>, typ: <b>podle času</b>, klíč:</p><p class="mfa-klic"><code>'+esc(klic)+'</code> <button type="button" class="btn sm gh" data-kk>Kopírovat</button></p></details></li>'+
+      (d.email?'<li><b>Opište kód z e-mailu</b>, který jsme právě poslali na <b>'+esc(d.email)+'</b> (ověřujeme, že telefon nastavuje majitel účtu):<label class="f"><span class="sr">Kód z e-mailu</span><input class="inp mfa-kod" name="ekod" inputmode="numeric" autocomplete="off" maxlength="9" spellcheck="false"></label></li>':'')+
       '<li><b>Opište 6místný kód</b> z aplikace:<label class="f"><span class="sr">Kód z aplikace</span><input class="inp mfa-kod" name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="9" spellcheck="false"></label></li></ol>'+
       '<p class="err-msg" role="alert" hidden></p><br><button class="btn pri" style="width:100%">Ověřit a pokračovat</button>'+zpetB;
     napojZpet();$('[data-kk]',f).onclick=function(){kopiruj(d.tajne)};
-    var er=$('.err-msg',f);f.kod.focus();
+    var er=$('.err-msg',f);(f.ekod||f.kod).focus();
     f.onsubmit=function(e){e.preventDefault();er.hidden=true;var b=$('.btn.pri',f);b.disabled=true;
-      KK.mfa.nastav(f.kod.value).then(function(kody){
+      KK.mfa.nastav(f.kod.value,f.ekod?f.ekod.value:'').then(function(kody){
         f.innerHTML=logo+'<h1 id="lt">Záložní kódy</h1>'+kodyHtml(kody,'Hotovo, ověření je nastavené. Tady jsou <b>záložní kódy</b> pro případ, že telefon ztratíte nebo nebude po ruce – místo kódu z aplikace zadáte při přihlášení jeden z nich.')+
           '<br><button class="btn pri" style="width:100%" data-hot disabled>Pokračovat do administrace</button>';
         kodyNapoj(f,kody,(KK.auth.meSync()||{}).login);

@@ -129,6 +129,12 @@ function kk_kontrola($ja, $P) {
   $env('Poštovní server', 'MAIL_HOST', 'SMTP server pro odesílání', 'Doplňte MAIL_HOST, MAIL_PORT, MAIL_USERNAME a MAIL_PASSWORD (u WEDOSu smtp.wedos.net, 587).', 'warn');
   if (kk_env('MAIL_HOST')) { $env('Poštovní server – jméno', 'MAIL_USERNAME', 'přihlášení ke schránce', 'Doplňte MAIL_USERNAME a MAIL_PASSWORD.', 'warn'); $env('Poštovní server – heslo', 'MAIL_PASSWORD', 'heslo ke schránce', 'Doplňte MAIL_PASSWORD.', 'warn'); }
   $env('Klíč pro cron', 'CRON_KEY', 'hosting jím spouští automatické úlohy', 'Doplňte CRON_KEY=<dlouhý náhodný text> a stejný klíč dejte do adresy cronu na WEDOSu.', 'warn', 16);
+  $env('Klíč pro web PE-LA', 'PELA_PROXY_KEY', 'rezervace přes PE-LA mají správnou adresu hosta pro limity', 'Doplňte PELA_PROXY_KEY=<aspoň 16 náhodných znaků> do private/.env a stejnou hodnotu jako secret PELA_PROXY_KEY v repozitáři pela (pak nasadit oba weby).', 'warn', 16);
+  $zkus('Šifrování záloh', function () use ($k) {
+    if (!kk_env('ZALOHA_VEREJNY_KLIC')) { $k('Šifrování záloh', 'warn', 'Zálohy databáze se ukládají nešifrované', 'Na svém počítači spusťte bash nastroje/zaloha-klic.sh, řádek ZALOHA_VEREJNY_KLIC=… dejte do private/.env a soubor zaloha-soukromy.pem si bezpečně uložte (na server ne).'); return; }
+    try { kk_zaloha_klic(); $k('Šifrování záloh', 'ok', 'Zálohy se šifrují veřejným klíčem (soukromý klíč na serveru není)'); }
+    catch (Throwable $e) { $k('Šifrování záloh', 'err', $e->getMessage(), 'Vložte do ZALOHA_VEREJNY_KLIC celý veřejný klíč z nastroje/zaloha-klic.sh.'); }
+  });
   $zkus('Heslo prvního správce', function () use ($k) {
     if (kk_env('ADMIN_PASSWORD')) $k('Heslo prvního správce', 'warn', 'ADMIN_PASSWORD je pořád v .env, i když už účty existují', 'Je potřeba jen při úplně prvním spuštění. Smažte ho z private/.env (i ze secretu ENV_FILE na GitHubu).');
     else $k('Heslo prvního správce', 'ok', 'ADMIN_PASSWORD v .env není (správně – účty už existují)');
@@ -217,7 +223,7 @@ function kk_kontrola($ja, $P) {
   });
   $zkus('Noční záloha databáze', function () use ($k, $meta) {
     $p = json_decode((string) $meta('zaloha_posledni'), true) ?: []; $ch = (string) $meta('zaloha_chyba'); $kdy = (int) ($p['kdy'] ?? 0);
-    $poc = count(glob(kk_zalohy_dir() . '/kk-*.sql.gz') ?: []);
+    $poc = count(array_merge(glob(kk_zalohy_dir() . '/kk-*.sql.gz') ?: [], glob(kk_zalohy_dir() . '/kk-*.sql.gz.enc') ?: []));
     if ($ch !== '') $k('Noční záloha databáze', 'err', 'Poslední pokus selhal: ' . $ch, 'Zkuste Zálohovat teď. Když se to nepovede, zkontrolujte místo na disku a složku private/zalohy.', '#rez_nastaveni|zal');
     elseif (!$kdy) $k('Noční záloha databáze', 'err', 'Zatím neproběhla žádná záloha', 'Klikněte v Záloha a úlohy na Zálohovat teď a zkontrolujte, že běží cron.', '#rez_nastaveni|zal');
     elseif (time() - $kdy > 30 * 3600) $k('Noční záloha databáze', 'warn', 'Poslední záloha je ' . kk_kt_cas(time() - $kdy) . ' (' . kk_kt_dt($kdy) . ')', 'Záloha má proběhnout každou noc. Zkontrolujte cron a zálohujte ručně.', '#rez_nastaveni|zal');
@@ -500,6 +506,7 @@ function kk_kontrola($ja, $P) {
       ['Ochrana – zálohy bez přihlášení', 'api/?a=zalohy', false, [], 401, function ($j) { return isset($j['chyba']); }, 'Seznam záloh bez přihlášení nevydá (401)', 'POZOR: zálohy jsou dostupné bez přihlášení! Ihned kontaktujte správce webu.'],
       ['Ochrana – cron se špatným klíčem', 'api/?a=cron&klic=kontrola-spatny-klic', false, [], 403, function ($j) { return isset($j['chyba']); }, 'Úlohy se špatným klíčem nespustí (403)', 'Úlohy jde spustit bez správného klíče. Doplňte CRON_KEY do .env.'],
       ['Ochrana – zápis z cizího webu', 'api/?a=login', true, ['Content-Type: application/json'], 403, function ($j) { return isset($j['chyba']); }, 'Požadavek bez podpisu administrace odmítne (403)', 'API přijímá zápisy z cizích stránek – pošlete výsledek správci webu.'],
+      ['Ochrana – skryté soubory', '.env', false, [], [403, 404], null, 'Soubory začínající tečkou (.env) server nevydá', 'Soubor .env jde stáhnout! Zkontrolujte, že je nahraný nový .htaccess, a .env z webu smažte.'],
       ['Ochrana – soubory serveru', 'api/lib.php', false, [], [403, 404], null, 'Přímé otevření souborů serveru je zakázané (403)', 'Soubory serveru jdou otevřít přímo – pošlete výsledek správci webu.'],
     ];
     foreach ($T as $t) {

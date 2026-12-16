@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Stáhnout repozitář
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Kontrola před nahráním: syntaxe PHP a JS, shoda ceny prohlížeč/server, šablony e-mailů.
       # Když selže, nic se nenahraje (web zůstane ve stavu před tímto pushem).
@@ -44,8 +44,12 @@ jobs:
       - name: Jazykové stránky EN/DE
         run: node nastroje/jazykove-stranky.js .
 
+      # Content-Security-Policy v .htaccess: otisky vložených skriptů podle právě nahrávaných stránek (audit S4)
+      - name: Bezpečnostní hlavička CSP
+        run: node nastroje/csp.js .
+
       - name: Nahrát na FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
@@ -79,7 +83,7 @@ jobs:
 
       - name: Nahrát .env na FTP (private/)
         if: steps.env.outputs.ok == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}

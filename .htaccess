@@ -58,3 +58,31 @@ AddType application/manifest+json .webmanifest
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# --- Bezpečnost (audit S4, N6) ---
+# Soubory začínající tečkou (.env, .git …) se nikdy nevydají.
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 /\.git(/|$)
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+  # HTTPS si prohlížeč zapamatuje na rok (jen když stránka přišla přes HTTPS)
+  Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+  # administraci a docházku nejde vložit do cizí stránky (rezervace.html se vkládá do webu PE-LA – řídí to frame-ancestors v CSP)
+  <If "%{REQUEST_URI} =~ m#^/(admin|dochazka)/#">
+    Header always set X-Frame-Options "SAMEORIGIN"
+  </If>
+</IfModule>
+
+# CSP-ZACATEK – vygenerováno nastroje/csp.js, ručně neupravovat (spustí se při každém deployi)
+<IfModule mod_headers.c>
+  <If "%{HTTP_HOST} !~ /pe-la\.cz$/i">
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-+Tos1eSVACIF6W+0QpESxcAsMNCiE7vz8SIOVWiXmgg=' 'sha256-1pScKskzFAU+T7QNMM6Tc+gQySe/C+d8aTM5nSMwjZ0=' 'sha256-3IzCoWIoQHPv7OO/iFMqM5iOgRF1i03PrZZm169eqPo=' 'sha256-4DB8SjSldi5MCpyRVopjTx8oR5BJtzL41kexQFWpU0I=' 'sha256-7ncllIzWJoLgN7qrfhfWlQHx7dfATPxUPH0eTsl8ANw=' 'sha256-AOd0SPn2jyVoI9vIKW0D+4bk4H8TNrvkZjt7nMC2AEs=' 'sha256-CFKsGluaK0jAXXKwhfgBcHvDRRzsUpIeTh3gIQwLXfc=' 'sha256-ETxqJjcWe9SGTxHcKcdd27KmKhiw73ia1OIW0vnYIgQ=' 'sha256-Fg7LhW3s94yrAHwg4J6b3aSstYCf22wbsiCNK2ogLYU=' 'sha256-IlQjuDfjuBkI8X+6yZ6KUNb7O3KNmVi3oO30ds1quhM=' 'sha256-JxITcGDs19+RUxHA50/gfSLMkOVMtm8TpAYEOg8lfK8=' 'sha256-OF7Gh6N2HjO3s4q4oTP2KBJ6tB0rBg/uZHHwGT+NpbQ=' 'sha256-VxMPOdzRgHG427+od0Bp2TV+uCeKgtzPMWCcUow5VWo=' 'sha256-Zz/BvbHvDeuZwHL6dFRkVHYAGROyC6xbpDAd08hTUjM=' 'sha256-aCGJ7eTVE2UsBqCUyhSvlAjkyAJl378y0qrVbngZ3gA=' 'sha256-bD6wunCWcU0qbkDXDKDaeIf40LyGJD5GoknFsM3jJfM=' 'sha256-bO339vatuigTkM9LEuC5PL17XMEgb6SA/cteKcK8I/w=' 'sha256-gBfdMgP6qoOdR1reS9B1bP62+nkiSzERH2dKpuLi6bc=' 'sha256-ggRRZE/YcQsAcEkMgtg/759Cn11Uk4b+3HkAU/YJJSk=' 'sha256-lKnOQFb5hl5Xzgo4eAsGR5th2E4tMMl6/C+7e47bt00=' 'sha256-nYmHwsXxP4qYHC1DJWagiSLoKOKrNaChjxmN4/hOuvQ=' 'sha256-ovz6gpmDTICKym/MzBS1ZGE1wbijVN2aHN6tZ+43Y3o=' 'sha256-uMUnkkh3Qq/nDnHCyOAlR8haVfa6iyLXnMbVs0hmxBo=' 'sha256-zSPpxQAq7mBq0odne6LQO7dInhe2P+1R85d5tmXWlTA=' 'sha256-zqvewqSnOQl5xybsYGoZMdFQxr0CVdx9Zo5lbkLGbxU=' 'unsafe-hashes' 'sha256-WR9dyY63E2yYoVT2bG259zdTlRdzaiCWWXE8LE8UhBM=' 'sha256-XFbSFZKsxOHcBa4F+J8waHDXFozhfzpoZHff3gids/Y='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.pe-la.cz https://pe-la.cz; frame-src 'self' blob: https://mapy.com https://*.mapy.com https://mapy.cz https://*.mapy.cz; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://www.pe-la.cz https://pe-la.cz"
+  </If>
+</IfModule>
+# CSP-KONEC

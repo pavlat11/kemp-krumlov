@@ -120,8 +120,8 @@ KK.auth={
 KK.mfa={
   zap:function(){return SRV()},
   /* první nastavení při přihlášení: bez kódu vrátí {tajne,uri}, s kódem přihlásí a vrátí záložní kódy */
-  nastav:function(kod){if(kod==null)return KKS.post('login_nastav',{});
-    return KKS.post('login_nastav',{kod:String(kod).trim()}).then(function(d){KKS.nacti();historie('Přihlášení','nastaveno dvoufázové ověření (nový telefon)');return d.kody})},
+  nastav:function(kod,ekod){if(kod==null)return KKS.post('login_nastav',{});
+    return KKS.post('login_nastav',{kod:String(kod).trim(),ekod:String(ekod||'').trim()}).then(function(d){KKS.nacti();historie('Přihlášení','nastaveno dvoufázové ověření (nový telefon)');return d.kody})},
   kody:function(heslo){return KKS.post('me_mfa_kody',{heslo:heslo||''}).then(zeServeru).then(function(d){historie('Účet','nové záložní kódy dvoufázového ověření');return d.kody})},
   /* nový telefon: ověření zůstane zapnuté, uživatel si ho při dalším přihlášení nastaví znovu */
   znovu:function(id){var x=seznamU().filter(function(y){return y.id===id})[0];return KKS.post('uziv_mfa_zrus',{id:id}).then(zeServeru).then(function(){historie('Uživatelé','dvoufázové ověření pro '+(x?x.jmeno:id)+' – nastavit znovu (nový telefon)')})}

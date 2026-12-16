@@ -654,6 +654,12 @@ function kk_platby($db) {
     $o = (array) ($V['data'] ?? []);
     /* typ: 'zal' = zálohová faktura (jen záloha), 'cela' = faktura na celou částku; ke každé rezervaci jedna od každého typu */
     $typ = ($V['typ'] ?? '') === 'zal' ? 'zal' : 'cela';
+    /* audit S6: částka musí sedět s rezervací (záloha / celá cena) a číslo účtu je vždy z nastavení, ne z prohlížeče */
+    $pl = is_array($r['platba'] ?? null) ? $r['platba'] : [];
+    $maBy = $typ === 'zal' ? round((float) ($pl['zaloha'] ?? 0), 2) : round((float) ($r['cena'] ?? 0), 2);
+    if (abs((float) ($o['celkem'] ?? 0) - $maBy) >= 1) kk_chyba('Částka faktury neodpovídá rezervaci (' . ($typ === 'zal' ? 'záloha' : 'cena') . ' ' . $maBy . ' Kč). Obnovte stránku a zkuste to znovu.');
+    $o['celkem'] = $maBy;
+    $o['ucet'] = (string) (((array) (kk_kv('rez.nast', []) ?: [])['zaloha'] ?? [])['ucet'] ?? '');
     $s = $db->prepare("SELECT * FROM kk_faktury WHERE rez_id = ? ORDER BY id DESC"); $s->execute([$rid]); $f = null;
     foreach ($s->fetchAll() as $x) { $xd = json_decode($x['data'], true) ?: []; if (!empty($xd['storno'])) continue; if (($xd['typ'] ?? 'cela') === $typ) { $f = $x; break; } }
     $data = json_encode(['typ' => $typ, 'odberatel' => array_map(function ($v) { return mb_substr(trim((string) $v), 0, 300); }, (array) ($o['odberatel'] ?? [])),
@@ -676,6 +682,10 @@ function kk_platby($db) {
     if ($row['demo'] || !empty($r['ukazka'])) kk_chyba('Zkušební faktury se neposílají.');
     if (!empty((json_decode($row['data'], true) ?: [])['storno'])) kk_chyba('Zrušená faktura se neposílá.');
     $komu = trim((string) ($V['komu'] ?? '')); if (!filter_var($komu, FILTER_VALIDATE_EMAIL)) kk_chyba('Zadejte platnou e-mailovou adresu.');
+    /* audit S6: fakturu jde poslat hostovi (e-mail z rezervace nebo odběratele na faktuře), jinam jen správce */
+    $fd = json_decode($row['data'], true) ?: [];
+    $smi = array_filter([(string) ($r['email'] ?? ''), (string) (($fd['odberatel'] ?? [])['email'] ?? '')]);
+    if ($ja['role'] !== 'admin' && !in_array(mb_strtolower($komu), array_map('mb_strtolower', $smi), true)) kk_chyba('Fakturu jde poslat jen na e-mail hosta z rezervace (nebo odběratele na faktuře). Na jinou adresu ji pošle správce.', 403);
     $pdf = base64_decode((string) ($V['pdf'] ?? ''), true);
     if ($pdf === false || strncmp($pdf, '%PDF', 4) !== 0 || strlen($pdf) > 4000000) kk_chyba('PDF faktury se nepodařilo připravit.');
     require_once __DIR__ . '/maily.php';
