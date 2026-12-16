@@ -329,3 +329,5 @@ html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff
 .pk-zad h2{margin:0;text-align:center;font-size:24px}
 .pk-zad>p{text-align:center;font-size:17px}
 .pk-zadf{display:flex;flex-direction:column;gap:14px}
+.pk-app .kka>div{justify-content:center}
+.pk-zadf[hidden],.pk-zad [hidden]{display:none}

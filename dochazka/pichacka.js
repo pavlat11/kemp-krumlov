@@ -69,7 +69,7 @@ function zst(d){return d.muzeParovat?'spr':d.zadost?d.zadost.stav:'-'}
 function zadostHtml(z){
   if(z&&z.stav==='ceka')return '<div class="pk-msg pk-pov pk-zad" role="status"><h2>Žádost čeká na správce</h2><p>Odesláno '+esc(String(z.kdy||'').slice(8,10).replace(/^0/,'')+'. '+String(z.kdy||'').slice(5,7).replace(/^0/,'')+'. v '+String(z.kdy||'').slice(11,16))+' jako <b>'+esc(z.nazev||'')+'</b>. Jakmile ji správce povolí, píchačka se tady sama otevře.</p></div>';
   return '<div class="pk-msg pk-pov pk-zad">'+(z&&z.stav==='zamitnuto'?'<p class="pk-err">Správce minulou žádost zamítl. Můžete poslat novou.</p>':'')+
-    '<h2>Nejste správce?</h2><p>Pošlete správci žádost. Dostane ji e-mailem i v administraci a povolí ji jedním klikem.</p>'+
+    '<h2>Nejste správce?</h2><p>Pošlete správci žádost. Uvidí ji v administraci mezi věcmi ke schválení a povolí ji jedním klikem.</p>'+
     '<button type="button" class="pk-b" data-zad>Požádat správce o povolení</button>'+
     '<form class="pk-zadf" novalidate hidden><label>Název zařízení<input name="zn" maxlength="60" placeholder="např. Recepce, mobil Jany"></label><label>Vaše jméno <small style="font-weight:400;opacity:.75">nepovinné</small><input name="zk" maxlength="60" autocomplete="name"></label>'+
     '<p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Poslat žádost správci</button></form></div>'}

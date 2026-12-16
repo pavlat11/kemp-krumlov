@@ -859,7 +859,8 @@ const KK_DOCH_ZADOST_MAX = 10;     /* kolik žádostí může jeden člověk mí
 
 function kk_doch_zadosti_cekaji() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka_zadosti WHERE stav = 'ceka'")->fetchColumn(); }
 /* vše, co čeká na správce: záznamy ke kontrole + žádosti o úpravu */
-function kk_doch_pocet_kontrol() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka WHERE " . KK_DOCH_KE_SCHV)->fetchColumn() + kk_doch_zadosti_cekaji() + kk_doch_volno_cekaji() + kk_doch_vymeny_cekaji(); }
+function kk_doch_pocet_kontrol() { return (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka WHERE " . KK_DOCH_KE_SCHV)->fetchColumn() + kk_doch_zadosti_cekaji() + kk_doch_volno_cekaji() + kk_doch_vymeny_cekaji()
+  + (int) kk_doch_db()->query("SELECT COUNT(*) FROM kk_dochazka_zar_zadosti WHERE stav = 'ceka'")->fetchColumn(); }
 function kk_doch_kdy($dt) { return $dt ? date('j. n. G:i', strtotime($dt)) : '—'; }
 function kk_doch_jmena() { $jm = []; foreach (kk_doch_db()->query("SELECT id, jmeno FROM kk_users")->fetchAll() as $u) $jm[$u['id']] = $u['jmeno']; return $jm; }
 /* „příchod 1. 12. 8:00 → 1. 12. 7:30 · odchod …“ – jen to, co se mění */
@@ -1537,7 +1538,7 @@ function kk_doch($A, $POST) {
   case 'doch_zar_zadost':
     if (!$POST) kk_chyba('POST', 405);
     if (kk_doch_zarizeni()) kk_chyba('Toto zařízení už je povolené.', 409);
-    $naz = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['nazev'] ?? ''))), 0, 60);
+    $naz = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['nazev'] ?? ''))), 0, 60);   /* správce ji uvidí v Docházka → Ke schválení */
     $kdo = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($V['kdo'] ?? ''))), 0, 60);
     if ($naz === '') kk_chyba('Napište název zařízení, ať ho správce pozná (např. Recepce, mobil Jany).');
     if ($zd = kk_doch_zar_zadost()) {
@@ -1550,13 +1551,6 @@ function kk_doch($A, $POST) {
     $db->prepare("INSERT INTO kk_dochazka_zar_zadosti (token, nazev, kdo, zarizeni, stav, created_at) VALUES (?, ?, ?, ?, 'ceka', ?)")
        ->execute([hash('sha256', $t), $naz, $kdo ?: null, kk_doch_ua_popis(), kk_doch_ted()]);
     setcookie(KK_DOCH_COOKIE, $t, ['expires' => time() + 10 * 365 * 86400, 'path' => kk_sess_cesta(), 'secure' => kk_doch_https(), 'httponly' => true, 'samesite' => 'Lax']);
-    /* e-mail správcům */
-    $komu = [];
-    foreach ($db->query("SELECT email FROM kk_users WHERE role = 'admin' AND email IS NOT NULL AND email <> ''")->fetchAll(PDO::FETCH_COLUMN) as $e) if (filter_var($e, FILTER_VALIDATE_EMAIL)) $komu[strtolower($e)] = $e;
-    $popis = $naz . ($kdo ? ' (žádá ' . $kdo . ')' : '') . ' · ' . kk_doch_ua_popis();
-    $txt = "Někdo žádá o povolení píchačky na zařízení:\n\n" . $popis . "\n\nPovolíte nebo zamítnete jedním klikem v administraci: Nastavení → Docházka → Zařízení s píchačkou.\nPokud o žádosti nevíte, zamítněte ji.";
-    $html = '<p>Někdo žádá o povolení píchačky na zařízení:</p><p><b>' . htmlspecialchars($popis) . '</b></p><p>Povolíte nebo zamítnete jedním klikem v administraci: <b>Nastavení → Docházka → Zařízení s píchačkou</b>.<br>Pokud o žádosti nevíte, zamítněte ji.</p>';
-    foreach ($komu as $e) { try { kk_mail($e, 'Docházka: žádost o povolení píchačky', $html, $txt); } catch (Throwable $ex) { error_log('KK docházka mail: ' . $ex->getMessage()); } }
     kk_out(['ok' => true]);
 
   /* správce: povolit / zamítnout žádost o zařízení */
@@ -1857,7 +1851,8 @@ function kk_doch($A, $POST) {
     kk_doch_vymeny_uklid();
     $s = $db->query("SELECT v.*, p.profese FROM kk_dochazka_vymeny v LEFT JOIN kk_dochazka_plan p ON p.id = v.plan_id WHERE v.stav IN " . KK_DOCH_VYMENA_AKTIVNI . " ORDER BY v.stav = 'prevzato' DESC, v.den, v.od");
     $VY = array_map(function ($r) use ($jm) { return kk_doch_vymena_ven($r, $jm); }, $s->fetchAll());
-    kk_out(['vymeny' => $VY, 'zaznamy' => $o, 'zadosti' => $ZC, 'vyrizene' => $ZV, 'smiSchvalit' => $ja && $ja['role'] === 'admin', 'volno' => $VC, 'volnoDal' => kk_doch_volno(date('Y-m-d'), date('Y-m-d', strtotime('+60 days')), null, ['schvaleno'])]);
+    $ZZ = $db->query("SELECT id, nazev, kdo, zarizeni, created_at FROM kk_dochazka_zar_zadosti WHERE stav = 'ceka' ORDER BY id")->fetchAll();
+    kk_out(['zarZadosti' => $ZZ, 'vymeny' => $VY, 'zaznamy' => $o, 'zadosti' => $ZC, 'vyrizene' => $ZV, 'smiSchvalit' => $ja && $ja['role'] === 'admin', 'volno' => $VC, 'volnoDal' => kk_doch_volno(date('Y-m-d'), date('Y-m-d', strtotime('+60 days')), null, ['schvaleno'])]);
 
   /* počet čekajících věcí pro odznak v menu administrace */
   case 'doch_pocet':
@@ -2002,8 +1997,7 @@ function kk_doch($A, $POST) {
     $z = [];
     foreach ($db->query("SELECT id, nazev, vytvoril, user_id, created_at, posledni FROM kk_dochazka_zarizeni ORDER BY id")->fetchAll() as $x) $z[] = $x;
     $tento = kk_doch_zarizeni();
-    $jz = kk_ja(); $zz = $jz && $jz['role'] === 'admin' ? $db->query("SELECT id, nazev, kdo, zarizeni, created_at FROM kk_dochazka_zar_zadosti WHERE stav = 'ceka' ORDER BY id")->fetchAll() : [];
-    kk_out(['nast' => $nast, 'zarizeni' => $z, 'zadostiZar' => $zz, 'tentoId' => $tento ? (int) $tento['id'] : null, 'profese' => kk_doch_profese(), 'profesePouziti' => kk_doch_profese_pouziti(), 'sablony' => kk_doch_sablony()]);
+    kk_out(['nast' => $nast, 'zarizeni' => $z, 'tentoId' => $tento ? (int) $tento['id'] : null, 'profese' => kk_doch_profese(), 'profesePouziti' => kk_doch_profese_pouziti(), 'sablony' => kk_doch_sablony()]);
 
   case 'doch_zarizeni_smaz':
     if (!$POST) kk_chyba('POST', 405);
