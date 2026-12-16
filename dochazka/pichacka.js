@@ -303,7 +303,11 @@ function vymeny(u,hl,chyba){var d=UP,X=d.vymeny||{smeny:[],nabidky:[],moje:[]};c
   box.onclick=function(e){var t=e.target.closest('button');if(!t)return;casovac(120000);
     if(t.hasAttribute('data-zpet'))return prehledUprav(u);
     var body=t.dataset.vn?{akce:'nabidni',plan:+t.dataset.vn}:t.dataset.vz?{akce:'zrus',id:+t.dataset.vz}:t.dataset.vp?{akce:'prevezmi',id:+t.dataset.vp}:t.dataset.vr?{akce:'vrat',id:+t.dataset.vr}:null;if(!body)return;
-    if(t.dataset.jiste!=='1'){t.dataset.jiste='1';t.textContent={nabidni:'Opravdu nabídnout?',zrus:'Opravdu stáhnout?',prevezmi:'Opravdu vzít?',vrat:'Opravdu vrátit?'}[body.akce];t.classList.add(body.akce==='prevezmi'||body.akce==='nabidni'?'pri':'dan');return}
+    if(t.dataset.jiste!=='1'){t.dataset.jiste='1';t.textContent={nabidni:'Opravdu nabídnout?',zrus:'Opravdu stáhnout?',prevezmi:'Opravdu vzít?',vrat:'Opravdu vrátit?'}[body.akce];t.classList.add(body.akce==='prevezmi'||body.akce==='nabidni'?'pri':'dan');
+      /* nabídka: volitelná poznámka pro kolegy (uvidí ji u nabídky) */
+      if(body.akce==='nabidni'){var dv=t.closest('li').querySelector('div');dv.insertAdjacentHTML('beforeend','<label class="pk-vpz">Poznámka pro kolegy <small>nepovinné</small><input maxlength="300" placeholder="např. proč měníte, co kdo dostane na oplátku"></label>');dv.querySelector('.pk-vpz input').focus()}
+      return}
+    if(body.akce==='nabidni'){var vi=t.closest('li').querySelector('.pk-vpz input');if(vi)body.pozn=vi.value.trim()}
     if(zamek)return;zamek=true;t.disabled=true;body.uid=u.id;body.pin=pin;
     req('doch_kiosk_vymena',body).then(function(x){zamek=false;UP=x;vymeny(u,x.nova||'Hotovo.')}).catch(function(x){zamek=false;t.disabled=false;if(upChyba(x,u)!==null)return;vymeny(u,'',x.message)})}}
 
