@@ -79,7 +79,7 @@ function nacti(){
 var C=nacti();
 var JZ=window.KKL&&KKL.jazyk||'cs',L=function(x){return window.KKL?KKL.t(x):x},P5=function(n){return window.KKL?KKL.pl(n,'noc','noci','nocí'):(n===1?'noc':n<5?'noci':'nocí')};
 /* názvy a poznámky v jiném jazyce (pole n_en, pozn_en … z administrace) */
-if(JZ!=='cs'){(C.polozky||[]).forEach(function(p){if(p['n_'+JZ])p.n=p['n_'+JZ];if(p['pozn_'+JZ])p.pozn=p['pozn_'+JZ];if(p['jed_'+JZ])p.jed=p['jed_'+JZ]});(C.sluzby||[]).forEach(function(x){if(x['n_'+JZ])x.n=x['n_'+JZ];if(x['t_'+JZ])x.t=x['t_'+JZ]})}
+if(JZ!=='cs'){(C.polozky||[]).forEach(function(p){if(p['n_'+JZ])p.n=p['n_'+JZ];if(p['pozn_'+JZ])p.pozn=p['pozn_'+JZ];if(p['pod_'+JZ])p.pod=p['pod_'+JZ];if(p['jed_'+JZ])p.jed=p['jed_'+JZ]});(C.sluzby||[]).forEach(function(x){if(x['n_'+JZ])x.n=x['n_'+JZ];if(x['t_'+JZ])x.t=x['t_'+JZ]})}
 var HZ=C.sezona.hlavniZap!==false;
 var mapa={};C.polozky.forEach(function(p){mapa[p.k]=p});
 var fmt=function(n){return Math.round(n).toLocaleString('cs-CZ').replace(/\s/g,' ')};
@@ -143,6 +143,15 @@ var KKC=window.KKC={
     var best=null;V.forEach(function(v){if(!v.komb&&(!best||v.kc>best.kc))best=v});
     var L=(best?[best]:[]).concat(V.filter(function(v){return v.komb})),kc=Math.min(vse,L.reduce(function(a,v){return a+v.kc},0));
     return {kc:kc,polozky:L,nazev:L.map(function(v){return v.n}).join(' + '),proc:L.length===1?L[0].proc:0}},
+  /* podtexty v ceníku na webu: od uložení s poznRucne:1 se píšou ručně v administraci (ubytování pole pod, doprava pozn).
+     podAuto = text, který se dřív skládal sám (poznámka + kapacita + kdy není potřeba rezervace, u zastávek návoz pro 10 a více lodí);
+     podPrevod ho jednou vepíše do položek, aby se na webu nic nezměnilo. tr = překlad do jazyka (výchozí čeština) */
+  podAuto:function(p,tr,rz){tr=tr||function(x){return x};if(p.kat==='doprava')return (+p.n10||+p.d10)?tr('10 a více lodí')+': '+fmt(+p.n10||0)+' / '+fmt(+p.d10||0)+' Kč':'';
+    var t=p.pozn?tr(p.pozn):'';if(p.luzka)t=(t?t+', ':'')+tr('kapacita')+' '+p.luzka;if(rz)t=t?t.replace(/[.\s]+$/,'')+'. '+rz:rz;return t},
+  podPrevod:function(u,jazyky,trJ,rzJ){if(u.poznRucne===1)return u;(u.polozky||[]).forEach(function(p){
+      if(p.kat==='ubytovani'){if(p.pod==null)p.pod=KKC.podAuto(p,null,rzJ&&rzJ(p,'cs'));(jazyky||[]).forEach(function(j){if(p['pod_'+j]!=null)return;var q=Object.assign({},p,{pozn:p['pozn_'+j]||p.pozn});var v=KKC.podAuto(q,trJ(j),rzJ&&rzJ(p,j));if(v)p['pod_'+j]=v})}
+      else if(p.kat==='doprava'&&!p.pozn){var a=KKC.podAuto(p);if(a){p.pozn=a;(jazyky||[]).forEach(function(j){if(!p['pozn_'+j])p['pozn_'+j]=KKC.podAuto(p,trJ(j))})}}});
+    u.poznRucne=1;return u},
   hlavni:function(m){return HZ&&m+1>=C.sezona.hlavniOd&&m+1<=C.sezona.hlavniDo},
   mesic:['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec']
 };
@@ -170,6 +179,7 @@ if(tb){
   var MZ=function(m){return JZ!=='cs'&&window.KKL?KKL.mesic(m-1):KKC.mesic[m-1]};
   var IC={osoby:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>',ubytovani:'<path d="M3 20 12 4l9 16H3z"/><path d="M12 4v16M9 20l3-6 3 6"/>',doplnky:'<rect x="3" y="11" width="18" height="6" rx="2"/><path d="M5 11l2-5h10l2 5M7 17v2M17 17v2"/>',lode:'<path d="M2 15h20l-3 4H5l-3-4z"/><path d="M12 15V4l6 8h-6"/>',sluzby:'<path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9L12 3z"/>'};
   var svg=function(k){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>'};
+  var PODR=C.poznRucne===1;/* podtexty psané ručně v administraci (Nastavení → Ceník) */
   var S=[],sez=MZ(C.sezona.hlavniOd)+'–'+MZ(C.sezona.hlavniDo);
   var hlav=function(a,b){return '<div class="ck-r ck-rh"><span></span>'+(b?'<span>'+a+'</span><span>'+b+'</span>':'<span class="ck-1">'+a+'</span>')+'</div>'};
   var rad=function(n,pz,a,b){return '<div class="ck-r"><span class="ck-n">'+esc(n)+(pz?'<small>'+esc(pz)+'</small>':'')+'</span>'+(b==null?'<b class="ck-1">'+a+'</b>':'<b>'+a+'</b><b'+(a===b?' class="ck-st"':'')+'>'+b+'</b>')+'</div>'};
@@ -178,12 +188,12 @@ if(tb){
   ['osoby','ubytovani','doplnky'].forEach(function(kat){
     var pol=KKC.kat(kat).filter(function(p){return p.skryt!==1});if(!pol.length)return;
     var o=HZ?hlav(L('Sezóna')+'<small>'+esc(sez)+'</small>',L('Mimo sezónu')):hlav(L('Cena'));
-    pol.forEach(function(p){var pozn=p.pozn?L(p.pozn):'';if(p.luzka)pozn=(pozn?pozn+', ':'')+L('kapacita')+' '+p.luzka;var rr=rad(p.n,pozn,KKC.t(p.k,'a'),HZ?KKC.t(p.k,'b'):null);if(kat==='ubytovani')rr=rr.replace('</span>','<small class="ck-rzp" data-rzp="'+p.k+'" hidden></small></span>');o+=rr});
+    pol.forEach(function(p){var pozn=PODR&&kat==='ubytovani'?(p.pod!=null?p.pod:p.pozn||''):p.pozn;pozn=pozn?L(pozn):'';if(!PODR&&p.luzka)pozn=(pozn?pozn+', ':'')+L('kapacita')+' '+p.luzka;var rr=rad(p.n,pozn,KKC.t(p.k,'a'),HZ?KKC.t(p.k,'b'):null);if(kat==='ubytovani'&&!PODR)rr=rr.replace('</span>','<small class="ck-rzp" data-rzp="'+p.k+'" hidden></small></span>');o+=rr});
     if(kat==='ubytovani')o+='<div class="ck-sub ck-pozor">'+esc(L('Důležité'))+'<small>'+esc(L('Rezervaci je nutné vyzvednout v den příjezdu do 17:00, jinak se ruší.'))+'</small></div>';
     h+=sek(kat,C.kategorie[kat].n,kat==='osoby'||kat==='ubytovani'?L('za noc'):'',o)});
   var lo=KKC.kat('lode').filter(function(p){return p.skryt!==1});
   if(lo.length){var o=hlav(L('1–2 dny'),L('3 a více dní'));lo.forEach(function(p){o+=rad(p.n,p.pozn,fmt(+p.a||0)+' Kč',fmt(p.b==null?+p.a||0:+p.b)+' Kč')});
-    var ZS=KKC.kat('doprava').filter(function(p){return p.skryt!==1&&p.n1!=null});if(ZS.length){o+='<div class="ck-sub">'+esc(L('Návoz lodí podle místa'))+'<small>'+esc(L('Není v ceně rezervace – platí se na místě, vždy jen jeden návoz bez ohledu na trasu.'))+' '+esc(L('Platí dražší z místa startu a cíle. Kemp Krumlov se nepočítá.'))+'</small></div>'+hlav(L('1 den'),L('více dní'));ZS.forEach(function(p){o+=rad(p.n,(+p.n10||+p.d10)?L('10 a více lodí')+': '+fmt(+p.n10||0)+' / '+fmt(+p.d10||0)+' Kč':'',fmt(+p.n1||0)+' Kč',fmt(+p.d1||0)+' Kč')})}
+    var ZS=KKC.kat('doprava').filter(function(p){return p.skryt!==1&&p.n1!=null});if(ZS.length){o+='<div class="ck-sub">'+esc(L('Návoz lodí podle místa'))+'<small>'+esc(L('Není v ceně rezervace – platí se na místě, vždy jen jeden návoz bez ohledu na trasu.'))+' '+esc(L('Platí dražší z místa startu a cíle. Kemp Krumlov se nepočítá.'))+'</small></div>'+hlav(L('1 den'),L('více dní'));ZS.forEach(function(p){o+=rad(p.n,PODR?(p.pozn?L(p.pozn):''):KKC.podAuto(p,L),fmt(+p.n1||0)+' Kč',fmt(+p.d1||0)+' Kč')})}
     h+=sek('lode',L('Půjčovna lodí'),L('cena za loď a den'),o)}
   var sl=(C.sluzby||[]).filter(function(p){return p.n});
   if(sl.length){var o='';sl.forEach(function(p){o+='<div class="ck-r ck-rs"><span class="ck-n">'+esc(p.n)+'</span><b class="ck-1">'+esc(p.t)+'</b></div>'});h+=sek('sluzby','Služby v kempu','',o)}
@@ -364,7 +374,7 @@ var R=window.KKR={
  obdPotreba:function(k,od,dk){if(!R.rezObd(k))return true;if(!od||!dk)return true;var n=R.noci(od,dk);if(!n.length)n=[od];return n.some(function(d){return R.vObd(k,d)})},
  obdText:function(k){var o=R.rezObd(k);if(!o)return '';var f=function(s){return (+s.slice(3))+'. '+(+s.slice(0,2))+'.'};return f(o.od)+' – '+f(o.do)},
  /* poznámka pro web (ceník, rezervace): kdy není potřeba rezervace */
- rezPozn:function(k){var p=window.KKC&&KKC.p(k);if(!p)return '';var L=window.KKL&&KKL.t?function(x){return KKL.t(x)}:function(x){return x},a=[];
+ rezPozn:function(k,tr){var p=window.KKC&&KKC.p(k);if(!p)return '';var L=tr||(window.KKL&&KKL.t?function(x){return KKL.t(x)}:function(x){return x}),a=[];
   if(p.rez===0)return L('Bez rezervace – stačí přijet.');
   var ob=R.obdText(k);if(ob)a.push(L('Rezervace jen')+' '+ob+', '+L('jindy není potřeba – stačí přijet.'));
   if(+p.minKs>1)a.push(L('Rezervace až od')+' '+p.minKs+' '+L('ks, při menším počtu není potřeba – stačí přijet.'));
