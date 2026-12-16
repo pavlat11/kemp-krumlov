@@ -213,6 +213,16 @@ function klient() {
     y = await spr('zkusebni', { akce: 'stav' }); over(y.kod === 200 && y.d.rezervaci === 0 && y.d.dochazka === false, 'nic zkušebního nezůstalo', y.d);
   }
 
+  console.log('== Zkušební data jen pro docházku (Nastavení → Import)');
+  {
+    let y = await obs('zkusebni', { akce: 'doch_vloz' }); over(y.kod === 403, 'obsluha zkušební docházku nenahraje', y.d);
+    y = await spr('zkusebni', { akce: 'doch_vloz' }); over(y.kod === 200 && y.d.lidi === 24 && y.d.smen > 0, 'zkušební docházka nahrána', y.d);
+    y = await spr('zkusebni', { akce: 'stav' }); over(y.kod === 200 && y.d.dochazka === true && y.d.rezervaci === 0, 'jen docházka – žádné zkušební rezervace', y.d);
+    y = await spr('platby&co=vse'); over(!(y.d.platby || []).some(p => p.zdroj === 'demo') && !(y.d.faktury || []).some(f => f.demo), 'jen docházka – žádné zkušební platby ani faktury', null);
+    y = await spr('zkusebni', { akce: 'doch_smaz' }); over(y.kod === 200 && y.d.lidi === 24, 'zkušební docházka smazána', y.d);
+    y = await spr('zkusebni', { akce: 'stav' }); over(y.kod === 200 && y.d.dochazka === false, 'žádní zkušební lidé nezůstali', y.d);
+  }
+
   console.log('== Docházka – úpravy z píchačky jen jako žádost, schvaluje správce');
   await dochazka(obs);
 
