@@ -287,13 +287,19 @@ try {
     if (isset($z['cena'])) $u['data']['cena'] = (bool) $z['cena'];
     if (isset($z['zrusPlatbu'])) $u['data']['zrusPlatbu'] = (bool) $z['zrusPlatbu'];
     /* dvoufázové ověření zapíná a vypíná jen správce; vypnutím se smaže i nastavený telefon a záložní kódy */
-    if (isset($z['mfa'])) { if ($z['mfa']) $u['data']['mfaPovinne'] = true; else unset($u['data']['mfaPovinne'], $u['data']['mfa']); }
+    $mfaVyp = false;
+    if (isset($z['mfa'])) {
+      if ($z['mfa']) { $u['data']['mfaPovinne'] = true; unset($u['data']['mfaVypnuto']); }
+      else { $mfaVyp = kk_mfa_povinne($u); unset($u['data']['mfaPovinne'], $u['data']['mfa']); $u['data']['mfaVypnuto'] = true; }
+    }
     if (isset($z['prava']) && is_array($z['prava'])) $u['data']['prava'] = $prava($z['prava']);
     if ($u['id'] === $ja['id'] && ($u['role'] !== 'admin' || ($u['data']['aktivni'] ?? true) === false)) kk_chyba('Sami sobě nemůžete vzít roli správce ani vypnout účet.');
     $db->beginTransaction();
     kk_uloz_uzivatele($u);
     if (kk_aktivnich_spravcu() < 1) { $db->rollBack(); kk_chyba('Musí zůstat aspoň jeden aktivní správce.'); }
     $db->commit();
+    /* vypnuté ověření u účtu dá vědět všem správcům (kdyby ho vypnul někdo cizí s ukradeným heslem) */
+    if ($mfaVyp) kk_upozorni_spravce('Vypnuto dvoufázové ověření: ' . $u['jmeno'], $ja['jmeno'] . ' vypnul(a) dvoufázové ověření u účtu ' . $u['jmeno'] . ' (' . $u['login'] . '). Pokud o tom nevíte, zapněte ho znovu v Uživatelé → Upravit a změňte heslo.');
     kk_out(['uzivatele' => kk_uzivatele_ven()]);
 
   /* ---------- obsah a nastavení (klíč → JSON) ---------- */

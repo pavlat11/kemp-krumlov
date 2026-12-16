@@ -493,7 +493,8 @@ function kk_totp_over($b32, $kod, $posledni = -1) {
 }
 function kk_mfa_zap($u) { return !empty($u['data']['mfa']['t']); }            /* nastavené (telefon spárovaný) */
 /* zapnul správce; pro roli správce je povinné vždy (audit N1) – vypnout jde jen v .env (MFA_SPRAVCE=0, např. pro automatické testy) */
-function kk_mfa_povinne($u) { return !empty($u['data']['mfaPovinne']) || kk_mfa_zap($u) || (($u['role'] ?? '') === 'admin' && (string) kk_env('MFA_SPRAVCE', '1') !== '0'); }
+/* povinné: zapnuté u uživatele, nebo správce (výchozí; vypne se v Uživatelé → Upravit = data.mfaVypnuto, pro všechny MFA_SPRAVCE=0) */
+function kk_mfa_povinne($u) { return !empty($u['data']['mfaPovinne']) || kk_mfa_zap($u) || (($u['role'] ?? '') === 'admin' && empty($u['data']['mfaVypnuto']) && (string) kk_env('MFA_SPRAVCE', '1') !== '0'); }
 /* 10 záložních kódů ve tvaru abcd-efgh; vrací [kódy k zobrazení, otisky k uložení] */
 function kk_mfa_zalozni() {
   $a = 'abcdefghjkmnpqrstuvwxyz23456789'; $k = []; $h = [];
