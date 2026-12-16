@@ -1561,6 +1561,19 @@ function kk_doch($A, $POST) {
 
   /* ---------- APLIKACE OBSLUHY: moje směny ---------- */
   /* ---------- APLIKACE OBSLUHY: běžící čas v horní liště ---------- */
+  /* ---------- APLIKACE OBSLUHY: rozpis směn jen ke čtení (kdo neeviduje docházku) – kdo kdy slouží, bez poznámek, PINů a mezd ---------- */
+  case 'doch_rozpis_tym':
+    kk_musi();
+    $L = kk_doch_lide(false);
+    $od = date('Y-m-d', strtotime('monday this week'));
+    $do = date('Y-m-d', strtotime('+14 days', strtotime($od)));
+    $sm = [];
+    foreach (kk_doch_plan($od, $do) as $p) {
+      if (!isset($L[$p['uid']]) || !$L[$p['uid']]['aktivni']) continue;
+      $sm[] = ['den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'profese' => $p['profeseNazev'], 'barva' => $p['barva'], 'kdo' => trim($L[$p['uid']]['jmeno'])];
+    }
+    kk_out(['od' => $od, 'do' => $do, 'smeny' => $sm, 'dnes' => date('Y-m-d')]);
+
   case 'doch_ted':
     $ja = kk_musi();
     $o = kk_doch_otevrena($ja['id']);
