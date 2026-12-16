@@ -26,7 +26,10 @@ var iosSafari=ios&&!/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA\//.test(ua);
 var macSafari=!ios&&/Macintosh/.test(ua)&&/Version\/[\d.]+.*Safari/.test(ua)&&!/Chrome|Chromium|Edg\//.test(ua);
 var firefox=/Firefox\//.test(ua)&&!ios;
 var android=/Android/.test(ua),edge=/Edg[A]?\//.test(ua),samsung=/SamsungBrowser/.test(ua);
-function spusteno(){try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true}catch(e){return false}}
+/* vlastní instalovaná aplikace (instalacky/ – Windows .exe, Android .apk) se hlásí v User-Agent */
+var vlastni=/KempKrumlovApp\//.test(ua);
+var windows=/Windows NT/.test(ua);
+function spusteno(){if(vlastni)return true;try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true}catch(e){return false}}
 
 /* service worker – jen pro tuto část (admin/ nebo dochazka/) */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
@@ -39,7 +42,7 @@ addEventListener('appinstalled',function(){odlozeny=null;try{localStorage.setIte
 function stav(){if(spusteno())return 'spusteno';if(odlozeny)return 'lze';if(ios)return 'ios';if(macSafari)return 'mac';if(firefox)return 'firefox';return 'rucne'}
 function oznam(ud){posl=posl.filter(function(x){return document.contains(x.el)});posl.forEach(function(x){vykresli(x);if(ud&&x.o.po)x.o.po(ud)})}
 
-var CSS='.kka{font:inherit}.kka p{margin:0 0 12px}.kka .kka-st{font-size:13px;opacity:.8;margin:12px 0 0}'+
+var CSS='.kka{font:inherit}.kka a[data-kkst]{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.kka p{margin:0 0 12px}.kka .kka-st{font-size:13px;opacity:.8;margin:12px 0 0}'+
  '.kka-ok{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#2f6b4f}'+
  'dialog.kka-dlg{border:0;border-radius:18px;padding:22px;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 30px 80px -20px rgba(0,0,0,.5);color:#10241b;background:#fff;font-family:inherit}'+
  'dialog.kka-dlg::backdrop{background:rgba(10,25,18,.55)}dialog.kka-dlg h2{margin:0 0 12px;font-size:20px}'+
@@ -80,6 +83,19 @@ function navod(s,nazev){styl();var d=document.createElement('dialog');d.classNam
     (s==='ios'&&iosSafari?'<div class="kka-sip" aria-hidden="true"><span>Sdílet je tady</span><svg viewBox="0 0 24 24" fill="none" stroke="#f4a64a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+(ipad?'<path d="M12 20V4M5 11l7-7 7 7"/>':'<path d="M12 4v16M5 13l7 7 7-7"/>')+'</svg></div>':'');
   document.body.appendChild(d);d.addEventListener('close',function(){d.remove()});d.showModal()}
 
+/* instalačky (.exe / .apk) – sestavuje je GitHub (instalacky/, workflow Instalačky), vždy poslední verze */
+var STAH='https://github.com/pavlat11/kemp-krumlov/releases/latest/download/';
+var SOUB={system:{win:'KempKrumlov-Windows.exe',and:'KempKrumlov-Android.apk'},dochazka:{win:'Dochazka-Windows.exe',and:'Dochazka-Android.apk'}};
+function instalacky(app,tl){var f=SOUB[app]||SOUB.system;tl=tl||'btn';
+  var w='<a class="'+esc(tl)+'" href="'+STAH+f.win+'" data-kkst="Windows" rel="noopener">Stáhnout pro Windows</a>',
+      a='<a class="'+esc(tl)+'" href="'+STAH+f.and+'" data-kkst="Android" rel="noopener">Stáhnout pro Android</a>';
+  return '<div class="kka-st" style="opacity:1"><b>Nebo jako instalačka</b> – samostatná aplikace, nainstaluje se jako každý jiný program:</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0">'+(android?a:windows?w:w+a)+'</div>'+
+    '<p class="kka-st">'+(android?'Po stažení soubor otevřete a potvrďte <b>Instalovat</b>. Když se telefon zeptá, povolte instalaci z tohoto zdroje.'
+      :windows?'Po stažení soubor spusťte. Když se objeví „Systém Windows ochránil váš počítač“, klikněte na <b>Další informace</b> → <b>Přesto spustit</b>.'
+      :'Windows: když se objeví „Systém Windows ochránil váš počítač“, klikněte na <b>Další informace</b> → <b>Přesto spustit</b>. Android: povolte instalaci z tohoto zdroje.')+
+    ' Úpravy systému se v aplikaci projeví samy, bez nové instalace.'+(ios?' Pro iPhone a iPad instalačka není – použijte tlačítko výše.':'')+'</p>'}
+
 /* karta se stavem a tlačítkem; o.tl = třídy tlačítka, o.text = úvodní věta, o.po(udalost) */
 function vykresli(x){var el=x.el,o=x.o,s=stav();
   var tl=o.tl||'btn pri';
@@ -88,7 +104,8 @@ function vykresli(x){var el=x.el,o=x.o,s=stav();
     (s==='spusteno'?'<p class="kka-ok">✓ Právě ji používáte jako nainstalovanou aplikaci.</p>'
      :'<div><button type="button" class="'+esc(tl)+'" data-kka>'+esc(o.tlText||'Nainstalovat aplikaci')+'</button></div>'+
       '<p class="kka-st">'+(s==='lze'?'Po kliknutí se otevře okno instalace – stačí potvrdit.':s==='ios'?'Na iPhonu a iPadu se aplikace přidává ručně – ukážeme jak.':'Ukážeme přesně, kde v tomto prohlížeči instalaci najdete.')+
-      (o.pozn?' '+o.pozn:'')+'</p>');
+      (o.pozn?' '+o.pozn:'')+'</p>'+(o.app&&!ios?instalacky(o.app,o.tlStah):''));
+  Array.prototype.forEach.call(el.querySelectorAll('[data-kkst]'),function(a){a.addEventListener('click',function(){if(o.stazeno)o.stazeno(a.getAttribute('data-kkst'))})});
   var b=el.querySelector('[data-kka]');if(b)b.onclick=function(){
     if(odlozeny){var e=odlozeny;odlozeny=null;e.prompt();(e.userChoice||Promise.resolve({})).then(function(){vykresli(x)});return}
     navod(s,o.nazev||nazevStranky())};
@@ -110,5 +127,5 @@ function vyzva(){if(!chceInst||spusteno())return;chceInst=false;styl();var n=naz
 if(chceInst){if(document.readyState==='complete')setTimeout(vyzva,0);else addEventListener('load',function(){setTimeout(vyzva,300)})}
 function karta(el,o){if(!el)return;styl();var x={el:el,o:o||{}};posl.push(x);vykresli(x)}
 
-window.KKA={karta:karta,stav:stav,navod:navod,spusteno:spusteno,vyzva:vyzva};
+window.KKA={karta:karta,instalacky:instalacky,vlastni:vlastni,stav:stav,navod:navod,spusteno:spusteno,vyzva:vyzva};
 })();
