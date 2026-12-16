@@ -1398,11 +1398,12 @@ function potvrd(nadpis,text,ok){return new Promise(function(res){var dl=document
 
 /* píchání z vlastního profilu – jen když to správce u člověka povolil */
 /* pruh průběhu běžící směny (jako karty Dnes): uplynulo od příchodu, zbývá do konce směny z rozpisu; obnovuje se každých 30 s */
-var aprIn=function(t0,t1,kd){var n=Date.now(),up=(n-t0)/6e4;
-  if(t1==null)return '<div class="dh-aprt"><span>Uplynulo <b>'+dobaTxt(up)+'</b></span><span>bez směny v rozpisu</span></div>';
-  var zb=(t1-n)/6e4,po=Math.max(0,Math.min(100,Math.round((n-t0)/Math.max(1,t1-t0)*100)));
+var aprIn=function(t0,t1,kd){var n=Date.now(),up=Math.floor((n-t0)/6e4),bez=t1==null;
+  /* bez směny v rozpisu (např. příchod mimo plán) se pruh počítá na běžných 8 h */
+  if(bez)t1=t0+8*36e5;
+  var zb=Math.ceil((t1-n)/6e4),po=Math.max(0,Math.min(100,Math.round((n-t0)/Math.max(1,t1-t0)*100)));
   return '<span class="dh-vpb dh-aprb'+(zb<0?' w':'')+'" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+po+'" aria-label="Průběh směny"><i style="width:'+po+'%"></i></span>'+
-    '<div class="dh-aprt"><span>Uplynulo <b>'+dobaTxt(up)+'</b></span><span'+(zb<0?' class="w"':'')+'>'+(zb<0?'Přes čas <b>'+dobaTxt(-zb)+'</b>':'Zbývá <b>'+dobaTxt(zb)+'</b>')+(kd?' · konec '+esc(kd):'')+'</span></div>'};
+    '<div class="dh-aprt"><span>Uplynulo <b>'+dobaTxt(up)+'</b></span><span'+(zb<0?' class="w"':'')+'>'+(bez?(zb<0?'Přes 8 h o <b>'+dobaTxt(-zb)+'</b>':'Do 8 h zbývá <b>'+dobaTxt(zb)+'</b>')+' · bez směny v rozpisu':(zb<0?'Přes čas <b>'+dobaTxt(-zb)+'</b>':'Zbývá <b>'+dobaTxt(zb)+'</b>')+(kd?' · konec '+esc(kd):''))+'</span></div>'};
 var aprTik=0;
 var aprHtml=function(t){if(!t||t.sek==null)return '';var n=Date.now(),t0=n-t.sek*1e3,t1=t.zbyva!=null?n+t.zbyva*1e3:null;
   if(!aprTik)aprTik=setInterval(function(){var L=document.querySelectorAll('.dh-apr');if(!L.length){clearInterval(aprTik);aprTik=0;return}
