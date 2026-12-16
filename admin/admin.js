@@ -1244,7 +1244,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     /* dvě aplikace k instalaci (js/aplikace.js): „Kemp Krumlov“ = celý systém (tato stránka, po přihlášení administrace nebo aplikace pro obsluhu)
        a „Docházka“ = píchačka (otevře se ../dochazka/?instalovat=1, tam se nabídne instalace – prohlížeč instaluje jen aplikaci otevřené stránky) */
     if(nT==='app'){var pkUrl=new URL('../dochazka/',location.href).href;
-      setTimeout(function(){var b=document.getElementById('kkapp');if(b&&!b.childNodes.length)KKA.karta(b,{nazev:'Kemp Krumlov',app:'system',stazeno:function(k){KK.zaznam('Nastavení','stažena instalačka Kemp Krumlov pro '+k)},tlText:'Nainstalovat celý systém',pozn:'Aplikace potřebuje internet – data se v zařízení neukládají.',
+      setTimeout(function(){var b=document.getElementById('kkapp');if(b&&!b.childNodes.length)KKA.karta(b,{nazev:'Kemp Krumlov',app:'system',vse:true,stazeno:function(k){KK.zaznam('Nastavení','stažena instalačka Kemp Krumlov pro '+k)},tlText:'Nainstalovat celý systém',pozn:'Aplikace potřebuje internet – data se v zařízení neukládají.',
         po:function(){KK.zaznam('Nastavení','celý systém (Kemp Krumlov) nainstalován jako aplikace v zařízení');toast('Aplikace Kemp Krumlov je nainstalovaná.')}});
         var d=document.getElementById('kkdoch');if(d)d.onclick=function(){KK.zaznam('Nastavení','otevřena instalace aplikace Docházka')};
         Array.prototype.forEach.call(document.querySelectorAll('#kkdochst [data-kkst]'),function(a){a.onclick=function(){KK.zaznam('Nastavení','stažena instalačka Docházka pro '+a.getAttribute('data-kkst'))}})},0);
@@ -1263,7 +1263,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
           '<p style="margin:0 0 12px"><a class="btn pri" id="kkdoch" href="'+esc(pkUrl)+'?instalovat=1" target="_blank" rel="noopener">Nainstalovat Docházku</a></p>'+
           '<p class="mut" style="margin:0 0 8px;font-size:13.5px">Otevře se píchačka v nové záložce a hned nabídne instalaci (na iPhonu a iPadu ukáže návod). Nejlépe to udělejte přímo na tabletu na recepci – adresa je <a href="'+esc(pkUrl)+'" target="_blank" rel="noopener">'+esc(pkUrl.replace(/^https?:\/\//,''))+'</a>.</p>'+
           '<p class="mut" style="margin:0;font-size:13.5px">Povolení zařízení zůstane – nainstalovaná píchačka ho přebírá z prohlížeče. Na iPadu může aplikace z plochy začít s čistým prohlížečem – pak ji jednou povolte znovu.</p>'+
-          (KKA.instalacky?'<div id="kkdochst" style="margin-top:12px">'+KKA.instalacky('dochazka')+'<p class="mut" style="margin:6px 0 0;font-size:13.5px">Instalačka (Windows, Android) je samostatný program s vlastním úložištěm – zařízení v ní správce povolí jednou znovu.</p></div>':'')+'</section>'+
+          (KKA.instalacky?'<div id="kkdochst" style="margin-top:12px">'+KKA.instalacky('dochazka','btn',true)+'<p class="mut" style="margin:6px 0 0;font-size:13.5px">Instalačka (Windows, Android) je samostatný program s vlastním úložištěm – zařízení v ní správce povolí jednou znovu.</p></div>':'')+'</section>'+
         '</div>'}
     if(nT!=='data')return h;
     if(window.KKI){h+='<div id="kkimp" style="margin:0 0 16px"></div>';setTimeout(function(){var b=document.getElementById('kkimp');if(b)KKI.view(b,{ptej:ptej,toast:toast})},0)}
