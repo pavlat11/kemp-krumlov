@@ -101,7 +101,7 @@ var K=[
   '<div class="np-go">'+jdi('uzivatele','Uživatelé')+'</div>'}],
 
  ['dvoufazove','Dvoufázové ověření','Kód z telefonu navíc k heslu – zapíná správce',function(){return ''+
-  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. U účtů <b>správců je zapnuté automaticky</b>, ale správce ho může u kteréhokoli účtu (i svého) vypnout v <b>Uživatelé → Upravit</b>; o vypnutí přijde všem správcům e-mail. Ostatním ho <b>zapíná jen správce</b> – u každého uživatele zvlášť. Pokud má účet vyplněný e-mail, musí se při prvním nastavení telefonu opsat i kód z e-mailu; účet bez e-mailu opisuje jen kód z aplikace. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
+  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. U účtů <b>správců je zapnuté automaticky</b>, ale správce ho může u kteréhokoli účtu (i svého) vypnout v <b>Uživatelé → Upravit</b>; o vypnutí přijde všem správcům e-mail. Ostatním ho <b>zapíná jen správce</b> – u každého uživatele zvlášť. Pokud má účet vyplněný e-mail, musí se při prvním nastavení telefonu opsat i kód z e-mailu; účet bez e-mailu opisuje jen kód z aplikace. Správce musí mít e-mail vyplněný vždy. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
   '<h3>Zapnutí a vypnutí (správce)</h3>'+
   '<ol class="np-ol">'+
    '<li>V <b>Uživatelé</b> klikněte u člověka na <b>Upravit</b>.</li>'+

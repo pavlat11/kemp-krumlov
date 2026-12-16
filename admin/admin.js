@@ -1786,7 +1786,7 @@ function uzivatele(m){
       '<dialog id="ud" class="dlg" aria-labelledby="udt"><form method="dialog" id="uf" novalidate><h2 id="udt"></h2><div class="grid" style="gap:12px">'+
       '<label class="f">Jméno a příjmení<input class="inp" name="jmeno" required autocomplete="off"></label>'+
       '<label class="f">Přihlašovací jméno<small>Bez mezer a diakritiky, např. jana.novakova</small><input class="inp" name="login" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>'+
-      '<label class="f">E-mail<small>Nepovinné – lze se jím i přihlásit</small><input class="inp" name="email" type="email" autocomplete="off"></label>'+
+      '<label class="f">E-mail<small>U správce povinné, jinak nepovinné – lze se jím i přihlásit</small><input class="inp" name="email" type="email" autocomplete="off"></label>'+
       '<label class="f">Role<select class="inp" name="role">'+RO.map(function(r){return '<option value="'+r+'"'+(r==='obsluha'?' selected':'')+'>'+KK.ROLE[r]+'</option>'}).join('')+'</select></label>'+
       '<fieldset class="f up-f" data-vz><legend>Vzhled administrace<small>Aplikace = velké dlaždice a jen dnešní práce, na mobilu i na PC. Plná = celá administrace podle zaškrtnutých sekcí.</small></legend><div class="vz-g">'+
         '<label class="vz-o"><input type="radio" name="vzhled" value="aplikace"><span><b>Aplikace pro obsluhu</b><small>Ubytování, Lodě, Doprava – jen to, co je potřeba udělat</small></span></label>'+
@@ -1833,6 +1833,7 @@ function uzivatele(m){
       var z={jmeno:f.jmeno.value,login:f.login.value,email:f.email.value,role:f.role.value,heslo:f.heslo.value,prava:{}};SK.forEach(function(k){z.prava[k]=f['pr_'+k].checked?1:0});
       z.vzhled=z.role==='admin'?'plna':vzhled();z.platby=f.platby.checked;z.souhrny=f.souhrny.checked;z.cena=f.cena.checked;z.zrusPlatbu=f.zrusPlatbu.checked;if(z.vzhled==='aplikace')KK.APP_SEKCE.forEach(function(k){z.prava[k]=f['ap_'+k].checked?1:0});
       if(z.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(z.email)){er.textContent='E-mail nevypadá správně.';er.hidden=false;f.email.focus();return}
+      if(!z.email&&(edit&&edit.id===ja.id?ja.role:z.role)==='admin'){er.textContent='Správce musí mít vyplněný e-mail (posílá se na něj kód při nastavení ověření a upozornění).';er.hidden=false;f.email.focus();return}
       var mfaZm=f.mfa&&(edit?!!edit.mfaZap!==f.mfa.checked:f.mfa.checked);if(f.mfa)z.mfa=f.mfa.checked;
       var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny,cena:z.cena,zrusPlatbu:z.zrusPlatbu,mfa:mfaZm?z.mfa:undefined}):KK.uzivatele.pridej(z);
       if(mfaZm)pr=pr.then(function(u){KK.zaznam('Uživatelé',(z.mfa?'zapnuto':'vypnuto')+' dvoufázové ověření pro '+z.jmeno.trim());return u});
