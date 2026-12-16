@@ -71,8 +71,11 @@ RedirectMatch 404 /\.git(/|$)
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
   Header always unset X-Powered-By
   Header unset X-Powered-By
-  # HTTPS si prohlížeč zapamatuje na rok (jen když stránka přišla přes HTTPS)
-  Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+  # HTTPS si prohlížeč zapamatuje na rok – jen na vlastní doméně kempu s certifikátem.
+  # Dočasné adresy hostingu (např. 408445.w45.wedos.ws) běží přes http a HSTS by je v prohlížeči zablokovalo.
+  Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on' && %{HTTP_HOST} =~ /(^|\.)kemp-krumlov\.cz$/"
+  # kde HSTS být nemá, prohlížeči, který si ho už zapamatoval, ho smažeme (funguje, jen když se k https vůbec dostane)
+  Header always set Strict-Transport-Security "max-age=0" "expr=%{HTTPS} == 'on' && %{HTTP_HOST} !~ /(^|\.)kemp-krumlov\.cz$/"
   # administraci a docházku nejde vložit do cizí stránky (rezervace.html se vkládá do webu PE-LA – řídí to frame-ancestors v CSP)
   <If "%{REQUEST_URI} =~ m#^/(admin|dochazka)/#">
     Header always set X-Frame-Options "SAMEORIGIN"
