@@ -376,7 +376,8 @@ function kk_uzivatel_ven($r) {
   if (kk_mfa_povinne($r)) $o['mfaZap'] = true;
   if (kk_mfa_zap($r)) { $o['mfa'] = true; $o['mfaOd'] = $d['mfa']['od'] ?? null; $o['mfaKody'] = count((array) ($d['mfa']['z'] ?? [])); }
   if (!empty($r['eviduje_dochazku'])) $o['dochazka'] = true;   /* docházka: dlaždice v aplikaci obsluhy */
-  if (!empty($r['pichani_profil'])) $o['dochazkaProfil'] = true; /* smí zaznamenat docházku ze svého účtu */
+  /* smí zaznamenat docházku ze svého účtu; správce vždy, když eviduje docházku */
+  if (!empty($r['pichani_profil']) || ($r['role'] === 'admin' && !empty($r['eviduje_dochazku']))) $o['dochazkaProfil'] = true;
   if (isset($d['prava']) && is_array($d['prava'])) $o['prava'] = $d['prava'];
   return $o;
 }
