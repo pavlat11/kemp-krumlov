@@ -1778,6 +1778,7 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
 /* ---------- NASTAVENÍ ---------- */
 /* ---------- UŽIVATELÉ (jen správce) ---------- */
 function datum(t){return t?new Date(t).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}
+var UZF={q:'',r:'',s:''};
 function uzivatele(m){
   return KK.uzivatele.seznam().then(function(U){
     var ja=KK.auth.meSync(),P=KK.prava.vse(),RO=Object.keys(KK.ROLE),SK=Object.keys(KK.SEKCE).filter(function(k){return k!=='prehled'});
@@ -1797,7 +1798,12 @@ function uzivatele(m){
       '<td class="c" style="white-space:nowrap"><button type="button" class="btn sm gh" data-a="upr">Upravit</button> <button type="button" class="btn sm gh'+(jaJ&&u.vychozi?' pri':'')+'" data-a="heslo">'+(jaJ?'Změnit heslo':'Nové heslo')+'</button>'+(window.KKD?' <button type="button" class="btn sm gh" data-a="doch" title="Píchačka, úvazek, sazba, PIN">Docházka</button>':'')+(jaJ?'':' <button type="button" class="btn ic dan" data-a="del" aria-label="Smazat uživatele '+esc(u.jmeno)+'">'+SV(IC.kos,18)+'</button>')+'</td></tr>'};
     m.innerHTML='<div class="ph"><div><h1>Uživatelé</h1><p>Kdo smí do administrace a co tam smí dělat. <b>Správce</b> smí všechno včetně uživatelů, u <b>Obsluhy</b> nastavíte sekce každému zvlášť v Upravit.</p></div><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn gh" id="unah" title="Podívejte se, jak vypadá aplikace pro obsluhu">'+SV(IC.lode,18)+' Náhled aplikace obsluhy</button><button type="button" class="btn pri" id="un">+ Přidat uživatele</button></div></div>'+
       (ja.vychozi?'<div class="card" style="border-left:4px solid var(--warn,#e0a100);border-radius:0 var(--r) var(--r) 0;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1"><b>Používáte výchozí heslo „kemp“.</b> Změňte si ho tlačítkem Změnit heslo u svého účtu.</span><button type="button" class="btn pri sm" id="umh">Změnit heslo</button></div>':'')+
-      '<section class="card" style="margin-bottom:16px"><div class="tw-wrap"><table class="ct"><thead><tr><th>Uživatel</th><th>Role</th><th>Smí upravovat</th><th class="c">Zapnutý</th><th>Poslední přihlášení</th><th class="c"><span class="sr">Akce</span></th></tr></thead><tbody id="ul">'+U.map(radek).join('')+'</tbody></table></div></section>'+
+      '<section class="card" style="margin-bottom:16px"><div class="row up-fl" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">'+
+        '<label class="f" style="flex:1 1 220px;margin:0">Hledat<input class="inp" type="search" id="ufq" placeholder="jméno, přihlašovací jméno, e-mail…" autocomplete="off" value="'+esc(UZF.q)+'"></label>'+
+        '<label class="f" style="flex:0 1 180px;margin:0">Role<select class="inp" id="ufr"><option value="">Všechny role</option>'+RO.map(function(r){return '<option value="'+r+'"'+(UZF.r===r?' selected':'')+'>'+KK.ROLE[r]+'</option>'}).join('')+'</select></label>'+
+        '<label class="f" style="flex:0 1 200px;margin:0">Stav<select class="inp" id="ufs">'+[['','Všichni'],['zap','Zapnuté účty'],['vyp','Vypnuté účty'],['doch','Evidují docházku'],['vych','Výchozí heslo'],['bez2fa','Bez dvoufázového ověření']].map(function(o){return '<option value="'+o[0]+'"'+(UZF.s===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
+        '<button type="button" class="btn sm gh" id="ufx"'+(UZF.q||UZF.r||UZF.s?'':' hidden')+'>Zrušit filtr</button><small class="mut" id="ufn" style="margin-left:auto"></small></div>'+
+      '<div class="tw-wrap"><table class="ct"><thead><tr><th>Uživatel</th><th>Role</th><th>Smí upravovat</th><th class="c">Zapnutý</th><th>Poslední přihlášení</th><th class="c"><span class="sr">Akce</span></th></tr></thead><tbody id="ul">'+U.map(radek).join('')+'</tbody></table></div><p class="mut" id="uf0" hidden style="margin:12px 0 0">Filtru nikdo neodpovídá.</p></section>'+
       '<div class="card mut" style="font-size:13.5px">'+SV(IC.zamek,16)+((window.KKS&&KKS.on)?' Účty jsou uložené na serveru, hesla zašifrovaně. Přihlášení a práva ověřuje server – po 10 špatných pokusech se přihlašování na chvíli zablokuje.':' V náhledu jsou účty uložené jen v tomto prohlížeči a chrání jen před omylem. Skutečné zabezpečení (hesla na serveru, přihlášení, práva) bude po spuštění na serveru – účty se přenesou.')+'</div>'+
       '<dialog id="ud" class="dlg" aria-labelledby="udt"><form method="dialog" id="uf" novalidate><h2 id="udt"></h2><div class="grid" style="gap:12px">'+
       '<label class="f">Jméno a příjmení<input class="inp" name="jmeno" required autocomplete="off"></label>'+
@@ -1859,6 +1865,16 @@ function uzivatele(m){
         return KKS.post('doch_uziv_prava',{id:id,eviduje:dhEv,profil:dhPf}).then(function(r){if(r&&r.uzivatele)KKS.uloz('uzivatele',r.uzivatele);return u})});
       pr.then(function(u){dlg.close();toast(edit?'Uživatel upraven.':'Uživatel '+u.jmeno+' přidán. Heslo: '+z.heslo);if(edit&&edit.id===ja.id)shell(KK.auth.meSync());else route()}).catch(function(x){er.textContent=x.message;er.hidden=false})});
     var najdi=function(id){return U.filter(function(u){return u.id===id})[0]};
+    /* filtr seznamu: hledání bez diakritiky, role, stav; pamatuje se do obnovení stránky */
+    var bezd=function(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()};
+    var filtr=function(){UZF.q=$('#ufq').value.trim();UZF.r=$('#ufr').value;UZF.s=$('#ufs').value;var q=bezd(UZF.q),n=0;
+      U.forEach(function(u){var tr=$('#ul tr[data-id="'+u.id+'"]');if(!tr)return;
+        var ok=(!q||bezd(u.jmeno+' '+u.login+' '+(u.email||'')).indexOf(q)>=0)&&(!UZF.r||u.role===UZF.r)&&
+          (!UZF.s||(UZF.s==='zap'&&u.aktivni)||(UZF.s==='vyp'&&!u.aktivni)||(UZF.s==='doch'&&u.dochazka)||(UZF.s==='vych'&&u.vychozi)||(UZF.s==='bez2fa'&&!u.mfa));
+        tr.hidden=!ok;if(ok)n++});
+      var f0=!!(UZF.q||UZF.r||UZF.s);$('#ufx').hidden=!f0;$('#uf0').hidden=n>0;$('#ufn').textContent=f0?'Zobrazeno '+n+' z '+U.length:''};
+    $('#ufq').addEventListener('input',filtr);$('#ufr').addEventListener('change',filtr);$('#ufs').addEventListener('change',filtr);
+    $('#ufx').addEventListener('click',function(){$('#ufq').value='';$('#ufr').value='';$('#ufs').value='';filtr();$('#ufq').focus()});filtr();
     $('#ul').addEventListener('change',function(e){var t=e.target,id=t.closest('tr').dataset.id,z={};z[t.dataset.u]=t.type==='checkbox'?t.checked:t.value;
       KK.uzivatele.uprav(id,z).then(function(){toast('Uloženo.');route()}).catch(function(x){toast(x.message,1);route()})});
     $('#ul').addEventListener('click',function(e){var b=e.target.closest('button[data-a]');if(!b)return;var id=b.closest('tr').dataset.id,u=najdi(id);
