@@ -159,9 +159,9 @@ function rozpisTym(el){el.innerHTML='<p class="ob-sum">Načítám rozpis…</p>'
   KKS.get('doch_rozpis_tym').then(function(d){var D={},dt=function(t){return new Date(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10))},h='';
     d.smeny.forEach(function(x){(D[x.den]=D[x.den]||[]).push(x)});
     for(var x=dt(d.od),b=dt(d.do);x<b;x.setDate(x.getDate()+1)){var k=x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);if(k<d.dnes)continue;
-      var S=(D[k]||[]).sort(function(p,q){return p.od.localeCompare(q.od)||(p.kdo||'').localeCompare(q.kdo||'','cs')});
-      h+='<section class="ob-rz'+(k===d.dnes?' dn':'')+'"><h2>'+(k===d.dnes?'<i>dnes</i> ':'')+DNY7[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</h2>'+
-        (S.length?'<ul>'+S.map(function(p){return '<li style="--pc:'+esc(p.barva||'#8a9590')+'"><b>'+esc(p.od)+' – '+esc(p.do)+'</b><span>'+esc(p.kdo)+(p.profese?' <i>'+esc(p.profese)+'</i>':'')+'</span></li>'}).join('')+'</ul>':'<p class="ob-rz0">Nikdo nemá směnu.</p>')+'</section>'}
+      var S=(D[k]||[]).sort(function(p,q){var m=function(t){var x=String(t).split(':');return +x[0]*60+(+x[1]||0)};return m(p.od)-m(q.od)||(p.kdo||'').localeCompare(q.kdo||'','cs')});
+      h+='<section class="ob-rzs'+(k===d.dnes?' dn':'')+'"><h2>'+(k===d.dnes?'<i>dnes</i> ':'')+DNY7[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</h2>'+
+        (S.length?'<ul>'+S.map(function(p){return '<li style="--pc:'+esc(p.barva||'#8a9590')+'"><b>'+esc(p.od)+' – '+esc(p.do)+'</b><span>'+esc(p.kdo)+(p.profese?' <i>'+esc(p.profese)+'</i>':'')+'</span></li>'}).join('')+'</ul>':'<p class="ob-rzs0">Nikdo nemá směnu.</p>')+'</section>'}
     el.innerHTML=(h||'<p class="ob-sum">Rozpis zatím není.</p>')+'<p class="ob-sum">Rozpis se může změnit.'+(mojeDoch()?'':' Docházku píchejte na recepci.')+'</p>'})
   .catch(function(e){el.innerHTML='<p class="ob-sum">Rozpis se nepodařilo načíst. '+esc(e.message||'')+'</p>'})}
 function sekce(){var h=location.hash.replace(/^#o\/?/,'').split('/')[0],M=moduly();if(h==='hledat')return 'hledat';if(h==='ridic'&&M.indexOf('doprava')>=0)return 'ridic';if(M.length===1)return M[0];return M.indexOf(h)>=0?h:''}
@@ -371,7 +371,7 @@ function kresli(){if(!box||!document.body.contains(box))return;var s=sekce(),sc=
   if(s==='dochazka'&&!mojeDoch())rozpisTym($('#obrozp',box));
   /* s evidencí: vlastní docházka nahoře, rozpis všech jen ke čtení se načte po rozbalení */
   if(s==='dochazka'&&mojeDoch()){var rzt=$('.ob-rzt',box);rzt.addEventListener('toggle',function(){if(rzt.open&&!rzt._n){rzt._n=1;rozpisTym($('#obrozp',box))}})}
-  else if(s==='dochazka'&&window.KKD){KKD.po=function(){if(sekce()==='dochazka'&&document.body.contains(box))filtruj()};KKD.app($('#obdoch',box))}
+  if(s==='dochazka'&&mojeDoch()&&window.KKD){KKD.po=function(){if(sekce()==='dochazka'&&document.body.contains(box))filtruj()};KKD.app($('#obdoch',box))}
   filtruj();
   /* plánek a kalendář ubytování = stejná obrazovka jako v plné administraci (přesuny přetažením, detail rezervace) */
   var rz=$('#obrz',box);if(rz&&A.rezervace){box.classList.add('siroky');var rs=rz.dataset.sek||'ubytovani';if(rs==='pujcovna')KK.LS.set('rez.tab.pujcovna','lodd');else KK.LS.set('rez.tab.ubytovani',KK.LS.get('o.tab.u')==='kal'?'kal':'dnes');try{A.rezervace(rz,rs);new MutationObserver(function(){clearTimeout(rz._zt);rz._zt=setTimeout(function(){var i=$('.ob-qi',box);if(i&&i.value.trim()){var q=bezD(i.value).trim();qStav(i,q,zvyrazni(q,0))}},40)}).observe(rz,{childList:true,subtree:true})}catch(x){rz.innerHTML='<p class="ob-0">Plánek se nepodařilo načíst.</p>'}}
