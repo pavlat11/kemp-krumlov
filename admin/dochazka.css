@@ -822,6 +822,26 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-vpo.prch{border-color:#f1d3a8;background:#fdf0de;color:#8f5208}
 .dh-vpo.prch:hover{background:#fbe3c2}
 .dh-col.ne .dh-vp .dh-vpn b{color:inherit}
-.dh-auzb{display:inline-flex;align-items:center;gap:4px;margin:6px 0 0;padding:6px 12px;min-height:34px;border:1.5px solid #2F6B4F;border-radius:999px;background:#EAF3EE;color:#2F6B4F;font:inherit;font-size:14px;font-weight:700;cursor:pointer;width:max-content}
+.dh-auzb{display:inline-flex;align-items:center;justify-content:center;gap:4px;margin:0;padding:3px 10px;min-height:28px;border:1.5px solid #2F6B4F;border-radius:999px;background:#EAF3EE;color:#2F6B4F;font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;width:max-content}
+.dh-al span>.dh-avnb{margin-top:6px}
+/* Moje docházka: kompaktnější řádky, Upravit čas ve vlastním sloupci uprostřed */
+.dh-al li{padding:10px 14px;gap:10px}
+.dh-al li>b{font-size:14px;font-weight:700;color:#2b3a31}
+.dh-al li>span:not(.dh-auc){font-size:15px;font-weight:600;color:#14201a}
+.dh-al li>span small{font-size:12.5px;font-weight:600;margin-top:2px}
+.dh-al strong{font-variant-numeric:tabular-nums;font-size:15px;text-align:right}
+.dh-alu li{grid-template-columns:72px minmax(0,1fr) auto 64px}
+.dh-al .dh-auc{display:flex;align-items:center;justify-content:center}
+.dh-amm{display:flex;flex-direction:column;align-items:center;line-height:1.15;text-align:center}
+.dh-amm small{font-size:12px;font-weight:600;color:#56625A;text-transform:uppercase;letter-spacing:.04em}
+@media (max-width:380px){.dh-alu li{grid-template-columns:64px minmax(0,1fr) auto 56px;gap:6px;padding:10px 12px}}
 .dh-auzb:hover,.dh-auzb:focus-visible{background:#2F6B4F;color:#fff}
 .dh-vo label.f{display:block;margin:0 0 14px}
+/* pruh průběhu běžící směny v Moje docházka */
+.dh-apr{flex-basis:100%;width:100%;margin-top:2px}
+.dh-apr .dh-aprb{height:8px;margin:0 0 6px;border-radius:99px}
+.dh-apr .dh-aprb i{border-radius:99px}
+.dh-aprt{display:flex!important;justify-content:space-between;gap:10px;font-size:13px!important;font-weight:500;color:var(--mut)}
+.dh-aprt b{color:var(--ink,#14201a);font-weight:700}
+.dh-aprt .w,.dh-aprt .w b{color:#A3501A}
+.dh-ted{flex-wrap:wrap}.dh-ted>span{display:inline-flex;align-items:center;gap:10px}
