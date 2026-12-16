@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       db:
-        image: mariadb:10.11
+        image: public.ecr.aws/docker/library/mariadb:10.11   # zrcadlo oficiálního obrazu (Docker Hub vrací GitHubu 429)
         env:
           MARIADB_DATABASE: kemp
           MARIADB_USER: kk
