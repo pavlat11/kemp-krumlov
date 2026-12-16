@@ -86,25 +86,26 @@ function navod(s,nazev){styl();var d=document.createElement('dialog');d.classNam
 /* instalačky (.exe / .apk) – sestavuje je GitHub (instalacky/, workflow Instalačky), vždy poslední verze */
 var STAH='https://github.com/pavlat11/kemp-krumlov/releases/latest/download/';
 var SOUB={system:{win:'KempKrumlov-Windows.exe',and:'KempKrumlov-Android.apk'},dochazka:{win:'Dochazka-Windows.exe',and:'Dochazka-Android.apk'}};
-function instalacky(app,tl){var f=SOUB[app]||SOUB.system;tl=tl||'btn';
+/* vse=true → vždy obě tlačítka (Nastavení → Aplikace, odkud se posílá i do telefonů) */
+function instalacky(app,tl,vse){var f=SOUB[app]||SOUB.system;tl=tl||'btn';var an=android&&!vse,wi=windows&&!vse;
   var w='<a class="'+esc(tl)+'" href="'+STAH+f.win+'" data-kkst="Windows" rel="noopener">Stáhnout pro Windows</a>',
       a='<a class="'+esc(tl)+'" href="'+STAH+f.and+'" data-kkst="Android" rel="noopener">Stáhnout pro Android</a>';
   return '<div class="kka-st" style="opacity:1"><b>Nebo jako instalačka</b> – samostatná aplikace, nainstaluje se jako každý jiný program:</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0">'+(android?a:windows?w:w+a)+'</div>'+
-    '<p class="kka-st">'+(android?'Po stažení soubor otevřete a potvrďte <b>Instalovat</b>. Když se telefon zeptá, povolte instalaci z tohoto zdroje.'
-      :windows?'Po stažení soubor spusťte. Když se objeví „Systém Windows ochránil váš počítač“, klikněte na <b>Další informace</b> → <b>Přesto spustit</b>.'
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0">'+(an?a:wi?w:w+a)+'</div>'+
+    '<p class="kka-st">'+(an?'Po stažení soubor otevřete a potvrďte <b>Instalovat</b>. Když se telefon zeptá, povolte instalaci z tohoto zdroje.'
+      :wi?'Po stažení soubor spusťte. Když se objeví „Systém Windows ochránil váš počítač“, klikněte na <b>Další informace</b> → <b>Přesto spustit</b>.'
       :'Windows: když se objeví „Systém Windows ochránil váš počítač“, klikněte na <b>Další informace</b> → <b>Přesto spustit</b>. Android: povolte instalaci z tohoto zdroje.')+
-    ' Úpravy systému se v aplikaci projeví samy, bez nové instalace.'+(ios?' Pro iPhone a iPad instalačka není – použijte tlačítko výše.':'')+'</p>'}
+    ' Úpravy systému se v aplikaci projeví samy, bez nové instalace.'+(ios||vse?' Pro iPhone a iPad instalačka není – použijte tlačítko výše.':'')+'</p>'}
 
 /* karta se stavem a tlačítkem; o.tl = třídy tlačítka, o.text = úvodní věta, o.po(udalost) */
 function vykresli(x){var el=x.el,o=x.o,s=stav();
   var tl=o.tl||'btn pri';
   el.classList.add('kka');
   el.innerHTML=(o.text?'<p>'+o.text+'</p>':'')+
-    (s==='spusteno'?'<p class="kka-ok">✓ Právě ji používáte jako nainstalovanou aplikaci.</p>'
+    (s==='spusteno'?'<p class="kka-ok">✓ Právě ji používáte jako nainstalovanou aplikaci.</p>'+(o.app&&o.vse?instalacky(o.app,o.tlStah,true):'')
      :'<div><button type="button" class="'+esc(tl)+'" data-kka>'+esc(o.tlText||'Nainstalovat aplikaci')+'</button></div>'+
       '<p class="kka-st">'+(s==='lze'?'Po kliknutí se otevře okno instalace – stačí potvrdit.':s==='ios'?'Na iPhonu a iPadu se aplikace přidává ručně – ukážeme jak.':'Ukážeme přesně, kde v tomto prohlížeči instalaci najdete.')+
-      (o.pozn?' '+o.pozn:'')+'</p>'+(o.app&&!ios?instalacky(o.app,o.tlStah):''));
+      (o.pozn?' '+o.pozn:'')+'</p>'+(o.app&&(o.vse||!ios)?instalacky(o.app,o.tlStah,o.vse):''));
   Array.prototype.forEach.call(el.querySelectorAll('[data-kkst]'),function(a){a.addEventListener('click',function(){if(o.stazeno)o.stazeno(a.getAttribute('data-kkst'))})});
   var b=el.querySelector('[data-kka]');if(b)b.onclick=function(){
     if(odlozeny){var e=odlozeny;odlozeny=null;e.prompt();(e.userChoice||Promise.resolve({})).then(function(){vykresli(x)});return}
