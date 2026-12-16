@@ -324,3 +324,8 @@ html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff
 /* instalace jako aplikace – pod formulářem povolení zařízení */
 .pk-msg.pk-app{flex:0 0 auto;max-width:480px;width:100%;gap:10px;border-top:1px solid var(--line);padding-top:18px;margin-top:6px}
 .pk-app h2{margin:0;font-size:20px}.pk-app .kka p{font-size:15px;margin:0 0 12px}.pk-app .kka-st{font-size:13.5px}
+/* žádost o povolení zařízení */
+.pk-zad{flex:0 0 auto;margin-top:4px;padding-top:22px;border-top:1.5px solid var(--line);gap:14px}
+.pk-zad h2{margin:0;text-align:center;font-size:24px}
+.pk-zad>p{text-align:center;font-size:17px}
+.pk-zadf{display:flex;flex-direction:column;gap:14px}

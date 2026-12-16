@@ -227,6 +227,24 @@ function klient() {
     y = await spr('zkusebni', { akce: 'stav' }); over(y.kod === 200 && y.d.dochazka === false, 'žádní zkušební lidé nezůstali', y.d);
   }
 
+  console.log('== Docházka – žádost o povolení zařízení s píchačkou');
+  {
+    const zad = klient(), zad2 = klient();
+    let y = await zad('doch_zar_zadost', { nazev: '', kdo: '' }); over(y.kod === 400, 'žádost bez názvu zařízení nejde', y.d);
+    y = await zad('doch_zar_zadost', { nazev: 'CI mobil', kdo: 'CI <b>tester</b>' }); over(y.kod === 200, 'žádost o povolení zařízení se pošle bez přihlášení', y.d);
+    y = await zad('doch_kiosk'); over(y.kod === 200 && y.d.zarizeni === false && y.d.zadost && y.d.zadost.stav === 'ceka', 'píchačka ukáže, že žádost čeká', y.d);
+    y = await zad('doch_zar_zadost', { nazev: 'CI mobil' }); over(y.kod === 409, 'druhá žádost ze stejného zařízení se odmítne', y.d);
+    y = await spr('doch_nast'); const zz = (y.d.zadostiZar || []).filter(z => z.nazev === 'CI mobil');
+    over(zz.length === 1 && zz[0].kdo === 'CI <b>tester</b>', 'správce vidí čekající žádost', y.d.zadostiZar);
+    y = await obs('doch_zar_vyrid', { id: zz[0] && zz[0].id, povolit: true }); over(y.kod === 403, 'obsluha žádost nepovolí', y.d);
+    y = await spr('doch_zar_vyrid', { id: zz[0] && zz[0].id, povolit: true }); over(y.kod === 200, 'správce žádost povolí', y.d);
+    y = await zad('doch_kiosk'); over(y.kod === 200 && y.d.zarizeni === true, 'po povolení píchačka na zařízení funguje', y.d);
+    y = await zad2('doch_zar_zadost', { nazev: 'CI cizí' }); const y2 = await spr('doch_nast'); const z2 = (y2.d.zadostiZar || []).filter(z => z.nazev === 'CI cizí')[0];
+    y = await spr('doch_zar_vyrid', { id: z2 && z2.id, povolit: false }); over(y.kod === 200, 'správce žádost zamítne', y.d);
+    y = await zad2('doch_kiosk'); over(y.d.zarizeni === false && y.d.zadost && y.d.zadost.stav === 'zamitnuto', 'zamítnuté zařízení píchačku neotevře a ukáže zamítnutí', y.d);
+    y = await spr('doch_nast'); for (const z of (y.d.zarizeni || []).filter(z => z.nazev === 'CI mobil')) await spr('doch_zarizeni_smaz', { id: z.id });
+  }
+
   console.log('== Docházka – úpravy z píchačky jen jako žádost, schvaluje správce');
   await dochazka(obs);
 

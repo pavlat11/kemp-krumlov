@@ -45,7 +45,9 @@ function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
   box.innerHTML='<form class="pk-msg pk-pov" novalidate><h1>Píchačka na tomto zařízení</h1><p>Aby nešla otevřít odkudkoli z internetu, musí ji tady jednou povolit <b>správce</b> svým přihlášením. Zařízení si to pak zapamatuje.</p>'+
     (d.muzeParovat?'<p>Přihlášen(a): <b>'+esc(d.jmeno)+'</b></p>':'<label data-hl>Přihlašovací jméno<input name="u" autocomplete="username" autocapitalize="none"></label><label data-hl>Heslo<input name="p" type="password" autocomplete="current-password"></label>'+
       '<label data-kl style="display:none">Ověřovací kód z aplikace<small style="display:block;font-weight:400;opacity:.75">nebo záložní kód</small><input name="k" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label>')+
-    '<label>Název zařízení<input name="n" value="Recepce"></label><p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Povolit píchačku</button></form>';
+    '<label>Název zařízení<input name="n" value="Recepce"></label><p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Povolit píchačku</button></form>'+
+    (d.muzeParovat?'':zadostHtml(d.zadost));
+  box.dataset.zst=zst(d);zadostKlik(d);
   /* instalace píchačky jako aplikace (../js/aplikace.js) – jen tady, kde je správce */
   if(window.KKA&&!KKA.spusteno()){box.insertAdjacentHTML('beforeend','<div class="pk-msg pk-app"><h2>Aplikace na plochu</h2><div data-app></div></div>');KKA.karta($('[data-app]',box),{tl:'pk-b',app:'dochazka',tlStah:'pk-b',text:'Píchačku si můžete na tomto zařízení nainstalovat jako aplikaci s ikonou <b>Docházka</b> – otevře se přes celou obrazovku bez adresního řádku.'})}
   var f=$('form',box),er=$('.pk-err',box),mfa=false;
@@ -61,6 +63,21 @@ function povolit(d){$('#pkpod').textContent='Zařízení není povolené';
         if(mfa&&x.kod!==401&&x.kod!==403){er.textContent=x.message;er.hidden=false;f.k.select();return}
         if(mfa)kodKrok(false);
         er.textContent=x.kod===403&&!/vypnutý/.test(x.message)?'Píchačku smí povolit jen správce.':x.message;er.hidden=false;if(!d.muzeParovat)req('logout',{}).catch(function(){})})}}
+
+/* ---------- žádost o povolení: kdo není správce, pošle žádost; správce ji povolí v administraci a píchačka se tu sama otevře ---------- */
+function zst(d){return d.muzeParovat?'spr':d.zadost?d.zadost.stav:'-'}
+function zadostHtml(z){
+  if(z&&z.stav==='ceka')return '<div class="pk-msg pk-pov pk-zad" role="status"><h2>Žádost čeká na správce</h2><p>Odesláno '+esc(String(z.kdy||'').slice(8,10).replace(/^0/,'')+'. '+String(z.kdy||'').slice(5,7).replace(/^0/,'')+'. v '+String(z.kdy||'').slice(11,16))+' jako <b>'+esc(z.nazev||'')+'</b>. Jakmile ji správce povolí, píchačka se tady sama otevře.</p></div>';
+  return '<div class="pk-msg pk-pov pk-zad">'+(z&&z.stav==='zamitnuto'?'<p class="pk-err">Správce minulou žádost zamítl. Můžete poslat novou.</p>':'')+
+    '<h2>Nejste správce?</h2><p>Pošlete správci žádost. Dostane ji e-mailem i v administraci a povolí ji jedním klikem.</p>'+
+    '<button type="button" class="pk-b" data-zad>Požádat správce o povolení</button>'+
+    '<form class="pk-zadf" novalidate hidden><label>Název zařízení<input name="zn" maxlength="60" placeholder="např. Recepce, mobil Jany"></label><label>Vaše jméno <small style="font-weight:400;opacity:.75">nepovinné</small><input name="zk" maxlength="60" autocomplete="name"></label>'+
+    '<p class="pk-err" role="alert" hidden></p><button class="pk-b pri">Poslat žádost správci</button></form></div>'}
+function zadostKlik(d){var b=$('[data-zad]',box);if(!b)return;var f=$('.pk-zadf',box),er=$('.pk-err',f);
+  b.onclick=function(){b.hidden=true;f.hidden=false;f.zn.focus()};
+  f.onsubmit=function(e){e.preventDefault();er.hidden=true;var t=$('button',f);t.disabled=true;
+    req('doch_zar_zadost',{nazev:f.zn.value.trim(),kdo:f.zk.value.trim()}).then(function(){return req(kioskUrl())}).then(function(x){D=x;povolit(x)})
+      .catch(function(x){t.disabled=false;er.textContent=x.message;er.hidden=false})}}
 
 /* ---------- výběr jména ---------- */
 function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textContent='Ťukněte na své jméno';if(!D||!D.zarizeni)return;
@@ -335,7 +352,9 @@ function formular(u,r){var d=UP;casovac(120000);
 var $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
 
 /* jména a stavy se obnovují každých 30 s (kdyby někdo píchal z jiného zařízení) */
-function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskUrl()).then(function(d){D=d;d._t=Date.now();if(!d.zarizeni){if(!$('.pk-pov',box))povolit(d);return}if(!vyb&&!HQ&&$('.pk-g',box))jmena()}).catch(function(){})}
+function obnov(){if((RT||KM)&&Date.now()-RTt>120000){RT=0;KM=0}return req(kioskUrl()).then(function(d){D=d;d._t=Date.now();if(!d.zarizeni){var pv=$('.pk-pov',box),fo=document.activeElement&&box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';if(!pv||(box.dataset.zst!==zst(d)&&!fo))povolit(d);return}
+  /* žádost správce mezitím povolil → rovnou jména */
+  if($('.pk-pov',box)){$('#pkpod').textContent='Ťukněte na své jméno';jmena();return}if(!vyb&&!HQ&&$('.pk-g',box))jmena()}).catch(function(){})}
 clearInterval(obnovT);obnovT=setInterval(obnov,30000);
 /* doba v práci, pruh směny a „končí za“ běží průběžně i mezi obnovami dat (bez obnovení stránky) */
 function tikej(){if(!D||!D._t)return;var dt=Math.floor((Date.now()-D._t)/60000);
