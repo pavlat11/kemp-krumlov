@@ -90,7 +90,7 @@ var K=[
    '<li><b>Odhlášení po 12 hodinách.</b> Přihlášení do administrace platí nejvýš 12 hodin, pak se musíte přihlásit znovu. Zavřením prohlížeče se odhlásíte také.</li>'+
    '<li><b>Změna hesla odhlásí ostatní zařízení.</b> Kdo si změní heslo (nebo mu ho změní správce), zůstane přihlášený jen tam, kde heslo měnil – všude jinde se odhlásí.</li>'+
    '<li><b>Ochrana proti hádání hesla.</b> Počítají se jen <b>špatné</b> pokusy: po 10 za 15 minut z jednoho připojení, nebo na jeden účet, se přihlašování na zbytek té čtvrthodiny zablokuje. Správná přihlášení se nepočítají, takže víc lidí na recepci se nezablokuje.</li>'+
-   '<li><b>Dvoufázové ověření.</b> Pro <b>správce je povinné</b>; ostatním ho správce může zapnout – viz kapitola Dvoufázové ověření.</li>'+
+   '<li><b>Dvoufázové ověření.</b> Pro <b>správce je zapnuté automaticky</b> (jde vypnout v Uživatelé → Upravit); ostatním ho správce může zapnout – viz kapitola Dvoufázové ověření.</li>'+
    '<li><b>Citlivé změny hlásí e-mail.</b> Číslo účtu pro zálohy a e-mail kempu smí měnit jen správce a každá změna přijde všem správcům e-mailem. Fakturu jde poslat jen na e-mail hosta; jinam ji pošle správce.</li>'+
    '<li><b>Vlastní docházka.</b> Vedoucí s právem Docházka si vlastní směny zapíše jen „ke schválení“ – schvaluje je správce.</li>'+
    '<li><b>Práva hlídá server.</b> Co kdo smí (sekce, souhrny, docházka), nastavíte v <b>Uživatelé</b>. Bez práva se člověk do sekce nedostane ani přímým odkazem.</li>'+
@@ -101,7 +101,7 @@ var K=[
   '<div class="np-go">'+jdi('uzivatele','Uživatelé')+'</div>'}],
 
  ['dvoufazove','Dvoufázové ověření','Kód z telefonu navíc k heslu – zapíná správce',function(){return ''+
-  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. Pro účty <b>správců je povinné</b>; ostatním ho <b>zapíná jen správce</b> – u každého uživatele zvlášť. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
+  '<p><b>Dvoufázové ověření</b> znamená, že se člověk při přihlášení kromě hesla prokáže i <b>6místným kódem z aplikace v telefonu</b>. Kdo zjistí heslo, bez telefonu se nepřihlásí. U účtů <b>správců je zapnuté automaticky</b>, ale správce ho může u kteréhokoli účtu (i svého) vypnout v <b>Uživatelé → Upravit</b>; o vypnutí přijde všem správcům e-mail. Ostatním ho <b>zapíná jen správce</b> – u každého uživatele zvlášť. Pokud má účet vyplněný e-mail, musí se při prvním nastavení telefonu opsat i kód z e-mailu; účet bez e-mailu opisuje jen kód z aplikace. Správce musí mít e-mail vyplněný vždy. Kdo ho zapnuté nemá, přihlašuje se jen heslem.</p>'+
   '<h3>Zapnutí a vypnutí (správce)</h3>'+
   '<ol class="np-ol">'+
    '<li>V <b>Uživatelé</b> klikněte u člověka na <b>Upravit</b>.</li>'+

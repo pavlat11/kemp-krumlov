@@ -1278,8 +1278,22 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       'Hosté na webu zkušební rezervace nevidí, nebrání skutečným rezervacím a nikomu z nich nechodí e-maily.</p>'+
       '<p style="margin:0 0 14px">'+(nZk?'<span class="badge">Nahráno: '+nZk+' '+(nZk===1?'rezervace':nZk<5?'rezervace':'rezervací')+'</span>':'<span class="badge">Nic nahráno</span>')+'</p>'+
       '<div class="row"><button type="button" class="btn pri" data-a="zkVloz">'+(nZk?'Nahrát zkušební data znovu':'Nahrát zkušební data')+'</button>'+(nZk?'<button type="button" class="btn dan" data-a="zkSmaz">Smazat zkušební data</button>':'')+'</div>'+
-      '<p class="mut" style="margin:12px 0 0;font-size:13.5px">Smazáním zmizí jen zkušební data – skutečné rezervace, platby, lidé a docházka zůstanou beze změny.</p></section>';
+      '<p class="mut" style="margin:12px 0 0;font-size:13.5px">Smazáním zmizí jen zkušební data – skutečné rezervace, platby, lidé a docházka zůstanou beze změny.</p></section>'+
+      (window.KKS&&KKS.on?zkDochHtml():'');
   }
+  /* zkušební data jen pro docházku – rezervace, platby a faktury se nemění */
+  var ZKD=null;   /* null = nevím, true/false = zkušební lidé v docházce jsou / nejsou */
+  function zkDochHtml(){if(ZKD===null&&KKS.prihlasen)KKS.post('zkusebni',{akce:'stav'}).then(function(d){ZKD=!!d.dochazka;var e=document.getElementById('zkdoch');if(e)e.outerHTML=zkDochHtml()},function(){});
+    return '<section class="card zk" id="zkdoch" style="margin-top:16px"><h2>Zkušební data jen pro docházku</h2><p class="mut" style="margin:0 0 12px">Nahraje jen docházku: 24 zkušebních lidí se směnami, rozpisem, žádostmi ke schválení, volnem, výměnami směn a výplatními podklady. '+
+      'Rezervace, platby a faktury se nezmění. PIN zkušebních lidí je 1111.</p>'+
+      '<p style="margin:0 0 14px"><span class="badge">'+(ZKD===null?'Zjišťuji…':ZKD?'Nahráno: 24 lidí v docházce':'Nic nahráno')+'</span></p>'+
+      '<div class="row"><button type="button" class="btn pri" data-a="zkdVloz">'+(ZKD?'Nahrát docházku znovu':'Nahrát zkušební docházku')+'</button>'+(ZKD?'<button type="button" class="btn dan" data-a="zkdSmaz">Smazat zkušební docházku</button>':'')+'</div>'+
+      '<p class="mut" style="margin:12px 0 0;font-size:13.5px">Smazáním zmizí jen zkušební lidé a jejich docházka – skuteční lidé a jejich záznamy zůstanou.</p></section>'}
+  function zkdVloz(){ptej('Nahrát zkušební docházku?\n\nPřibude 24 zkušebních lidí se směnami, žádostmi, volnem a výměnami. Rezervace, platby a faktury se nezmění. Pokud už zkušební docházka nahraná je, nahradí se novou k dnešnímu dni.',{ok:'Nahrát'}).then(function(ok){if(!ok)return;
+    toast('Nahrávám zkušební docházku…');
+    KKS.post('zkusebni',{akce:'doch_vloz'}).then(function(d){ZKD=true;KK.zaznam('Nastavení','nahrána zkušební docházka ('+d.lidi+' lidí, '+d.smen+' záznamů)');kresli();toast('Nahráno: '+d.lidi+' lidí v docházce.')},function(e){toast('Nahrání se nepovedlo: '+e.message,1)})})}
+  function zkdSmaz(){ptej('Smazat zkušební docházku?\n\nZmizí zkušební lidé v docházce se směnami a záznamy. Skuteční lidé, rezervace a platby zůstanou.',{ok:'Smazat zkušební docházku',nebezp:1}).then(function(ok){if(!ok)return;
+    KKS.post('zkusebni',{akce:'doch_smaz'}).then(function(d){ZKD=false;KK.zaznam('Nastavení','smazána zkušební docházka ('+d.lidi+' lidí)');kresli();toast('Zkušební docházka smazána.')},function(e){toast(e.message,1)})})}
   /* hromadné akce v seznamu */
   var HA=[['pot','Potvrdit',function(r){return r.stav==='pop'}],['uby','Ubytovat',function(r){return r.stav==='pot'}],['odj','Odhlásit',function(r){return r.stav==='uby'}],['zru','Zrušit',function(r){return r.stav==='pop'||r.stav==='pot'}]];
   function vybrane(){var a=R.vse();return a.filter(function(r){return VY[r.id]})}
@@ -1614,13 +1628,13 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
   function zkVloz(){ptej('Nahrát zkušební data?\n\nPřibudou zkušební rezervace, platby, faktury a docházka s lidmi a směnami. Hosté na webu je neuvidí a nikomu nepřijde e-mail. Pokud už zkušební data nahraná jsou, nahradí se novými k dnešnímu dni.',{ok:'Nahrát'}).then(function(ok){if(!ok)return;
     toast('Nahrávám zkušební data…');
     setTimeout(function(){var n;try{R.obnov(R.vse().filter(function(x){return !x.ukazka}));n=R.ukazka(true)}catch(e){toast('Nahrání se nepovedlo: '+e.message,1);return}
-      var hotovo=function(d){KK.zaznam('Nastavení','nahrána zkušební data ('+n+' rezervací'+(d?', '+d.lidi+' lidí v docházce, '+d.platby.nove+' plateb, '+d.platby.nfaktur+' faktur':'')+')');kresli();
+      var hotovo=function(d){if(d)ZKD=true;KK.zaznam('Nastavení','nahrána zkušební data ('+n+' rezervací'+(d?', '+d.lidi+' lidí v docházce, '+d.platby.nove+' plateb, '+d.platby.nfaktur+' faktur':'')+')');kresli();
         toast('Nahráno: '+n+' rezervací'+(d?', '+d.platby.nove+' plateb, '+d.platby.nfaktur+' faktur, '+d.lidi+' lidí v docházce':'')+'.');if(window.KKP&&KKP.nacti)KKP.nacti().catch(function(){})};
       if(window.KKS&&KKS.on&&KKS.prihlasen)KKS.post('zkusebni',{akce:'vloz'}).then(hotovo,function(e){kresli();toast('Rezervace nahrány, zbytek se nepovedl: '+e.message,1)});else hotovo(null)},30)})}
   function zkSmaz(){var nU=R.vse().filter(function(x){return x.ukazka}).length;
     ptej('Smazat zkušební data?\n\nZmizí '+nU+' zkušebních rezervací, jejich platby a faktury a zkušební lidé v docházce se směnami. Skutečná data zůstanou.',{ok:'Smazat zkušební data',nebezp:1}).then(function(ok){if(!ok)return;
       try{R.obnov(R.vse().filter(function(x){return !x.ukazka}))}catch(e){toast(e.message,1);return}
-      var hotovo=function(){KK.zaznam('Nastavení','smazána zkušební data ('+nU+' rezervací)');kresli();toast('Zkušební data smazána.');if(window.KKP&&KKP.nacti)KKP.nacti().catch(function(){})};
+      var hotovo=function(){ZKD=false;KK.zaznam('Nastavení','smazána zkušební data ('+nU+' rezervací)');kresli();toast('Zkušební data smazána.');if(window.KKP&&KKP.nacti)KKP.nacti().catch(function(){})};
       if(window.KKS&&KKS.on&&KKS.prihlasen)KKS.post('zkusebni',{akce:'smaz'}).then(hotovo,function(e){kresli();toast(e.message,1)});else hotovo()})}
   box.addEventListener('change',function(e){var t=e.target,f=t.form;if(!f||f.id!=='rpof')return;if(t.name==='rez'){var MX=t.value?R.poskozMax(t.value):R.lodeCelkem();[].forEach.call(f.querySelectorAll('input[type=checkbox]'),function(c){var k=c.name.slice(2),mx=+MX[k]||0,n=f['n_'+k];n.max=mx;c.disabled=!mx;n.disabled=!mx;if(!mx){c.checked=false;n.value=0}else if(+n.value>mx)n.value=mx;c.closest('label').classList.toggle('off',!mx);c.closest('label').hidden=!!t.value&&!mx;c.closest('label').title=t.value?'host měl '+mx:'skladem '+mx});return}if(t.type==='checkbox'){var n=f['n_'+t.name.slice(2)];if(t.checked&&!+n.value)n.value=1;if(!t.checked)n.value=0}else if(/^n_/.test(t.name)){f['c_'+t.name.slice(2)].checked=+t.value>0}});
   box.addEventListener('submit',function(e){if(e.target.id!=='rpof')return;e.preventDefault();var f=e.target;var vy=[];[].forEach.call(f.querySelectorAll('input[type=checkbox]'),function(c){var k=c.name.slice(2),n=Math.round(+f['n_'+k].value||0);if(c.checked&&n>0)vy.push([k,n])});if(!vy.length){toast('Zaškrtněte aspoň jednu věc a nastavte počet.',1);return}var MXa=f.rez.value?R.poskozMax(f.rez.value):R.lodeCelkem(),zl=vy.filter(function(v){return v[1]>(+MXa[v[0]]||0)})[0];if(zl){toast(R.poskozNazev(zl[0])+': '+(f.rez.value?'host měl půjčeno jen ':'skladem je jen ')+(+MXa[zl[0]]||0)+' ks.',1);return}if(!f.popis.value.trim()){toast('Napište, co se stalo.',1);f.popis.focus();return}var kdo=(KK.auth.meSync()||{}).jmeno;vy.forEach(function(v){R.poskozPridej(v[0],v[1],f.popis.value,kdo,f.rez.value,f.typ.value)});KK.zaznam('Rezervace',(f.typ.value==='ztraceno'?'ztraceno: ':'poškozeno: ')+vy.map(function(v){return v[1]+'× '+R.poskozNazev(v[0])}).join(', '));kresli();toast('Nahlášeno – odečteno ze skladu.')});
@@ -1676,6 +1690,8 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
       else if(s.a==='blk')form(null,{blk:1});
       else if(s.a==='zkVloz')zkVloz();
       else if(s.a==='zkSmaz')zkSmaz();
+      else if(s.a==='zkdVloz')zkdVloz();
+      else if(s.a==='zkdSmaz')zkdSmaz();
       else if(s.vm){var n=R.nast(),v=R.vyp().slice(),i=v.indexOf(s.vm);if(i<0)v.push(s.vm);else v.splice(i,1);n.vyp=v;R.ulozNast(n);KK.zaznam('Rezervace',R.nazev(s.vm)+(i<0?' vypnuto z rezervace':' zapnuto do rezervace'));toast(R.nazev(s.vm)+(i<0?' vypnuto – hosté si ho nevyberou.':' zapnuto.'));kresli()}
       return}
     if(t.closest&&t.closest('.rl-x'))return;
@@ -1790,7 +1806,7 @@ function uzivatele(m){
       '<dialog id="ud" class="dlg" aria-labelledby="udt"><form method="dialog" id="uf" novalidate><h2 id="udt"></h2><div class="grid" style="gap:12px">'+
       '<label class="f">Jméno a příjmení<input class="inp" name="jmeno" required autocomplete="off"></label>'+
       '<label class="f">Přihlašovací jméno<small>Bez mezer a diakritiky, např. jana.novakova</small><input class="inp" name="login" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>'+
-      '<label class="f">E-mail<small>Nepovinné – lze se jím i přihlásit</small><input class="inp" name="email" type="email" autocomplete="off"></label>'+
+      '<label class="f">E-mail<small>U správce povinné, jinak nepovinné – lze se jím i přihlásit</small><input class="inp" name="email" type="email" autocomplete="off"></label>'+
       '<label class="f">Role<select class="inp" name="role">'+RO.map(function(r){return '<option value="'+r+'"'+(r==='obsluha'?' selected':'')+'>'+KK.ROLE[r]+'</option>'}).join('')+'</select></label>'+
       '<fieldset class="f up-f" data-vz><legend>Vzhled administrace<small>Aplikace = velké dlaždice a jen dnešní práce, na mobilu i na PC. Plná = celá administrace podle zaškrtnutých sekcí.</small></legend><div class="vz-g">'+
         '<label class="vz-o"><input type="radio" name="vzhled" value="aplikace"><span><b>Aplikace pro obsluhu</b><small>Ubytování, Lodě, Doprava – jen to, co je potřeba udělat</small></span></label>'+
@@ -1805,7 +1821,7 @@ function uzivatele(m){
       '<fieldset class="f up-f"><legend>Docházka<small>PIN, úvazek a sazbu nastavíte v Provoz → Docházka.</small></legend><div class="sw-l">'+
         '<label class="sw dh-sw"><input type="checkbox" name="dh_ev"><span aria-hidden="true"></span><i class="dh-swt">Eviduje docházku<small class="dh-swm">Píchá na recepci PINem</small></i></label>'+
         '<label class="sw dh-sw"><input type="checkbox" name="dh_pf"><span aria-hidden="true"></span><i class="dh-swt">Smí zapsat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci i v administraci</small></i></label></div></fieldset>'+
-      ((window.KKS&&KKS.on)?'<fieldset class="f up-f" data-mfa><legend>Dvoufázové ověření<small>Při přihlášení navíc 6místný kód z aplikace v telefonu (Google / Microsoft Authenticator). Po zapnutí si uživatel telefon nastaví při příštím přihlášení. Zapíná a vypíná jen správce.</small></legend><div class="sw-l">'+
+      ((window.KKS&&KKS.on)?'<fieldset class="f up-f" data-mfa><legend>Dvoufázové ověření<small>Při přihlášení navíc 6místný kód z aplikace v telefonu (Google / Microsoft Authenticator). Po zapnutí si uživatel telefon nastaví při příštím přihlášení. Zapíná a vypíná jen správce. U správců je zapnuté automaticky; když ho vypnete, přijde všem správcům e-mail.</small></legend><div class="sw-l">'+
         '<label class="sw"><input type="checkbox" name="mfa"><span aria-hidden="true"></span>Vyžadovat kód z telefonu</label></div>'+
         '<div class="row" data-mfas hidden style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><span class="badge" data-mfat></span><button type="button" class="btn sm gh" id="umfa" title="Ztracený nebo nový telefon">Nový telefon – nastavit znovu</button></div></fieldset>':'')+
       '<label class="f" data-heslo>Heslo<small>Aspoň 8 znaků. Předejte ho uživateli, heslo si pak může změnit kliknutím na své jméno vlevo dole.</small><span class="row" style="gap:8px"><input class="inp" name="heslo" type="text" autocomplete="new-password" spellcheck="false" style="flex:1"><button type="button" class="btn sm gh" id="ug">Vytvořit</button></span></label>'+
@@ -1837,6 +1853,7 @@ function uzivatele(m){
       var z={jmeno:f.jmeno.value,login:f.login.value,email:f.email.value,role:f.role.value,heslo:f.heslo.value,prava:{}};SK.forEach(function(k){z.prava[k]=f['pr_'+k].checked?1:0});
       z.vzhled=z.role==='admin'?'plna':vzhled();z.platby=f.platby.checked;z.souhrny=f.souhrny.checked;z.cena=f.cena.checked;z.zrusPlatbu=f.zrusPlatbu.checked;if(z.vzhled==='aplikace')KK.APP_SEKCE.forEach(function(k){z.prava[k]=f['ap_'+k].checked?1:0});
       if(z.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(z.email)){er.textContent='E-mail nevypadá správně.';er.hidden=false;f.email.focus();return}
+      if(!z.email&&(edit&&edit.id===ja.id?ja.role:z.role)==='admin'){er.textContent='Správce musí mít vyplněný e-mail (posílá se na něj kód při nastavení ověření a upozornění).';er.hidden=false;f.email.focus();return}
       var mfaZm=f.mfa&&(edit?!!edit.mfaZap!==f.mfa.checked:f.mfa.checked);if(f.mfa)z.mfa=f.mfa.checked;
       var pr=edit?KK.uzivatele.uprav(edit.id,{jmeno:z.jmeno,email:z.email,role:edit.id===ja.id?undefined:z.role,prava:z.prava,vzhled:z.vzhled,platby:z.platby,souhrny:z.souhrny,cena:z.cena,zrusPlatbu:z.zrusPlatbu,mfa:mfaZm?z.mfa:undefined}):KK.uzivatele.pridej(z);
       if(mfaZm)pr=pr.then(function(u){KK.zaznam('Uživatelé',(z.mfa?'zapnuto':'vypnuto')+' dvoufázové ověření pro '+z.jmeno.trim());return u});
