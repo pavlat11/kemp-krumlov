@@ -834,7 +834,7 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-al .dh-auc{display:flex;align-items:center;justify-content:center}
 .dh-amm{display:flex;flex-direction:column;align-items:center;line-height:1.15;text-align:center}
 .dh-amm small{font-size:12px;font-weight:600;color:#56625A;text-transform:uppercase;letter-spacing:.04em}
-@media (max-width:380px){.dh-alu li{grid-template-columns:64px minmax(0,1fr) auto 56px;gap:6px;padding:10px 12px}}
+@media (max-width:480px){.dh-alu li{grid-template-columns:62px minmax(0,1fr) auto 50px;gap:6px;padding:10px 12px}}
 .dh-auzb:hover,.dh-auzb:focus-visible{background:#2F6B4F;color:#fff}
 .dh-vo label.f{display:block;margin:0 0 14px}
 /* pruh průběhu běžící směny v Moje docházka */
@@ -845,3 +845,5 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-aprt b{color:var(--ink,#14201a);font-weight:700}
 .dh-aprt .w,.dh-aprt .w b{color:#A3501A}
 .dh-ted{flex-wrap:wrap}.dh-ted>span{display:inline-flex;align-items:center;gap:10px}
+.dh-auzb i{font-style:normal}
+@media (max-width:560px){.dh-avl{display:none}}
