@@ -1630,15 +1630,20 @@ function kk_doch($A, $POST) {
   /* ---------- APLIKACE OBSLUHY: rozpis směn jen ke čtení (kdo neeviduje docházku) – kdo kdy slouží, bez poznámek, PINů a mezd ---------- */
   case 'doch_rozpis_tym':
     kk_musi();
-    $L = kk_doch_lide(false);
-    $od = date('Y-m-d', strtotime('monday this week'));
-    $do = date('Y-m-d', strtotime('+14 days', strtotime($od)));
-    $sm = [];
+    /* ?od=RRRR-MM-DD&dny=7|42 – týden nebo kalendář (jako na píchačce), nejvýš 70 dní od dneška */
+    $dnes = date('Y-m-d'); $od = $dnes;
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['od'] ?? '') && strtotime($_GET['od']) && abs(strtotime($_GET['od'] . ' 12:00') - strtotime($dnes . ' 12:00')) <= 70 * 86400) $od = date('Y-m-d', strtotime($_GET['od'] . ' 12:00'));
+    $dny = max(1, min(42, (int) ($_GET['dny'] ?? 7)));
+    $do = date('Y-m-d', strtotime('+' . $dny . ' days', strtotime($od . ' 12:00')));
+    $L = kk_doch_lide(false); $P = []; $pouzite = [];
     foreach (kk_doch_plan($od, $do) as $p) {
       if (!isset($L[$p['uid']]) || !$L[$p['uid']]['aktivni']) continue;
-      $sm[] = ['den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'profese' => $p['profeseNazev'], 'barva' => $p['barva'], 'kdo' => trim($L[$p['uid']]['jmeno'])];
+      $P[] = ['uid' => $p['uid'], 'den' => $p['den'], 'od' => $p['od'], 'do' => $p['do'], 'profese' => $p['profese']]; $pouzite[$p['uid']] = 1;
     }
-    kk_out(['od' => $od, 'do' => $do, 'smeny' => $sm, 'dnes' => date('Y-m-d')]);
+    $lide = [];
+    foreach ($L as $u) if (isset($pouzite[$u['id']])) $lide[] = ['id' => $u['id'], 'jmeno' => trim($u['jmeno']), 'foto' => $u['foto']];
+    kk_out(['od' => $od, 'dny' => $dny, 'dnes' => $dnes, 'lide' => $lide, 'plan' => $P,
+            'profese' => array_map(function ($x) { return ['id' => $x['id'], 'nazev' => $x['nazev'], 'barva' => $x['barva']]; }, array_values(kk_doch_profese()))]);
 
   case 'doch_ted':
     $ja = kk_musi();

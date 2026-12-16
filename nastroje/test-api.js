@@ -96,7 +96,8 @@ function klient() {
     y = await obs('doch_profese', { profese: [{ id: '', nazev: 'CI', barva: '#000000' }] });
     over(y.kod === 403, 'obsluha nesmí měnit seznam profesí', y.d);
     y = await obs('doch_rozpis_tym');
-    over(y.kod === 200 && Array.isArray(y.d.smeny) && !JSON.stringify(y.d).includes('pozn'), 'obsluha vidí rozpis směn týmu jen ke čtení (bez poznámek)', y.d);
+    over(y.kod === 200 && Array.isArray(y.d.plan) && Array.isArray(y.d.lide) && !JSON.stringify(y.d).includes('pozn') && !JSON.stringify(y.d).includes('sazba'), 'obsluha vidí rozpis směn týmu jen ke čtení (bez poznámek a mezd)', y.d);
+    y = await obs('doch_rozpis_tym&dny=42&od=2000-01-01'); over(y.kod === 200 && y.d.od === y.d.dnes && y.d.dny === 42, 'rozpis týmu: datum mimo rozsah se nahradí dneškem', y.d);
     y = await anon('doch_rozpis_tym');
     over(y.kod === 401, 'rozpis týmu bez přihlášení nejde', y.d);
     y = await spr('doch_profese', { profese: P0.concat([{ id: '', nazev: 'CI plavčík', barva: '#123456' }]) });
