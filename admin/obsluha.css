@@ -910,3 +910,4 @@ td.ob-r0{padding:18px 6px;color:var(--mut)}
 @media (max-width:640px){.ob-rj{min-width:0;max-width:112px}.ob-rj>span:last-child{white-space:normal;font-size:12.5px;line-height:1.15}.ob-rzav{width:24px;height:24px;font-size:10px}.ob-rzp button{min-height:34px;padding:0 10px;font-size:13px}.ob-rzpw{gap:6px 10px}.ob-rzh{justify-content:center}}
 .ob-rzt{margin-top:16px}
 .ob-rzt>summary{cursor:pointer;padding:14px 16px;margin-bottom:12px;border-radius:20px;background:#fff;font-weight:700;box-shadow:0 1px 2px rgba(20,32,26,.06)}
+.ob-rzp[aria-label=Profese]{margin-left:auto;justify-content:flex-end}
