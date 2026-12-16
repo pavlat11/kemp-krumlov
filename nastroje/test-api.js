@@ -247,6 +247,21 @@ function klient() {
     y = await spr('doch_nast'); for (const z of (y.d.zarizeni || []).filter(z => z.nazev === 'CI mobil')) await spr('doch_zarizeni_smaz', { id: z.id });
   }
 
+  console.log('== Docházka – úprava vlastního času z profilu jde ke schválení');
+  {
+    const vcera = new Date(Date.now() - 86400000), dv = vcera.getFullYear() + '-' + String(vcera.getMonth() + 1).padStart(2, '0') + '-' + String(vcera.getDate()).padStart(2, '0');
+    await spr('doch_uziv_prava', { id: uid, eviduje: true, profil: false });
+    let y = await obs('doch_moje_zadost', { zaznam: 0, prichod: dv + ' 08:00', odchod: dv + ' 16:00', duvod: 'CI' }); over(y.kod === 403, 'bez povolení ze svého účtu úpravu poslat nejde', y.d);
+    await spr('doch_uziv_prava', { id: uid, eviduje: true, profil: true });
+    y = await obs('doch_moje_zadost', { zaznam: 0, prichod: dv + ' 08:00', odchod: dv + ' 16:00', duvod: 'CI zapomněl' }); const zid = y.d.id;
+    over(y.kod === 200 && zid, 's povolením pošle chybějící směnu ke schválení', y.d);
+    y = await obs('doch_moje&mesic=' + dv.slice(0, 7)); over((y.d.zadosti || []).some(z => z.id === zid && z.stav === 'ceka' && z.zdroj === 'profil'), 'v Moje docházka vidí svou čekající úpravu', y.d.zadosti);
+    y = await spr('doch_kontrola'); over((y.d.zadosti || []).some(z => z.id === zid), 'správce ji vidí v Ke schválení', null);
+    y = await obs('doch_zadost_vyrid', { id: zid, schvalit: true }); over(y.kod === 403, 'obsluha si úpravu sama neschválí', y.d);
+    y = await obs('doch_moje_zadost_zrus', { id: zid }); over(y.kod === 200, 'obsluha žádost stáhne', y.d);
+    await spr('doch_uziv_prava', { id: uid, eviduje: false, profil: false });
+  }
+
   console.log('== Docházka – úpravy z píchačky jen jako žádost, schvaluje správce');
   await dochazka(obs);
 
