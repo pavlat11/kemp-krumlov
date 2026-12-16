@@ -20,15 +20,18 @@ const pkg = require('./package.json');
 
 const KK = pkg.kk || { url: 'https://www.kemp-krumlov.cz/admin/', nazev: 'Kemp Krumlov' };
 const DOMENA = 'kemp-krumlov.cz';
+const DOCASNA = '408445.w45.wedos.ws';  // dočasná adresa WEDOS (než se přepne doména)
 // vlastní složka dat podle ASCII názvu (s diakritikou v názvu Electron složku neurčí správně);
 // každá aplikace (celý systém / Docházka) má svou, takže se navzájem nepřepisují
+// dočasná adresa je jen http – ať se v ní chová jako zabezpečená (service worker, schránka…)
+app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', 'http://' + DOCASNA);
 app.setPath('userData', path.join(app.getPath('appData'), pkg.name || 'kemp-krumlov-aplikace'));
 const IKONA = path.join(__dirname, fs.existsSync(path.join(__dirname, 'ikona-dochazka.png')) ? 'ikona-dochazka.png' : 'ikona-system.png');
 
 function nasDomena(u) {
   try {
     const x = new URL(u);
-    return (x.protocol === 'https:' || x.protocol === 'http:') && (x.hostname === DOMENA || x.hostname.endsWith('.' + DOMENA));
+    return (x.protocol === 'https:' || x.protocol === 'http:') && (x.hostname === DOMENA || x.hostname.endsWith('.' + DOMENA) || x.hostname === DOCASNA);
   } catch (e) { return false; }
 }
 function venku(u) {

@@ -1,5 +1,6 @@
 // Kemp Krumlov – Android aplikace (obal, který načítá živý web).
 // Dvě aplikace z jednoho kódu (flavor): „system“ = celý systém (admin/), „dochazka“ = píchačka (dochazka/).
+// Dočasně (než se doména kemp-krumlov.cz přepne z WordPressu) míří na dočasnou adresu WEDOS.
 // Úpravy webu se v aplikaci projeví hned – novou instalačku je potřeba jen při změně tohoto obalu.
 plugins { id 'com.android.application' }
 
@@ -22,13 +23,13 @@ android {
             dimension 'aplikace'
             applicationId 'cz.kempkrumlov.system'
             resValue 'string', 'app_name', 'Kemp Krumlov'
-            buildConfigField 'String', 'START_URL', '"https://www.kemp-krumlov.cz/admin/"'
+            buildConfigField 'String', 'START_URL', '"http://408445.w45.wedos.ws/admin/"'
         }
         dochazka {
             dimension 'aplikace'
             applicationId 'cz.kempkrumlov.dochazka'
             resValue 'string', 'app_name', 'Docházka'
-            buildConfigField 'String', 'START_URL', '"https://www.kemp-krumlov.cz/dochazka/"'
+            buildConfigField 'String', 'START_URL', '"http://408445.w45.wedos.ws/dochazka/"'
         }
     }
 

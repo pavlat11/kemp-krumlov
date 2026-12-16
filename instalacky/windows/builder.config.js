@@ -1,9 +1,10 @@
 // Nastavení instalačky pro Windows (electron-builder).
 // KK_APP=system (výchozí) → „Kemp Krumlov“ (celý systém, admin/), KK_APP=dochazka → „Docházka“ (píchačka).
 'use strict';
+// Dočasně (než se doména kemp-krumlov.cz přepne z WordPressu) míří na dočasnou adresu WEDOS.
 const APP = {
-  system: { id: 'cz.kempkrumlov.system', nazev: 'Kemp Krumlov', soubor: 'KempKrumlov-Windows', url: 'https://www.kemp-krumlov.cz/admin/', ikona: 'ikona-system.png' },
-  dochazka: { id: 'cz.kempkrumlov.dochazka', nazev: 'Docházka Kemp Krumlov', soubor: 'Dochazka-Windows', url: 'https://www.kemp-krumlov.cz/dochazka/', ikona: 'ikona-dochazka.png' }
+  system: { id: 'cz.kempkrumlov.system', nazev: 'Kemp Krumlov', soubor: 'KempKrumlov-Windows', url: 'http://408445.w45.wedos.ws/admin/', ikona: 'ikona-system.png' },
+  dochazka: { id: 'cz.kempkrumlov.dochazka', nazev: 'Docházka Kemp Krumlov', soubor: 'Dochazka-Windows', url: 'http://408445.w45.wedos.ws/dochazka/', ikona: 'ikona-dochazka.png' }
 };
 const a = APP[process.env.KK_APP || 'system'];
 if (!a) throw new Error('Neznámá aplikace KK_APP=' + process.env.KK_APP);
