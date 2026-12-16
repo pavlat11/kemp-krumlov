@@ -1,0 +1,17 @@
+{
+  "name": "kemp-krumlov-aplikace",
+  "productName": "Kemp Krumlov",
+  "version": "1.0.0",
+  "description": "Kemp Krumlov – aplikace pro Windows (načítá živý web)",
+  "author": "Kemp Krumlov",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis --x64 --config builder.config.js"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

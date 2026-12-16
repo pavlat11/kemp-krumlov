@@ -1,0 +1,117 @@
+# Kemp Krumlov – instalačky aplikací pro Windows (.exe) a Android (.apk).
+# Obě aplikace jen načítají živý web (www.kemp-krumlov.cz/admin/ a /dochazka/),
+# takže úpravy webu se v nich projeví hned. Novou instalačku je potřeba jen při změně obalu (složka instalacky/).
+#
+# - pull request / jiná větev: jen sestaví a uloží jako artefakty běhu (ke zkoušce),
+# - main (po sloučení) nebo ručně (Actions → Instalačky → Run workflow): sestaví a vydá jako
+#   GitHub Release „Aplikace Kemp Krumlov 1.0.N“. Odkazy ke stažení v Nastavení → Aplikace míří
+#   na releases/latest/download/…, takže vždy vedou na poslední verzi.
+#
+# Podpis Androidu (GitHub → Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_B64    obsah souboru ANDROID_KEYSTORE_B64.txt (klíč v base64)
+#   ANDROID_KEYSTORE_HESLO  heslo ke klíči
+# Bez nich se APK podepíše dočasným klíčem a další verze nepůjde nainstalovat přes starou (nutné odinstalovat).
+
+name: Instalačky
+
+on:
+  push:
+    branches: [main]
+    paths: ['instalacky/**', '.github/workflows/instalacky.yml']
+  pull_request:
+    paths: ['instalacky/**', '.github/workflows/instalacky.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: instalacky-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Podpisový klíč
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_HESLO: ${{ secrets.ANDROID_KEYSTORE_HESLO }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_HESLO" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/kk.jks"
+            echo "KK_KEYSTORE_HESLO=$KS_HESLO" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Chybí secret ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_HESLO – APK se podepíše dočasným klíčem."
+            H=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/kk.jks" -storetype PKCS12 -alias kemp -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$H" -keypass "$H" -dname "CN=Kemp Krumlov docasny, C=CZ"
+            echo "KK_KEYSTORE_HESLO=$H" >> "$GITHUB_ENV"
+          fi
+          echo "KK_KEYSTORE=$RUNNER_TEMP/kk.jks" >> "$GITHUB_ENV"
+      - name: Sestavit APK
+        working-directory: instalacky/android
+        env:
+          KK_VERZE: ${{ github.run_number }}
+        run: gradle --no-daemon assembleSystemRelease assembleDochazkaRelease
+      - name: Pojmenovat soubory
+        run: |
+          mkdir -p out
+          cp instalacky/android/app/build/outputs/apk/system/release/app-system-release.apk out/KempKrumlov-Android.apk
+          cp instalacky/android/app/build/outputs/apk/dochazka/release/app-dochazka-release.apk out/Dochazka-Android.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*.apk
+          retention-days: 30
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sestavit instalačky
+        working-directory: instalacky/windows
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+          KK_APP=system npm run build
+          KK_APP=dochazka npm run build
+          mkdir -p ../../out
+          cp dist/KempKrumlov-Windows.exe dist/Dochazka-Windows.exe ../../out/
+          ls -la ../../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/*.exe
+          retention-days: 30
+
+  vydat:
+    needs: [android, windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Vydat (GitHub Release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "aplikace-1.0.${{ github.run_number }}" out/* \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "Aplikace Kemp Krumlov 1.0.${{ github.run_number }}" \
+            --notes "Instalačky aplikací Kemp Krumlov (celý systém) a Docházka pro Windows a Android. Aplikace načítají živý web, úpravy webu se v nich projeví bez nové instalace."
