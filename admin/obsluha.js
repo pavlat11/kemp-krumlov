@@ -162,7 +162,7 @@ function rozpisTym(el){el.innerHTML='<p class="ob-sum">Načítám rozpis…</p>'
       var S=(D[k]||[]).sort(function(p,q){return p.od.localeCompare(q.od)||(p.kdo||'').localeCompare(q.kdo||'','cs')});
       h+='<section class="ob-rz'+(k===d.dnes?' dn':'')+'"><h2>'+(k===d.dnes?'<i>dnes</i> ':'')+DNY7[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</h2>'+
         (S.length?'<ul>'+S.map(function(p){return '<li style="--pc:'+esc(p.barva||'#8a9590')+'"><b>'+esc(p.od)+' – '+esc(p.do)+'</b><span>'+esc(p.kdo)+(p.profese?' <i>'+esc(p.profese)+'</i>':'')+'</span></li>'}).join('')+'</ul>':'<p class="ob-rz0">Nikdo nemá směnu.</p>')+'</section>'}
-    el.innerHTML=(h||'<p class="ob-sum">Rozpis zatím není.</p>')+'<p class="ob-sum">Rozpis se může změnit. Docházku píchejte na recepci.</p>'})
+    el.innerHTML=(h||'<p class="ob-sum">Rozpis zatím není.</p>')+'<p class="ob-sum">Rozpis se může změnit.'+(mojeDoch()?'':' Docházku píchejte na recepci.')+'</p>'})
   .catch(function(e){el.innerHTML='<p class="ob-sum">Rozpis se nepodařilo načíst. '+esc(e.message||'')+'</p>'})}
 function sekce(){var h=location.hash.replace(/^#o\/?/,'').split('/')[0],M=moduly();if(h==='hledat')return 'hledat';if(h==='ridic'&&M.indexOf('doprava')>=0)return 'ridic';if(M.length===1)return M[0];return M.indexOf(h)>=0?h:''}
 function navOdkazy(cls){var M=moduly(),s=sekce(),a=[];if(M.length>1)a.push(['','Přehled','prehled']);M.forEach(function(k){a.push([k,MOD[k].n,k])});if(pichOdkaz())a.push(['pich','Docházka','dochazka']);a.push(['hledat','Hledat','hledat']);
@@ -365,10 +365,12 @@ function ridic(){var X=data(den),G=X.jiz.concat(X.vyz).sort(function(a,b){return
      (g.hot?'':'<button type="button" class="ob-b '+(vy?'k-zpet':'k-ven')+'" data-j="'+i+'" data-hot="1">'+sv(IK.ok,18)+(vy?'Vyzvednuto':'Odjeto')+'</button>')+'</div></li>'});
   return h+'</ol>'}
 function kresli(){if(!box||!document.body.contains(box))return;var s=sekce(),sc=window.scrollY,stejne=s===poslSek;poslSek=s;
-  var f={ubytovani:ubytovani,pujcovna:pujcovna,doprava:doprava,hledat:hledat,ridic:ridic,dochazka:function(){return mojeDoch()?hl('Moje docházka',1,1)+bar('','Hledat směnu, volno, den…')+'<div id="obdoch"></div>':hl('Rozpis směn',1,1)+'<div id="obrozp"></div>'}}[s]||prehled;
+  var f={ubytovani:ubytovani,pujcovna:pujcovna,doprava:doprava,hledat:hledat,ridic:ridic,dochazka:function(){return mojeDoch()?hl('Moje docházka',1,1)+bar('','Hledat směnu, volno, den…')+'<div id="obdoch"></div><details class="ob-rzt"><summary>Rozpis směn celého týmu</summary><div id="obrozp"></div></details>':hl('Rozpis směn',1,1)+'<div id="obrozp"></div>'}}[s]||prehled;
   box.className='ob-c'+(MOD[s]?' m-'+MOD[s].c:s==='ridic'?' m-'+MOD.doprava.c+' ob-rid-v':'');box.innerHTML=f();
   if(s==='hledat')hledatPo();
   if(s==='dochazka'&&!mojeDoch())rozpisTym($('#obrozp',box));
+  /* s evidencí: vlastní docházka nahoře, rozpis všech jen ke čtení se načte po rozbalení */
+  if(s==='dochazka'&&mojeDoch()){var rzt=$('.ob-rzt',box);rzt.addEventListener('toggle',function(){if(rzt.open&&!rzt._n){rzt._n=1;rozpisTym($('#obrozp',box))}})}
   else if(s==='dochazka'&&window.KKD){KKD.po=function(){if(sekce()==='dochazka'&&document.body.contains(box))filtruj()};KKD.app($('#obdoch',box))}
   filtruj();
   /* plánek a kalendář ubytování = stejná obrazovka jako v plné administraci (přesuny přetažením, detail rezervace) */
