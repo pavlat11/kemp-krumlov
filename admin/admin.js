@@ -1260,10 +1260,11 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
           '<div id="kkapp"></div></section>'+
         '<section class="card" style="margin:0">'+hl('dochazka-192.png','Docházka','Píchačka – příchod a odchod')+
           '<p style="margin:0 0 10px">Samostatná aplikace jen na píchání: ťuknout na jméno, zadat PIN. Patří na <b>tablet nebo počítač na recepci</b>, kde se píchá. Nikdo se do ní nepřihlašuje – zařízení jednou povolí správce.</p>'+
-          '<p style="margin:0 0 12px"><a class="btn pri" id="kkdoch" href="'+esc(pkUrl)+'?instalovat=1" target="_blank" rel="noopener">Nainstalovat Docházku</a></p>'+
+          (KKA.ios?'<p style="margin:0 0 12px"><a class="btn pri" id="kkdoch" href="'+esc(pkUrl)+'?instalovat=1" target="_blank" rel="noopener">Nainstalovat Docházku</a></p>'+
           '<p class="mut" style="margin:0 0 8px;font-size:13.5px">Otevře se píchačka v nové záložce a hned nabídne instalaci (na iPhonu a iPadu ukáže návod). Nejlépe to udělejte přímo na tabletu na recepci – adresa je <a href="'+esc(pkUrl)+'" target="_blank" rel="noopener">'+esc(pkUrl.replace(/^https?:\/\//,''))+'</a>.</p>'+
-          '<p class="mut" style="margin:0;font-size:13.5px">Povolení zařízení zůstane – nainstalovaná píchačka ho přebírá z prohlížeče. Na iPadu může aplikace z plochy začít s čistým prohlížečem – pak ji jednou povolte znovu.</p>'+
-          (KKA.instalacky?'<div id="kkdochst" style="margin-top:12px">'+KKA.instalacky('dochazka','btn',true)+'<p class="mut" style="margin:6px 0 0;font-size:13.5px">Instalačka (Windows, Android) je samostatný program s vlastním úložištěm – zařízení v ní správce povolí jednou znovu.</p></div>':'')+'</section>'+
+          '<p class="mut" style="margin:0;font-size:13.5px">Povolení zařízení zůstane – nainstalovaná píchačka ho přebírá z prohlížeče. Na iPadu může aplikace z plochy začít s čistým prohlížečem – pak ji jednou povolte znovu.</p>'
+          :'')+
+          (KKA.instalacky&&!KKA.ios?'<div id="kkdochst">'+KKA.instalacky('dochazka','btn pri',true,true)+'<p class="mut" style="margin:6px 0 0;font-size:13.5px">Instalačka je samostatný program s vlastním úložištěm – zařízení v ní správce jednou povolí (stejně jako v prohlížeči). Adresa píchačky: <a href="'+esc(pkUrl)+'" target="_blank" rel="noopener">'+esc(pkUrl.replace(/^https?:\/\//,''))+'</a></p></div>':'')+'</section>'+
         '</div>'}
     if(nT!=='data')return h;
     if(window.KKI){h+='<div id="kkimp" style="margin:0 0 16px"></div>';setTimeout(function(){var b=document.getElementById('kkimp');if(b)KKI.view(b,{ptej:ptej,toast:toast})},0)}
