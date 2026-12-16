@@ -1432,7 +1432,9 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
     var pichni=function(t,body){$$('[data-pp]',el).forEach(function(x){x.disabled=true});
       post('doch_moje_pichni',body).then(function(r){
         if(r.potreba){app(el);return}
-        var pp=$('.dh-pp',el);if(pp){pp.className='dh-pp ok '+(r.akce==='odchod'?'od':'pr');pp.innerHTML='<b class="dh-ppok">'+(r.akce==='odchod'?'Odchod '+esc(r.cas)+(r.min!=null?' · dnes '+hm(r.min):''):'Příchod '+esc(r.cas))+'</b>'+(r.doplneno?'<span>Odchod '+esc(r.doplneno)+' doplněn, čeká na schválení.</span>':'')}
+        var pp=$('.dh-pp',el);if(pp){pp.className='dh-pp ok '+(r.akce==='odchod'?'od':'pr');pp.innerHTML='<b class="dh-ppok">'+(r.akce==='odchod'?'Odchod '+esc(r.cas)+(r.min!=null?' · dnes '+hm(r.min):''):'Příchod '+esc(r.cas))+'</b>'+(r.doplneno?'<span>Odchod '+esc(r.doplneno)+' doplněn, čeká na schválení.</span>':'')+(r.akce==='odchod'&&vApl()?'<span>Hezký zbytek dne. Odhlašuji…</span>':'')}
+        /* v aplikaci obsluhy po odchodu rovnou odhlásit (Patrik 16. 12. 2026) */
+        if(r.akce==='odchod'&&vApl()){setTimeout(function(){KK.auth.logout().then(function(){location.replace(location.pathname)})},2200);return}
         setTimeout(function(){app(el)},2200)}).catch(function(x){$$('[data-pp]',el).forEach(function(y){y.disabled=false});chyb(x.message)})};
     el.onclick=function(e){var t=e.target.closest('[data-am],[data-pp],[data-ppz],[data-avol],[data-avz],[data-avn],[data-avx],[data-avp],[data-avr],[data-auz],[data-auzn],[data-auzr]');if(!t)return;
       if(t.dataset.auz){var zz=d.smeny.filter(function(x){return x.id===+t.dataset.auz})[0];if(zz)appUprava(el,zz,d);return}
@@ -1450,10 +1452,11 @@ function app(el){if(!APPM)APPM=mesicS(new Date());if(!el.innerHTML)el.innerHTML=
       var a=t.dataset.pp;
       if(a==='zapomenuto'){var v=($('[data-zt]',el)||{}).value;if(!v)return chyb('Zadejte, kdy jste odešli.');return pichni(t,{akce:'zapomenuto',cas:v})}
       /* odchod potvrdit v okně, ať se neukončí směna omylem */
-      if(a==='odchod')return potvrd('Opravdu odcházíte?','Ukončí se vaše dnešní směna'+(d.ted?' (v práci od '+d.ted.od+', zatím '+hm(d.ted.min)+')':'')+'. Příchod pak půjde zapsat znovu.','Ano, odcházím').then(function(ok){if(ok)pichni(t,{akce:'odchod'})});
+      if(a==='odchod')return potvrd('Opravdu odcházíte?','Ukončí se vaše dnešní směna'+(d.ted?' (v práci od '+d.ted.od+', zatím '+hm(d.ted.min)+')':'')+'.'+(vApl()?' Pak vás aplikace odhlásí.':' Příchod pak půjde zapsat znovu.'),'Ano, odcházím').then(function(ok){if(ok)pichni(t,{akce:'odchod'})});
       pichni(t,{akce:a})};
   }).catch(function(x){el.innerHTML='<p class="ob-0"><span>'+esc(x.message)+'</span></p>'})}
 
+var vApl=function(){return document.documentElement.classList.contains('ob-on')};
 /* aplikace obsluhy: úprava vlastního příchodu / odchodu (z = záznam, null = chybějící směna) → žádost ke schválení */
 function appUprava(el,z,d){var dl=document.createElement('dialog');dl.className='dlg dh-dlg dh-vo';dl.setAttribute('aria-labelledby','dhauz');
   var d0=z?z.prichod.slice(0,10):dnesS(),p0=z?cas(z.prichod):'',o0=z&&z.odchod?cas(z.odchod):'',hh=function(t){return t?('0'+t).slice(-5):''};
