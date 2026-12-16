@@ -371,7 +371,7 @@ function kresli(){if(!box||!document.body.contains(box))return;var s=sekce(),sc=
   if(s==='dochazka'&&!mojeDoch())rozpisTym($('#obrozp',box));
   /* s evidencí: vlastní docházka nahoře, rozpis všech jen ke čtení se načte po rozbalení */
   if(s==='dochazka'&&mojeDoch()){var rzt=$('.ob-rzt',box);rzt.addEventListener('toggle',function(){if(rzt.open&&!rzt._n){rzt._n=1;rozpisTym($('#obrozp',box))}})}
-  else if(s==='dochazka'&&window.KKD){KKD.po=function(){if(sekce()==='dochazka'&&document.body.contains(box))filtruj()};KKD.app($('#obdoch',box))}
+  if(s==='dochazka'&&mojeDoch()&&window.KKD){KKD.po=function(){if(sekce()==='dochazka'&&document.body.contains(box))filtruj()};KKD.app($('#obdoch',box))}
   filtruj();
   /* plánek a kalendář ubytování = stejná obrazovka jako v plné administraci (přesuny přetažením, detail rezervace) */
   var rz=$('#obrz',box);if(rz&&A.rezervace){box.classList.add('siroky');var rs=rz.dataset.sek||'ubytovani';if(rs==='pujcovna')KK.LS.set('rez.tab.pujcovna','lodd');else KK.LS.set('rez.tab.ubytovani',KK.LS.get('o.tab.u')==='kal'?'kal':'dnes');try{A.rezervace(rz,rs);new MutationObserver(function(){clearTimeout(rz._zt);rz._zt=setTimeout(function(){var i=$('.ob-qi',box);if(i&&i.value.trim()){var q=bezD(i.value).trim();qStav(i,q,zvyrazni(q,0))}},40)}).observe(rz,{childList:true,subtree:true})}catch(x){rz.innerHTML='<p class="ob-0">Plánek se nepodařilo načíst.</p>'}}
