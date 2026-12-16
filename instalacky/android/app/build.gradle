@@ -1,0 +1,62 @@
+// Kemp Krumlov – Android aplikace (obal, který načítá živý web).
+// Dvě aplikace z jednoho kódu (flavor): „system“ = celý systém (admin/), „dochazka“ = píchačka (dochazka/).
+// Úpravy webu se v aplikaci projeví hned – novou instalačku je potřeba jen při změně tohoto obalu.
+plugins { id 'com.android.application' }
+
+def cisloVerze = (System.getenv('KK_VERZE') ?: '1') as Integer
+
+android {
+    namespace 'cz.kempkrumlov.app'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 34
+        versionCode cisloVerze
+        versionName "1.0.${cisloVerze}"
+    }
+
+    flavorDimensions 'aplikace'
+    productFlavors {
+        system {
+            dimension 'aplikace'
+            applicationId 'cz.kempkrumlov.system'
+            resValue 'string', 'app_name', 'Kemp Krumlov'
+            buildConfigField 'String', 'START_URL', '"https://www.kemp-krumlov.cz/admin/"'
+        }
+        dochazka {
+            dimension 'aplikace'
+            applicationId 'cz.kempkrumlov.dochazka'
+            resValue 'string', 'app_name', 'Docházka'
+            buildConfigField 'String', 'START_URL', '"https://www.kemp-krumlov.cz/dochazka/"'
+        }
+    }
+
+    // podpisový klíč z GitHub secrets (ANDROID_KEYSTORE_B64 → soubor); bez něj se podepíše dočasným klíčem
+    signingConfigs {
+        kemp {
+            storeFile file(System.getenv('KK_KEYSTORE') ?: 'chybi.jks')
+            storePassword System.getenv('KK_KEYSTORE_HESLO') ?: ''
+            keyAlias System.getenv('KK_KEY_ALIAS') ?: 'kemp'
+            keyPassword System.getenv('KK_KEYSTORE_HESLO') ?: ''
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.kemp
+        }
+    }
+
+    buildFeatures { buildConfig true }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

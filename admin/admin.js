@@ -1244,9 +1244,10 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
     /* dvě aplikace k instalaci (js/aplikace.js): „Kemp Krumlov“ = celý systém (tato stránka, po přihlášení administrace nebo aplikace pro obsluhu)
        a „Docházka“ = píchačka (otevře se ../dochazka/?instalovat=1, tam se nabídne instalace – prohlížeč instaluje jen aplikaci otevřené stránky) */
     if(nT==='app'){var pkUrl=new URL('../dochazka/',location.href).href;
-      setTimeout(function(){var b=document.getElementById('kkapp');if(b&&!b.childNodes.length)KKA.karta(b,{nazev:'Kemp Krumlov',tlText:'Nainstalovat celý systém',pozn:'Aplikace potřebuje internet – data se v zařízení neukládají.',
+      setTimeout(function(){var b=document.getElementById('kkapp');if(b&&!b.childNodes.length)KKA.karta(b,{nazev:'Kemp Krumlov',app:'system',stazeno:function(k){KK.zaznam('Nastavení','stažena instalačka Kemp Krumlov pro '+k)},tlText:'Nainstalovat celý systém',pozn:'Aplikace potřebuje internet – data se v zařízení neukládají.',
         po:function(){KK.zaznam('Nastavení','celý systém (Kemp Krumlov) nainstalován jako aplikace v zařízení');toast('Aplikace Kemp Krumlov je nainstalovaná.')}});
-        var d=document.getElementById('kkdoch');if(d)d.onclick=function(){KK.zaznam('Nastavení','otevřena instalace aplikace Docházka')}},0);
+        var d=document.getElementById('kkdoch');if(d)d.onclick=function(){KK.zaznam('Nastavení','otevřena instalace aplikace Docházka')};
+        Array.prototype.forEach.call(document.querySelectorAll('#kkdochst [data-kkst]'),function(a){a.onclick=function(){KK.zaznam('Nastavení','stažena instalačka Docházka pro '+a.getAttribute('data-kkst'))}})},0);
       var ikona=function(src,alt){return '<img src="../img/app/'+src+'" alt="'+alt+'" width="56" height="56" style="flex:0 0 56px;border-radius:14px;box-shadow:0 4px 14px -6px rgba(0,0,0,.4)">'};
       var hl=function(src,n,pod){return '<div style="display:flex;gap:14px;align-items:center;margin:0 0 12px">'+ikona(src,'Ikona '+n)+'<div><h2 style="margin:0">'+n+'</h2><small class="mut">'+pod+'</small></div></div>'};
       return h+'<p class="mut" style="margin:0 0 14px">Na jednom zařízení můžete mít nainstalované obě aplikace vedle sebe – každá má svou ikonu a navzájem se nepřepisují. Na iPhonu a iPadu se obě přidávají stejně: <b>Sdílet</b> → <b>Přidat na plochu</b> → <b>Přidat</b>, vždy na stránce té aplikace (tlačítka níže vás tam dovedou a ukážou návod).</p>'+
@@ -1261,7 +1262,8 @@ var VD=n.voda||{};h+='<section class="card"><h2>Stav vody na Vltavě</h2><p clas
           '<p style="margin:0 0 10px">Samostatná aplikace jen na píchání: ťuknout na jméno, zadat PIN. Patří na <b>tablet nebo počítač na recepci</b>, kde se píchá. Nikdo se do ní nepřihlašuje – zařízení jednou povolí správce.</p>'+
           '<p style="margin:0 0 12px"><a class="btn pri" id="kkdoch" href="'+esc(pkUrl)+'?instalovat=1" target="_blank" rel="noopener">Nainstalovat Docházku</a></p>'+
           '<p class="mut" style="margin:0 0 8px;font-size:13.5px">Otevře se píchačka v nové záložce a hned nabídne instalaci (na iPhonu a iPadu ukáže návod). Nejlépe to udělejte přímo na tabletu na recepci – adresa je <a href="'+esc(pkUrl)+'" target="_blank" rel="noopener">'+esc(pkUrl.replace(/^https?:\/\//,''))+'</a>.</p>'+
-          '<p class="mut" style="margin:0;font-size:13.5px">Povolení zařízení zůstane – nainstalovaná píchačka ho přebírá z prohlížeče. Na iPadu může aplikace z plochy začít s čistým prohlížečem – pak ji jednou povolte znovu.</p></section>'+
+          '<p class="mut" style="margin:0;font-size:13.5px">Povolení zařízení zůstane – nainstalovaná píchačka ho přebírá z prohlížeče. Na iPadu může aplikace z plochy začít s čistým prohlížečem – pak ji jednou povolte znovu.</p>'+
+          (KKA.instalacky?'<div id="kkdochst" style="margin-top:12px">'+KKA.instalacky('dochazka')+'<p class="mut" style="margin:6px 0 0;font-size:13.5px">Instalačka (Windows, Android) je samostatný program s vlastním úložištěm – zařízení v ní správce povolí jednou znovu.</p></div>':'')+'</section>'+
         '</div>'}
     if(nT!=='data')return h;
     if(window.KKI){h+='<div id="kkimp" style="margin:0 0 16px"></div>';setTimeout(function(){var b=document.getElementById('kkimp');if(b)KKI.view(b,{ptej:ptej,toast:toast})},0)}
