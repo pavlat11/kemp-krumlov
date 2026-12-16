@@ -97,7 +97,7 @@ function nastaveni(f,logo,hotovo,zpet){
   Promise.all([KK.mfa.nastav(),nactiQR().catch(function(){})]).then(function(r){var d=r[0],qr='';
     try{var q=qrcode(0,'M');q.addData(d.uri);q.make();qr=q.createSvgTag(5,2,'QR kód pro autentikační aplikaci')}catch(_){}
     var klic=d.tajne.replace(/(.{4})/g,'$1 ').trim();
-    f.innerHTML=logo+'<h1 id="lt">Nastavení ověření</h1><p>'+(d.spravce?'Účty správců mají <b>dvoufázové ověření</b> povinné.':'Správce vám zapnul <b>dvoufázové ověření</b>.')+' Při přihlášení budete kromě hesla opisovat i kód z aplikace v telefonu. Nastavení zabere minutu.</p>'+
+    f.innerHTML=logo+'<h1 id="lt">Nastavení ověření</h1><p>'+(d.spravce?'Účty správců mají <b>dvoufázové ověření</b> zapnuté.':'Správce vám zapnul <b>dvoufázové ověření</b>.')+' Při přihlášení budete kromě hesla opisovat i kód z aplikace v telefonu. Nastavení zabere minutu.</p>'+
       '<ol class="mfa-kr">'+
       '<li><b>Nainstalujte si do telefonu</b> aplikaci <b>Google Authenticator</b> nebo <b>Microsoft Authenticator</b> (zdarma v Google Play i App Store).</li>'+
       '<li><b>V aplikaci přidejte účet</b> (tlačítko +) a <b>naskenujte QR kód</b>:'+(qr?'<div class="mfa-qr">'+qr+'</div>':'')+

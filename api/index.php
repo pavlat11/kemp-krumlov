@@ -223,6 +223,7 @@ try {
     $ja = kk_musi(); $V = kk_vstup();
     if (isset($V['jmeno'])) { if (trim($V['jmeno']) === '') kk_chyba('Jméno nesmí být prázdné.'); $ja['jmeno'] = mb_substr(trim($V['jmeno']), 0, 120); }
     if (isset($V['email'])) $ja['email'] = mb_substr(trim($V['email']), 0, 190);
+    if (isset($V['email']) && ($ja['role'] ?? '') === 'admin' && !filter_var($ja['email'], FILTER_VALIDATE_EMAIL)) kk_chyba('Správce musí mít vyplněný platný e-mail (posílá se na něj kód při nastavení ověření a upozornění).');
     kk_uloz_uzivatele($ja);
     kk_out(['uzivatele' => kk_uzivatele_pro($ja)]);
 
@@ -243,6 +244,7 @@ try {
       $s = $db->prepare("SELECT COUNT(*) FROM kk_users WHERE LOWER(login) = ?"); $s->execute([mb_strtolower($login)]);
       if ((int) $s->fetchColumn()) kk_chyba('Toto přihlašovací jméno už existuje.');
       if (mb_strlen((string) ($V['heslo'] ?? '')) < 8) kk_chyba('Heslo musí mít aspoň 8 znaků.');
+      if (($V['role'] ?? '') === 'admin' && !filter_var(trim((string) ($V['email'] ?? '')), FILTER_VALIDATE_EMAIL)) kk_chyba('Správce musí mít vyplněný platný e-mail (posílá se na něj kód při nastavení ověření a upozornění).');
       $d = ['aktivni' => true, 'vzhled' => ($V['vzhled'] ?? '') === 'aplikace' ? 'aplikace' : 'plna', 'platby' => ($V['platby'] ?? true) !== false,
             'souhrny' => ($V['souhrny'] ?? true) !== false, 'cena' => !empty($V['cena']), 'zrusPlatbu' => !empty($V['zrusPlatbu']), 'vytvoren' => kk_ms()];
       if (!empty($V['mfa'])) $d['mfaPovinne'] = true;
@@ -287,13 +289,21 @@ try {
     if (isset($z['cena'])) $u['data']['cena'] = (bool) $z['cena'];
     if (isset($z['zrusPlatbu'])) $u['data']['zrusPlatbu'] = (bool) $z['zrusPlatbu'];
     /* dvoufázové ověření zapíná a vypíná jen správce; vypnutím se smaže i nastavený telefon a záložní kódy */
-    if (isset($z['mfa'])) { if ($z['mfa']) $u['data']['mfaPovinne'] = true; else unset($u['data']['mfaPovinne'], $u['data']['mfa']); }
+    $mfaVyp = false;
+    if (isset($z['mfa'])) {
+      if ($z['mfa']) { $u['data']['mfaPovinne'] = true; unset($u['data']['mfaVypnuto']); }
+      else { $mfaVyp = kk_mfa_povinne($u); unset($u['data']['mfaPovinne'], $u['data']['mfa']); $u['data']['mfaVypnuto'] = true; }
+    }
     if (isset($z['prava']) && is_array($z['prava'])) $u['data']['prava'] = $prava($z['prava']);
+    /* e-mail je u správců povinný – kontroluje se, když se mění e-mail nebo role (staré účty bez e-mailu jdou upravit jinak dál) */
+    if ((isset($z['email']) || isset($z['role'])) && ($u['role'] ?? '') === 'admin' && !filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) kk_chyba('Správce musí mít vyplněný platný e-mail (posílá se na něj kód při nastavení ověření a upozornění).');
     if ($u['id'] === $ja['id'] && ($u['role'] !== 'admin' || ($u['data']['aktivni'] ?? true) === false)) kk_chyba('Sami sobě nemůžete vzít roli správce ani vypnout účet.');
     $db->beginTransaction();
     kk_uloz_uzivatele($u);
     if (kk_aktivnich_spravcu() < 1) { $db->rollBack(); kk_chyba('Musí zůstat aspoň jeden aktivní správce.'); }
     $db->commit();
+    /* vypnuté ověření u účtu dá vědět všem správcům (kdyby ho vypnul někdo cizí s ukradeným heslem) */
+    if ($mfaVyp) kk_upozorni_spravce('Vypnuto dvoufázové ověření: ' . $u['jmeno'], $ja['jmeno'] . ' vypnul(a) dvoufázové ověření u účtu ' . $u['jmeno'] . ' (' . $u['login'] . '). Pokud o tom nevíte, zapněte ho znovu v Uživatelé → Upravit a změňte heslo.');
     kk_out(['uzivatele' => kk_uzivatele_ven()]);
 
   /* ---------- obsah a nastavení (klíč → JSON) ---------- */
