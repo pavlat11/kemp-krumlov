@@ -1,6 +1,6 @@
 # Instalačky aplikací Kemp Krumlov (Windows .exe, Android .apk)
 
-Dvě aplikace, obě jen **načítají živý web** – úpravy webu se v nich projeví hned, bez nové instalace:
+Dvě aplikace, obě jen **načítají živý web** (dočasně http://408445.w45.wedos.ws/, než se doména kemp-krumlov.cz přepne z WordPressu – pak změnit adresy v android/app/build.gradle a windows/builder.config.js a vydat novou verzi) – úpravy webu se v nich projeví hned, bez nové instalace:
 
 | Aplikace | Adresa | Windows | Android |
 |---|---|---|---|

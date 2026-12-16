@@ -12,7 +12,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/KK"
         android:allowBackup="false"
-        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/sit"
         android:supportsRtl="false">
 
         <activity

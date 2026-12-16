@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
 
     private static final int VYBER_SOUBORU = 11;
     private static final String DOMENA = "kemp-krumlov.cz";
+    private static final String DOCASNA = "408445.w45.wedos.ws";  // dočasná adresa WEDOS (než se přepne doména)
 
     /* skript vložený do každé stránky: tisk a ukládání souborů z prohlížeče (blob:/data:) přes most */
     private static final String SKRIPT =
@@ -148,7 +149,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (!r.isForMainFrame()) return;
                 posledniUrl = r.getUrl().toString();
-                v.loadDataWithBaseURL("https://www." + DOMENA + "/offline", OFFLINE, "text/html", "utf-8", null);
+                v.loadDataWithBaseURL(Uri.parse(BuildConfig.START_URL).getScheme() + "://" + Uri.parse(BuildConfig.START_URL).getHost() + "/offline", OFFLINE, "text/html", "utf-8", null);
             }
         });
 
@@ -198,7 +199,7 @@ public class MainActivity extends Activity {
     private boolean jinde(Uri u) {
         String sch = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
         String host = u.getHost() == null ? "" : u.getHost().toLowerCase();
-        if ((sch.equals("https") || sch.equals("http")) && (host.equals(DOMENA) || host.endsWith("." + DOMENA))) return false;
+        if ((sch.equals("https") || sch.equals("http")) && (host.equals(DOMENA) || host.endsWith("." + DOMENA) || host.equals(DOCASNA))) return false;
         if (sch.equals("about") || sch.equals("blob") || sch.equals("data") || sch.equals("javascript")) return false;
         try {
             Intent i = sch.equals("intent") ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, u);
