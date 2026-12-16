@@ -159,9 +159,9 @@ function rozpisTym(el){el.innerHTML='<p class="ob-sum">Načítám rozpis…</p>'
   KKS.get('doch_rozpis_tym').then(function(d){var D={},dt=function(t){return new Date(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10))},h='';
     d.smeny.forEach(function(x){(D[x.den]=D[x.den]||[]).push(x)});
     for(var x=dt(d.od),b=dt(d.do);x<b;x.setDate(x.getDate()+1)){var k=x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);if(k<d.dnes)continue;
-      var S=(D[k]||[]).sort(function(p,q){return p.od.localeCompare(q.od)||(p.kdo||'').localeCompare(q.kdo||'','cs')});
-      h+='<section class="ob-rz'+(k===d.dnes?' dn':'')+'"><h2>'+(k===d.dnes?'<i>dnes</i> ':'')+DNY7[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</h2>'+
-        (S.length?'<ul>'+S.map(function(p){return '<li style="--pc:'+esc(p.barva||'#8a9590')+'"><b>'+esc(p.od)+' – '+esc(p.do)+'</b><span>'+esc(p.kdo)+(p.profese?' <i>'+esc(p.profese)+'</i>':'')+'</span></li>'}).join('')+'</ul>':'<p class="ob-rz0">Nikdo nemá směnu.</p>')+'</section>'}
+      var S=(D[k]||[]).sort(function(p,q){var m=function(t){var x=String(t).split(':');return +x[0]*60+(+x[1]||0)};return m(p.od)-m(q.od)||(p.kdo||'').localeCompare(q.kdo||'','cs')});
+      h+='<section class="ob-rzs'+(k===d.dnes?' dn':'')+'"><h2>'+(k===d.dnes?'<i>dnes</i> ':'')+DNY7[x.getDay()]+' '+x.getDate()+'. '+(x.getMonth()+1)+'.</h2>'+
+        (S.length?'<ul>'+S.map(function(p){return '<li style="--pc:'+esc(p.barva||'#8a9590')+'"><b>'+esc(p.od)+' – '+esc(p.do)+'</b><span>'+esc(p.kdo)+(p.profese?' <i>'+esc(p.profese)+'</i>':'')+'</span></li>'}).join('')+'</ul>':'<p class="ob-rzs0">Nikdo nemá směnu.</p>')+'</section>'}
     el.innerHTML=(h||'<p class="ob-sum">Rozpis zatím není.</p>')+'<p class="ob-sum">Rozpis se může změnit.'+(mojeDoch()?'':' Docházku píchejte na recepci.')+'</p>'})
   .catch(function(e){el.innerHTML='<p class="ob-sum">Rozpis se nepodařilo načíst. '+esc(e.message||'')+'</p>'})}
 function sekce(){var h=location.hash.replace(/^#o\/?/,'').split('/')[0],M=moduly();if(h==='hledat')return 'hledat';if(h==='ridic'&&M.indexOf('doprava')>=0)return 'ridic';if(M.length===1)return M[0];return M.indexOf(h)>=0?h:''}
