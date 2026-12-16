@@ -854,3 +854,8 @@ html[data-tema="tma"] .dh-lkb{background:#2a3a46}
 .dh-al{margin-bottom:4px}
 .dh-al+.ob-sum,.dh-al~.ob-sum{margin-top:10px}
 .dh-al li>b{white-space:nowrap}
+/* Odpracováno: nadpis sekce jako ostatní, pod ním přepínač měsíce */
+.dh-amn{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 10px}
+.dh-amn b{min-width:130px;text-align:center;font-size:15px;font-weight:700}
+.dh-amn .ob-ic{width:38px;height:38px;font-size:18px;font-weight:700}.dh-amn .ob-ic:disabled{opacity:.35}
+.dh-al{overflow:hidden}
