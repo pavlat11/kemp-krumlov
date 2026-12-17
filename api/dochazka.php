@@ -1338,6 +1338,30 @@ function kk_doch_plan_k($uid, $prichod) {
   }
   return $nej ? ['od' => date('Y-m-d H:i:s', $nej[0]), 'do' => date('Y-m-d H:i:s', $nej[1])] : null;
 }
+/* žádosti, které za člověka vyřídil někdo jiný (schváleno / zamítnuto) – karta „Vyřízeno vedoucím“ v aplikaci.
+   $videno = nejnovější už skrytá položka (čas serveru), starší než 14 dní se neukazuje */
+function kk_doch_vyrizeno($uid, $videno = '') {
+  $db = kk_doch_db();
+  $od = date('Y-m-d H:i:s', strtotime('-14 days'));
+  if (preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string) $videno) && $videno > $od) $od = $videno;
+  $dm = function ($d) { return $d ? date('j. n.', strtotime($d)) : ''; };
+  $hm = function ($t) { return $t ? substr($t, 0, 5) : ''; };
+  $o = [];
+  $s = $db->prepare("SELECT * FROM kk_dochazka_zadosti WHERE user_id = ? AND stav IN ('schvaleno','zamitnuto') AND vyridil IS NOT NULL AND vyridil <> user_id AND vyrizeno_at > ? ORDER BY vyrizeno_at DESC LIMIT 10");
+  $s->execute([$uid, $od]);
+  foreach ($s->fetchAll() as $r) $o[] = ['druh' => 'uprava', 'ok' => $r['stav'] === 'schvaleno', 'nazev' => 'Úprava času ' . ($r['stav'] === 'schvaleno' ? 'schválena' : 'zamítnuta'),
+    'popis' => $dm($r['prichod']) . ' · ' . kk_doch_hm($r['prichod']) . ($r['odchod'] ? ' – ' . kk_doch_hm($r['odchod']) : ''), 'odpoved' => (string) $r['odpoved'], 'vyrizeno' => $r['vyrizeno_at']];
+  $s = $db->prepare("SELECT * FROM kk_dochazka_volno WHERE user_id = ? AND stav IN ('schvaleno','zamitnuto') AND vyridil IS NOT NULL AND vyridil <> user_id AND vyrizeno_at > ? ORDER BY vyrizeno_at DESC LIMIT 10");
+  $s->execute([$uid, $od]);
+  foreach ($s->fetchAll() as $r) $o[] = ['druh' => 'volno', 'ok' => $r['stav'] === 'schvaleno', 'nazev' => (KK_DOCH_VOLNO_TYP[$r['typ']] ?? 'Volno') . ' ' . ($r['stav'] === 'schvaleno' ? 'schváleno' : 'zamítnuto'),
+    'popis' => $dm($r['od']) . ($r['do_'] !== $r['od'] ? ' – ' . $dm($r['do_']) : ''), 'odpoved' => (string) $r['odpoved'], 'vyrizeno' => $r['vyrizeno_at']];
+  $s = $db->prepare("SELECT * FROM kk_dochazka_vymeny WHERE (user_id = ? OR komu = ?) AND stav IN ('schvaleno','zamitnuto') AND vyridil IS NOT NULL AND vyridil <> ? AND vyrizeno_at > ? ORDER BY vyrizeno_at DESC LIMIT 10");
+  $s->execute([$uid, $uid, $uid, $od]);
+  foreach ($s->fetchAll() as $r) $o[] = ['druh' => 'vymena', 'ok' => $r['stav'] === 'schvaleno', 'nazev' => 'Výměna směny ' . ($r['stav'] === 'schvaleno' ? 'schválena' : 'zamítnuta'),
+    'popis' => $dm($r['den']) . ' · ' . $hm($r['od']) . ' – ' . $hm($r['do_']), 'odpoved' => (string) $r['odpoved'], 'vyrizeno' => $r['vyrizeno_at']];
+  usort($o, function ($a, $b) { return strcmp($b['vyrizeno'], $a['vyrizeno']); });
+  return array_slice($o, 0, 10);
+}
 /* pruh průběhu běžící směny: uplynulo od příchodu a zbývá do konce směny z rozpisu (pokud k příchodu nějaká je) */
 function kk_doch_beh_pruh($o, $uid) {
   if (!$o) return [];
@@ -1672,7 +1696,7 @@ function kk_doch($A, $POST) {
   case 'doch_ted':
     $ja = kk_musi();
     $o = kk_doch_otevrena($ja['id']);
-    kk_out(['ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'sek' => max(0, time() - strtotime($o['prichod']))] : null]);
+    kk_out(['ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'sek' => max(0, time() - strtotime($o['prichod']))] : null, 'nove' => count(kk_doch_vyrizeno($ja['id'], (string) ($_GET['videno'] ?? '')))]);
 
   case 'doch_moje':
     $ja = kk_musi();
@@ -1688,7 +1712,7 @@ function kk_doch($A, $POST) {
     $MZ = kk_doch_moje_zadosti($ja['id'], $nast);
     /* uzavřené měsíce (výplaty) v okně, kde jde žádat o úpravu – v nich se Upravit čas neukazuje */
     $UZ = []; foreach (array_unique([$m, date('Y-m'), date('Y-m', strtotime('-' . KK_DOCH_ZADOST_DNY . ' days'))]) as $mm) if (kk_doch_uzavreno($mm . '-01')) $UZ[] = $mm;
-    kk_out(['uzavreno' => $UZ, 'zadosti' => $MZ['zadosti'], 'zadostDny' => KK_DOCH_ZADOST_DNY, 'vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
+    kk_out(['vyrizeno' => kk_doch_vyrizeno($ja['id'], (string) ($_GET['videno'] ?? '')), 'uzavreno' => $UZ, 'zadosti' => $MZ['zadosti'], 'zadostDny' => KK_DOCH_ZADOST_DNY, 'vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
       'zapomenuto' => $zap && !kk_doch_otevrena($ja['id']) ? ['den' => substr($zap['prichod'], 0, 10), 'prichod' => kk_doch_hm($zap['prichod']), 'navrh' => ($pk = kk_doch_plan_k($ja['id'], $zap['prichod'])) ? substr($pk['do'], 11, 5) : null] : null, 'tyden' => $tyd, 'mesicMin' => $mes,
       'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null] + kk_doch_beh_pruh($o, $ja['id']) : null]);
 

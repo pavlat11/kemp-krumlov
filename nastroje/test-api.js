@@ -457,6 +457,11 @@ function klient() {
     y = await spr('doch_zadost_vyrid', { id: z4, schvalit: true });
     over(y.kod === 200 && y.d.zadost.zaznam, 'schválená žádost vytvoří novou směnu', y.d);
     if (y.d.zadost && y.d.zadost.zaznam) { y = await spr('doch_zaznam&id=' + y.d.zadost.zaznam); over(y.kod === 200 && y.d.zaznam.zdroj === 'zadost' && y.d.zaznam.pocita, 'nová směna se počítá do hodin', y.d.zaznam); }
+    /* karta „Vyřízeno vedoucím“ v aplikaci: seznam vyřízených žádostí a počet nových (podle už skrytých) */
+    y = await obs('doch_moje'); over(y.kod === 200 && Array.isArray(y.d.vyrizeno) && y.d.vyrizeno.every(v => v.nazev && v.vyrizeno), 'doch_moje vrací vyřízené žádosti', y.d.vyrizeno);
+    const vNove = y.d.vyrizeno.length;
+    y = await obs('doch_ted'); over(y.kod === 200 && y.d.nove === vNove, 'doch_ted počítá nové vyřízené žádosti', y.d);
+    y = await obs('doch_ted&videno=2999-01-01%2000:00:00'); over(y.kod === 200 && y.d.nove === 0, 'skryté vyřízené žádosti se už nepočítají', y.d);
     await rozpisNastroje(obs);
     await uzaverka(obs);
     await zapomenutyAPlan(obs);
