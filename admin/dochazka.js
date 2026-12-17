@@ -274,9 +274,18 @@ function mesicKresli(b,d){
     (d.uzaverka&&d.uzaverka.stav==='otevreno'?'<p class="dh-uzi w">Měsíc byl znovu otevřen: '+esc(uzStav(d.uzaverka))+'</p>':'')+
     (uz0?'<p class="dh-uzi">'+ZAMEK+'<span><b>Měsíc je uzavřený</b> – '+esc(uzStav(d.uzaverka))+'. Změna směny jde jen s důvodem, který se zapíše do historie.</span></p>':'')+
     (stav.uid?'':'<div class="dh-bar dh-bar2">'+filtrHtml({lide:d.lide,bezPrf:1,bezJp:1})+'</div>');
-  h=h.replace('<span style="flex:1"></span>','<div class="seg" role="group" aria-label="Zobrazení měsíce"><button type="button" data-mpoh="hod" aria-pressed="'+(MPOH==='hod')+'">Hodiny po dnech</button><button type="button" data-mpoh="pvs" aria-pressed="'+(MPOH==='pvs')+'">Plán vs. skutečnost</button></div><span style="flex:1"></span>');
+  h=h.replace('<span style="flex:1"></span>','<div class="seg" role="group" aria-label="Zobrazení měsíce"><button type="button" data-mpoh="hod" aria-pressed="'+(MPOH==='hod')+'">Hodiny po dnech</button><button type="button" data-mpoh="pvs" aria-pressed="'+(MPOH==='pvs')+'">Plán vs. skutečnost</button></div>'+(MPOH==='pvs'?'<div class="seg" role="group" aria-label="Období"><button type="button" data-pvt="mes" aria-pressed="'+(PVT==='mes')+'">Měsíc</button><button type="button" data-pvt="tyd" aria-pressed="'+(PVT==='tyd')+'">Týden</button></div>':'')+'<span style="flex:1"></span>');
+  if(MPOH==='pvs'&&PVT==='tyd'){
+    /* týdenní pohled: místo měsíce šipky po týdnech (po–ne), uzávěrka měsíce se tu nenabízí */
+    if(!stav.tyden)stav.tyden=dS(pondeli(new Date()));
+    var t0=new Date(stav.tyden+'T12:00:00'),t1=new Date(t0);t1.setDate(t1.getDate()+6);
+    var tt=t0.getMonth()===t1.getMonth()?t0.getDate()+'.–'+t1.getDate()+'. '+(t1.getMonth()+1)+'. '+t1.getFullYear():t0.getDate()+'. '+(t0.getMonth()+1)+'.–'+t1.getDate()+'. '+(t1.getMonth()+1)+'. '+t1.getFullYear();
+    h=h.replace(/<button type="button" class="btn ic gh" data-mes="-1"[^>]*>‹<\/button><strong class="dh-mes">[^<]*<\/strong><button type="button" class="btn ic gh" data-mes="1"[^>]*>›<\/button>/,'<button type="button" class="btn ic gh" data-tyd="-7" aria-label="Předchozí týden">‹</button><strong class="dh-mes">'+tt+'</strong><button type="button" class="btn ic gh" data-tyd="7" aria-label="Další týden">›</button>')
+      .replace(/<button type="button" class="dh-uzb[^>]*>[\s\S]*?<\/button>/,'').replace(/<p class="dh-uzi[^"]*">[\s\S]*?<\/p>/g,'')}
   if(MPOH==='pvs'){b.innerHTML=h+'<div id="dhpvs"><div class="dh-skel" role="status" aria-busy="true"><i></i><i></i><i></i><span class="dh-sr">Načítám…</span></div></div>';$('#dhuid',b).onchange=function(){stav.uid=this.value;kresli()};
     b.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.dataset.mpoh){MPOH=t.dataset.mpoh;try{localStorage.setItem('kk_doch_mpoh',MPOH)}catch(x){}return mesicKresli(b,d)}
+      if(t.dataset.pvt){PVT=t.dataset.pvt;try{localStorage.setItem('kk_doch_pvt',PVT)}catch(x){}return mesicKresli(b,d)}
+      if(t.dataset.tyd){var q=new Date(stav.tyden+'T12:00:00');q.setDate(q.getDate()+(+t.dataset.tyd));stav.tyden=dS(q);return mesicKresli(b,d)}
       if(t.dataset.mes){mx.setMonth(mx.getMonth()+(+t.dataset.mes));stav.mesic=mesicS(mx);return kresli()}
       if(t.hasAttribute('data-novy'))return pridat({uid:stav.uid});if(t.dataset.tiskmenu!=null)return tiskMenuMes(t,d,L);if(t.hasAttribute('data-vypl'))return vyplaty(d,L);if(t.hasAttribute('data-uzav'))return uzaverka(d.mesic)};
     return planVs(b,{mesic:d.mesic})}
@@ -319,9 +328,10 @@ function ukoncit(t,x){if(!x||!x.navrh)return;t.disabled=true;
     A.toast(x.jmeno.split(' ')[0]+': odchod '+casDt(x.navrh)+' zapsán ('+hm(r.min)+').');kresli()}).catch(function(e){t.disabled=false;A.toast(e.message,1)})}
 
 /* ----- plán vs. skutečnost (Měsíc → přepínač): kdo chodí pozdě, kdo zůstává déle, kolik hodin navíc ----- */
+var PVT='mes';try{PVT=localStorage.getItem('kk_doch_pvt')==='tyd'?'tyd':'mes'}catch(e){}
 var MPOH='hod';try{MPOH=localStorage.getItem('kk_doch_mpoh')==='pvs'?'pvs':'hod'}catch(e){}
 var PVSR='rozdil';
-function planVs(b,d){return get('doch_plan_vs','&mesic='+d.mesic).then(function(v){var w=$('#dhpvs',b);if(!w)return;var L=v.lide.filter(function(x){return (!stav.uid||x.uid===stav.uid)&&fJmeno(x)}),tol=v.tolerance;
+function planVs(b,d){return get('doch_plan_vs',PVT==='tyd'&&stav.tyden?'&od='+stav.tyden+'&do='+dS(new Date(new Date(stav.tyden+'T12:00:00').getTime()+6*864e5)):'&mesic='+d.mesic).then(function(v){var w=$('#dhpvs',b);if(!w)return;var L=v.lide.filter(function(x){return (!stav.uid||x.uid===stav.uid)&&fJmeno(x)}),tol=v.tolerance;
   var raz={rozdil:function(x){return -(x.skutMin-x.planMin)},pozde:function(x){return -x.pozde},dele:function(x){return -x.deleMin},ne:function(x){return -x.ne},jmeno:function(){return 0}}[PVSR];
   L.sort(function(a,c){return raz(a)-raz(c)||a.jmeno.localeCompare(c.jmeno,'cs')});
   var sg=function(m){return m===0?'0':(m>0?'+':'−')+hd(Math.abs(m))},sum=function(k){return L.reduce(function(a,x){return a+x[k]},0)};
@@ -334,7 +344,7 @@ function planVs(b,d){return get('doch_plan_vs','&mesic='+d.mesic).then(function(
       '<td class="n">'+(x.pozde?'<b class="dh-pvp">'+x.pozde+'×</b><small>Ø '+dobaTxt(x.pozdeMin/x.pozde)+'</small>':'–')+'</td><td class="n">'+(x.driv?x.driv+'×<small>'+dobaTxt(x.drivMin)+'</small>':'–')+'</td><td class="n">'+(x.dele?'<b class="dh-pvl">'+x.dele+'×</b><small>+'+hd(x.deleMin)+' h</small>':'–')+'</td><td class="n">'+(x.ne?'<b class="dh-pvp">'+x.ne+'</b>':'–')+'</td><td class="n">'+(x.bez?x.bez+'×<small>'+hd(x.bezMin)+' h</small>':'–')+'</td></tr>'+det(x)}).join('')+
     '</tbody><tfoot><tr><th scope="row">Celkem</th><td class="n">'+hd(sum('planMin'))+'</td><td class="n">'+hd(sum('skutMin'))+'</td><td class="n"><b>'+sg(sum('skutMin')-sum('planMin'))+'</b></td><td class="n">'+sum('pozde')+'×</td><td class="n">'+sum('driv')+'×</td><td class="n">'+sum('dele')+'× <small>+'+hd(sum('deleMin'))+' h</small></td><td class="n">'+sum('ne')+'</td><td class="n">'+sum('bez')+'×</td></tr></tfoot></table></div></section>'+
     '<p class="mut dh-leg"><span>Porovnává směny z rozpisu se skutečnou docházkou (jen to, co už skončilo). Pozdě / déle = víc než '+tol+' min (tolerance z Nastavení).</span><span>Kliknutím na člověka rozbalíte jeho směny, kliknutím na směnu ji otevřete.</span></p>':
-    '<div class="card dh-empty"><b>V tomto měsíci není co porovnat.</b><span>Přehled se ukáže, až budou ve Směnách naplánované směny a lidé na ně přijdou.</span></div>';
+    '<div class="card dh-empty"><b>V tomto '+(PVT==='tyd'?'týdnu':'měsíci')+' není co porovnat.</b><span>Přehled se ukáže, až budou ve Směnách naplánované směny a lidé na ně přijdou.</span></div>';
   w.onclick=function(e){var r=e.target.closest('[data-pvr]');if(r){PVSR=r.dataset.pvr;return planVs(b,d)}
     var z=e.target.closest('[data-zaz]');if(z)return editor(+z.dataset.zaz);
     var u=e.target.closest('[data-pvu]');if(u){var dt=$('[data-pvd="'+u.dataset.pvu+'"]',w);if(dt){dt.hidden=!dt.hidden;u.classList.toggle('on',!dt.hidden)}}};
