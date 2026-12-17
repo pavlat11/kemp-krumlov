@@ -625,6 +625,7 @@ function klient() {
     y = await kio('doch_kiosk_vymena', { uid: A, pin: PA, akce: 'nabidni', plan: sm.id, pozn: 'CI svatba' });
     const nab = (y.d.vymeny.smeny.find(p => p.id === sm.id) || {}).vymena;
     over(y.kod === 200 && nab && nab.stav === 'nabidka', 'člověk nabídne směnu k výměně', y.d);
+    over(nab && nab.pozn === 'CI svatba', 'poznámka při nabídce směny se uloží', nab);
     y = await kio('doch_kiosk_vymena', { uid: A, pin: PA, akce: 'nabidni', plan: sm.id });
     over(y.kod === 409, 'stejnou směnu nejde nabídnout dvakrát', y.d);
     y = await kio('doch_kiosk_vymena', { uid: A, pin: PA, akce: 'prevezmi', id: nab.id });
@@ -634,6 +635,7 @@ function klient() {
     const vb = y.d.id;
     y = await kio('doch_kiosk_moje', { uid: B, pin: PB });
     over((y.d.vymeny.nabidky || []).some(v => v.id === nab.id && /volno/.test(v.prekazka || '')), 'kolega vidí nabídku i proč si ji vzít nemůže', y.d.vymeny.nabidky);
+    over((y.d.vymeny.nabidky || []).some(v => v.id === nab.id && v.pozn === 'CI svatba'), 'kolega u nabídky vidí poznámku', y.d.vymeny.nabidky);
     y = await kio('doch_kiosk_vymena', { uid: B, pin: PB, akce: 'prevezmi', id: nab.id });
     over(y.kod === 409 && /volno/.test(y.d.chyba || ''), 'kdo má ten den volno, směnu nepřevezme', y.d);
     await spr('doch_volno', { akce: 'zrus', id: vb });

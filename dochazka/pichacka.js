@@ -85,17 +85,19 @@ function jmena(){vyb=null;pin='';rezim='';UP=null;casovac(0);$('#pkpod').textCon
   var PD=D.planDnes||P;var dnesP=function(u){return PD.filter(function(p){return p.den===dn&&p.uid===u.id})};
   /* v práci: pruh průběhu směny (od příchodu do konce směny) a pod ním do kdy / končí za / přes čas */
   var mnT=function(t){var a=String(t||'0:0').split(':');return +a[0]*60+(+a[1]||0)};
-  var osa=function(u,pp,pst){var a=mnT(u.od),t=a+Math.max(0,Math.round(u.min||0)),p=pp.filter(function(q){var o=mnT(q.od),c=mnT(q.do);if(c<=o)c+=1440;return a>=o-180&&a<c})[0]||pp[0],c=mnT(p.do);if(c<=mnT(p.od))c+=1440;
+  var osa=function(u,pp,pst){var a=mnT(u.od),t=a+Math.max(0,Math.round(u.min||0)),p=pp.filter(function(q){var o=mnT(q.od),c=mnT(q.do);if(c<=o)c+=1440;return a>=o-180&&a<c})[0]||pp[0],bez=!p,c;
+    /* bez směny v rozpisu (příchod mimo plán) se pruh počítá na běžných 8 h */
+    if(bez){c=a+480}else{c=mnT(p.do);if(c<=mnT(p.od))c+=1440}
     var zb=c-t,po=Math.max(0,Math.min(100,Math.round((t-a)/Math.max(1,c-a)*100)));
-    var tx=zb<0?'přes čas '+hm(-zb):zb<=60?'končí za '+Math.max(0,zb)+' min':(pst?'':'směna ')+p.od+'–'+p.do;
-    return '<span class="pk-osa'+(zb<0?' w':'')+'" data-osa="'+a+','+t+','+c+'" data-pl="'+esc((pst?'':'směna ')+p.od+'–'+p.do)+'"><i style="width:'+po+'%"></i></span><small class="pk-sm'+(pst?' pk-smr':'')+'">'+(pst||'')+'<span data-osat>'+esc(tx)+'</span></small>'};
+    var pl=bez?'bez směny v rozpisu':(pst?'':'směna ')+p.od+'–'+p.do,tx=zb<0?(bez?'přes 8 h o ':'přes čas ')+hm(-zb):zb<=60?(bez?'8 h za ':'končí za ')+Math.max(0,zb)+' min':pl;
+    return '<span class="pk-osa'+(zb<0?' w':'')+'" data-osa="'+a+','+t+','+c+'"'+(bez?' data-bez="1"':'')+' data-pl="'+esc(pl)+'"><i style="width:'+po+'%"></i></span><small class="pk-sm'+(pst?' pk-smr':'')+'">'+(pst||'')+'<span data-osat>'+esc(tx)+'</span></small>'};
   var tl=function(u){var i=L.indexOf(u),pp=dnesP(u),sm=pp.map(function(p){return p.od+'–'+p.do}).join(', ');
     /* karta: jméno na jeden řádek, pod ním stav (v práci: od kdy + jak dlouho tučně), pod tím směna */
     var st=u.blok?esc('zablokováno do '+u.blok):u.stav==='prace'?'od '+esc(u.od)+' <span class="pk-dl" data-min="'+Math.round(u.min||0)+'">'+esc(hm(u.min))+'</span>':u.stav==='pauza'?esc('pauza od '+u.pauzaOd):sm?esc('směna '+sm):'dnes bez směny';
     var jn=u.jmeno,PMt={};(D.profese||[]).forEach(function(x){PMt[x.id]=x});
     /* štítek provozu podle dnešní směny (u víc směn s různou profesí všechny) */
     var pfs={},pst='';pp.forEach(function(p){var x=PMt[p.profese];if(x&&!pfs[x.id]){pfs[x.id]=1;pst+='<em class="pk-pf" style="--pc:'+esc(x.barva||'#8a948e')+'">'+esc(x.nazev)+'</em>'}});
-    return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'" data-n="'+esc(bezD(u.jmeno))+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')&&sm?osa(u,pp,pst):(pst?'<span class="pk-pfs">'+pst+'</span>':''))+'</span></button>'};
+    return '<button type="button" class="pk-t '+u.stav+'" data-i="'+i+'" data-n="'+esc(bezD(u.jmeno))+'" title="'+esc(jn)+'">'+avatar(u,'pk-av')+'<span class="pk-tx"><b>'+esc(jn)+'</b><small class="pk-ss"><i></i><span>'+st+'</span></small>'+((u.stav==='prace'||u.stav==='pauza')?osa(u,pp,pst):(pst?'<span class="pk-pfs">'+pst+'</span>':''))+'</span></button>'};
   var G=[['V práci','pr',L.filter(function(u){return u.stav==='prace'||u.stav==='pauza'})],['Dnes má směnu','sm',L.filter(function(u){return u.stav==='mimo'&&dnesP(u).length})],['Ostatní','ost',L.filter(function(u){return u.stav==='mimo'&&!dnesP(u).length})]];
   var skup=G.filter(function(g){return g[2].length||g[1]==='pr'}).map(function(g){return '<section class="pk-sk '+g[1]+'"><h2>'+g[0]+' <span>'+g[2].length+'</span></h2>'+(g[2].length?'<div class="pk-g">'+g[2].map(tl).join('')+'</div>':'<p class="pk-sk0">Zatím nikdo nepíchl příchod.</p>')+'</section>'}).join('');
   /* rozpis na 7 dní: tabulka lidé × dny jako „kříž“ – hlavička s dny i sloupec se jmény zůstávají při posouvání na místě.
@@ -235,10 +237,22 @@ function zadostRadek(z){var st=ZST[z.stav]||['',z.stav];
     (z.puvodni?'<span class="pk-zc"><s>'+useky(z.puvodni.prichod,z.puvodni.odchod)+'</s> → <b>'+useky(z.navrh.prichod,z.navrh.odchod||z.puvodni.odchod)+'</b></span>':'<span class="pk-zc"><b>'+useky(z.navrh.prichod,z.navrh.odchod)+'</b>'+(z.navrh.min!=null?' · '+hmK(z.navrh.min):'')+'</span>')+
     (z.duvod?'<small>„'+esc(z.duvod)+'“</small>':'')+(z.stav!=='ceka'&&z.odpoved?'<small class="pk-zo">'+(z.stav==='zamitnuto'||z.stav==='schvaleno'?'Správce: ':'')+esc(z.odpoved)+'</small>':'')+'</div>'+
     (z.stav==='ceka'?'<button type="button" class="pk-b gh sm" data-zrus="'+z.id+'">Stáhnout</button>':'')+'</li>'}
+/* pruh průběhu běžící směny: uplynulo od příchodu, zbývá do konce směny z rozpisu (bez směny v rozpisu se počítá 8 h) */
+var dobaK=function(m){m=Math.max(0,Math.round(m));return m>=60?Math.floor(m/60)+' h'+(m%60?' '+pad(m%60):''):m+' min'};
+var prgIn=function(t0,t1,kd){var n=Date.now(),up=Math.floor((n-t0)/6e4),bez=t1==null;if(bez)t1=t0+8*36e5;
+  var zb=Math.ceil((t1-n)/6e4),po=Math.max(0,Math.min(100,Math.round((n-t0)/Math.max(1,t1-t0)*100)));
+  return '<span class="pk-pb'+(zb<0?' w':'')+'" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+po+'" aria-label="Průběh směny"><i style="width:'+po+'%"></i></span>'+
+    '<div class="pk-pt"><span>Uplynulo <b>'+dobaK(up)+'</b></span><span'+(zb<0?' class="w"':'')+'>'+(bez?(zb<0?'Přes 8 h o <b>'+dobaK(-zb)+'</b>':'Do 8 h zbývá <b>'+dobaK(zb)+'</b>')+' · bez směny v rozpisu':(zb<0?'Přes čas <b>'+dobaK(-zb)+'</b>':'Zbývá <b>'+dobaK(zb)+'</b>')+(kd?' · konec '+esc(kd):''))+'</span></div>'};
+var prgTik=0;
+var prgHtml=function(t){if(!t||t.sek==null)return '';var n=Date.now(),t0=n-t.sek*1e3,t1=t.zbyva!=null?n+t.zbyva*1e3:null;
+  if(!prgTik)prgTik=setInterval(function(){var L=document.querySelectorAll('.pk-prg');if(!L.length){clearInterval(prgTik);prgTik=0;return}
+    [].forEach.call(L,function(x){x.innerHTML=prgIn(+x.dataset.t0,x.dataset.t1?+x.dataset.t1:null,x.dataset.kd)})},30000);
+  return '<div class="pk-prg" data-t0="'+t0+'"'+(t1!=null?' data-t1="'+t1+'" data-kd="'+esc(t.planDo||'')+'"':'')+'><b class="pk-pw">V práci od '+esc(t.od)+'</b>'+prgIn(t0,t1,t.planDo)+'</div>'};
 function prehledUprav(u,hl){var d=UP;casovac(90000);$('#pkpod').textContent=u.jmeno+' · úprava docházky';
   var ceka=d.zadosti.filter(function(z){return z.stav==='ceka'}),star=d.zadosti.filter(function(z){return z.stav!=='ceka'}).slice(0,8);
   box.innerHTML='<div class="pk-up"><div class="pk-uh"><div>'+avatar(u,'pk-av')+'<span><b>'+esc(u.jmeno)+'</b><small>Úprava docházky · každou změnu musí schválit správce, do hodin se započítá až potom</small></span></div>'+
     '<div class="pk-ua"><button type="button" class="pk-b" data-nova>+ Doplnit chybějící směnu</button><button type="button" class="pk-b" data-volno>Volno / nemůžu</button><button type="button" class="pk-b" data-vym>Výměna směn'+(nVym(d)?' <i class="pk-vn">'+nVym(d)+'</i>':'')+'</button><button type="button" class="pk-b" data-pinz>Změnit PIN</button><button type="button" class="pk-b pri" data-zpet>Hotovo</button></div></div>'+
+    prgHtml(d.ted)+
     (hl?'<p class="pk-uok" role="status">'+esc(hl)+'</p>':'')+
     ((d.volno||[]).length?'<section class="pk-us"><h2>Moje volno</h2><ul class="pk-zl">'+d.volno.map(volnoRadek).join('')+'</ul></section>':'')+
     (ceka.length?'<section class="pk-us"><h2>Čeká na schválení <span>'+ceka.length+'</span></h2><ul class="pk-zl">'+ceka.map(zadostRadek).join('')+'</ul></section>':'')+
@@ -365,7 +379,7 @@ function tikej(){if(!D||!D._t)return;var dt=Math.floor((Date.now()-D._t)/60000);
   [].forEach.call(box.querySelectorAll('.pk-dl[data-min]'),function(e){var t=hm(+e.dataset.min+dt);if(e.textContent!==t)e.textContent=t});
   [].forEach.call(box.querySelectorAll('[data-osa]'),function(e){var v=e.dataset.osa.split(',').map(Number),a=v[0],t=v[1]+dt,c=v[2],zb=c-t,po=Math.max(0,Math.min(100,Math.round((t-a)/Math.max(1,c-a)*100)));
     var i=e.firstChild;if(i)i.style.width=po+'%';e.classList.toggle('w',zb<0);
-    var s2=e.nextSibling&&e.nextSibling.querySelector('[data-osat]');if(s2){var tx=zb<0?'přes čas '+hm(-zb):zb<=60?'končí za '+Math.max(0,zb)+' min':e.dataset.pl;if(s2.textContent!==tx)s2.textContent=tx}})}
+    var s2=e.nextSibling&&e.nextSibling.querySelector('[data-osat]');if(s2){var bz=e.dataset.bez,tx=zb<0?(bz?'přes 8 h o ':'přes čas ')+hm(-zb):zb<=60?(bz?'8 h za ':'končí za ')+Math.max(0,zb)+' min':e.dataset.pl;if(s2.textContent!==tx)s2.textContent=tx}})}
 setInterval(tikej,15000);
 nacti();
 })();
