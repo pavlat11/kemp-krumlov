@@ -55,6 +55,7 @@ function admin(m,api){A=api;M=m;kriz(m);
   var t=(location.hash.split('/')[1]||'');if(t==='nastaveni'&&ja().role==='admin'){jdiNast();return}if(/^(dnes|mesic|smeny|lide|kontrola)$/.test(t))stav.tab=t;
   m.innerHTML='<div class="ph"><div><h1>Docházka</h1><p>Píchačka na recepci: <a href="../dochazka/" target="_blank" rel="noopener"><b>'+esc(location.host+location.pathname.replace(/admin\/.*$/,'dochazka/'))+'</b></a></p></div>'+
     '<label class="dh-fq dh-hq"'+(/^(dnes|mesic|smeny|lide)$/.test(stav.tab)?'':' hidden')+'><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-hq value="'+esc(F.q)+'" placeholder="Hledat člověka" aria-label="Hledat člověka podle jména" autocomplete="off"></label>'+'<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Výkazy'],['smeny','Směny'],['lide','Lidé'],['kontrola','Ke schválení']].map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
+  uzPripomen(m);
   m.addEventListener('click',function(e){if(e.defaultPrevented)return;var g=e.target.closest&&e.target.closest('.dh-dppc [data-tab-go]');if(!g)return;e.preventDefault();tabGo(g.dataset.tabGo);scrollTo(0,0)});
   $('.dh-tabs',m).addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(!b)return;stav.tab=b.dataset.tab;history.replaceState(null,'','#dochazka/'+stav.tab);$$('[data-tab]',m).forEach(function(x){x.setAttribute('aria-pressed',x===b)});var hq2=$('.dh-hq',m);if(hq2)hq2.hidden=!/^(dnes|mesic|smeny|lide)$/.test(stav.tab);kresli()});
   filtrNapoj($('#dhb',m),function(b){if(FK)FK(b)});
@@ -62,6 +63,17 @@ function admin(m,api){A=api;M=m;kriz(m);
   hq.addEventListener('input',function(){F.q=hq.value;clearTimeout(hqT);hqT=setTimeout(function(){if(FK)FK($('#dhb',m))},180)});
   hq.addEventListener('keydown',function(e){if(e.key==='Escape'&&hq.value){hq.value='';F.q='';if(FK)FK($('#dhb',m))}});
   return kresli()}
+/* připomínka správci: minulý měsíc už skončil a není uzavřený pro výplaty (jen když v něm někdo pracoval) */
+function uzPripomen(m){m=m||M;if(!m||ja().role!=='admin')return;
+  var d0=new Date(),pm=mesicS(new Date(d0.getFullYear(),d0.getMonth()-1,1));
+  get('doch_uzaverka','&mesic='+pm).then(function(d){var el=$('#dhuzp',m),tb=$('.dh-tabs',m);if(!tb)return;
+    var zav=d.uzaverka&&d.uzaverka.stav==='uzavreno';
+    if(zav||!d.konec||!(d.souhrn||[]).length){if(el)el.remove();return}
+    var P=(d.prekazky||[]).length,nz=MES[+pm.slice(5,7)-1]+' '+pm.slice(0,4);
+    if(!el){el=document.createElement('div');el.id='dhuzp';tb.parentNode.insertBefore(el,tb)}
+    el.className='dh-uzpr'+(P?' w':'');
+    el.innerHTML='<span><b>'+esc(nz.replace(/^./,function(c){return c.toUpperCase()}))+(P?' čeká na uzavření':' je připravený k uzavření')+'</b><small>'+(P?'Ještě '+P+' '+skl(P,'věc','věci','věcí')+' k vyřízení, pak jde měsíc uzavřít pro výplaty.':'Vše je schválené. Uzavřením se hodiny zamknou pro výplaty.')+'</small></span><button type="button" class="btn'+(P?' gh':' pri')+'">'+(P?'Co zbývá':'Uzavřít měsíc…')+'</button>';
+    $('button',el).onclick=function(){uzaverka(pm)}}).catch(function(){})}
 function pocetKontrol(n){var c=$('#dhkk');if(c){c.hidden=!n;c.textContent=n||''}odznakNastav(n)}
 /* odznak u položky Docházka v menu administrace: kolik věcí čeká na schválení (záznamy + žádosti obsluhy) */
 var ODZ=null;
@@ -495,7 +507,7 @@ function uzaverka(m){var mo=+m.slice(5,7),y=m.slice(0,4),nz=MES[mo-1]+' '+y;
       $$('button',dl).forEach(function(b){b.disabled=true});
       post('doch_uzaverka',{mesic:m,akce:otev?'otevrit':'uzavrit',duvod:duv}).then(function(){
         try{KK.zaznam('Docházka',otev?'Otevřen uzavřený měsíc '+nz+' – '+duv:'Uzavřen měsíc '+nz+' ('+S.length+' lidí, '+hd(cM)+' h'+(cK?', '+kc(cK):'')+')')}catch(x){}
-        zav();A.toast(otev?'Měsíc '+nz+' je znovu otevřený.':'Měsíc '+nz+' je uzavřený.');kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})});
+        zav();A.toast(otev?'Měsíc '+nz+' je znovu otevřený.':'Měsíc '+nz+' je uzavřený.');uzPripomen();kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})});
     dl.addEventListener('cancel',function(e){e.preventDefault();zav()});dl.showModal()}).catch(function(x){A.toast(x.message,1)})}
 
 /* očekávaná práce z rezervací po dnech (data rezervací z prohlížeče, window.KKR):
