@@ -334,3 +334,11 @@ html[data-tema="tma"] .pk-sk .pk-t .pk-tx .pk-pf{background:var(--pc);color:#fff
 .pk-vpz{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:14px;font-weight:700}.pk-vpz small{font-weight:400;opacity:.75}
 .pk-vpz input{min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:16px;font-weight:400;background:#fff;user-select:text;-webkit-user-select:text}
 html[data-tema="tma"] .pk-vpz input{background:var(--card);color:#e8f1ec;border-color:var(--ln2)}
+/* pruh průběhu běžící směny v přehledu člověka */
+.pk-prg{padding:14px 18px;border-radius:16px;background:#fff;border:2px solid var(--line)}
+.pk-pw{display:block;font-size:17px;margin-bottom:8px}
+.pk-pb{display:block;height:10px;border-radius:99px;background:#eee7d8;overflow:hidden}
+.pk-pb i{display:block;height:100%;border-radius:99px;background:var(--ok)}.pk-pb.w i{background:var(--pa)}
+.pk-pt{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:15px;color:var(--mut)}.pk-pt b{color:#14201a}.pk-pt .w,.pk-pt .w b{color:#a3501a}
+html[data-tema="tma"] .pk-prg{background:var(--card);border-color:var(--ln2)}
+html[data-tema="tma"] .pk-pb{background:#2a3a31}html[data-tema="tma"] .pk-pt b,html[data-tema="tma"] .pk-pw{color:#e8f1ec}

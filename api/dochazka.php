@@ -1338,6 +1338,13 @@ function kk_doch_plan_k($uid, $prichod) {
   }
   return $nej ? ['od' => date('Y-m-d H:i:s', $nej[0]), 'do' => date('Y-m-d H:i:s', $nej[1])] : null;
 }
+/* pruh průběhu běžící směny: uplynulo od příchodu a zbývá do konce směny z rozpisu (pokud k příchodu nějaká je) */
+function kk_doch_beh_pruh($o, $uid) {
+  if (!$o) return [];
+  $r = ['sek' => max(0, time() - strtotime($o['prichod']))];
+  if ($pk = kk_doch_plan_k($uid, $o['prichod'])) { $r['planDo'] = substr($pk['do'], 11, 5); $r['zbyva'] = strtotime($pk['do']) - time(); }
+  return $r;
+}
 function kk_doch_zapomenute($nast) {
   $po = (int) $nast['zapomenutyPo'];
   if ($po <= 0) return [];
@@ -1639,7 +1646,8 @@ function kk_doch($A, $POST) {
       kk_doch_zaznam($jmP . ' – změnil(a) si PIN na píchačce', $jmP);
       kk_out(['ok' => true]);
     }
-    kk_out(kk_doch_moje_zadosti($uid, $nast) + ['nova' => $nova]);
+    $o = kk_doch_otevrena($uid);
+    kk_out(kk_doch_moje_zadosti($uid, $nast) + ['nova' => $nova, 'ted' => $o ? ['od' => kk_doch_hm($o['prichod'])] + kk_doch_beh_pruh($o, $uid) : null]);
 
   /* ---------- APLIKACE OBSLUHY: moje směny ---------- */
   /* ---------- APLIKACE OBSLUHY: běžící čas v horní liště ---------- */
@@ -1682,9 +1690,7 @@ function kk_doch($A, $POST) {
     $UZ = []; foreach (array_unique([$m, date('Y-m'), date('Y-m', strtotime('-' . KK_DOCH_ZADOST_DNY . ' days'))]) as $mm) if (kk_doch_uzavreno($mm . '-01')) $UZ[] = $mm;
     kk_out(['uzavreno' => $UZ, 'zadosti' => $MZ['zadosti'], 'zadostDny' => KK_DOCH_ZADOST_DNY, 'vymeny' => kk_doch_moje_vymeny($ja['id'], $nast), 'volno' => kk_doch_moje_volno($ja['id']), 'volnoTypy' => KK_DOCH_VOLNO_TYP, 'volnoHned' => KK_DOCH_VOLNO_HNED, 'mesic' => $m, 'plan' => $plan, 'smeny' => array_reverse($smeny), 'profil' => (bool) (int) $pp->fetchColumn(), 'pauzy' => (bool) $nast['pauzy'],
       'zapomenuto' => $zap && !kk_doch_otevrena($ja['id']) ? ['den' => substr($zap['prichod'], 0, 10), 'prichod' => kk_doch_hm($zap['prichod']), 'navrh' => ($pk = kk_doch_plan_k($ja['id'], $zap['prichod'])) ? substr($pk['do'], 11, 5) : null] : null, 'tyden' => $tyd, 'mesicMin' => $mes,
-      'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null,
-        /* pruh průběhu: uplynulo od příchodu a zbývá do konce směny z rozpisu */
-        'sek' => max(0, time() - strtotime($o['prichod']))] + (($pk = kk_doch_plan_k($ja['id'], $o['prichod'])) ? ['planDo' => substr($pk['do'], 11, 5), 'zbyva' => strtotime($pk['do']) - time()] : []) : null]);
+      'ted' => $o ? ['od' => kk_doch_hm($o['prichod']), 'min' => kk_doch_minuty($o, $nast, true), 'pauza' => $o['_pauza_od'] ? kk_doch_hm($o['_pauza_od']) : null] + kk_doch_beh_pruh($o, $ja['id']) : null]);
 
   /* volno z vlastního profilu (aplikace obsluhy) – jen kdo eviduje docházku */
   case 'doch_moje_volno':
