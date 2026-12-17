@@ -262,8 +262,9 @@ function prehled(){var X=data(den),M=moduly(),dz=den===DNES(),h=hl(dz?'Přehled'
   var T={ubytovani:[zbyva(X.pri,'pri')+zbyva(X.odj,'odj'),X.pri.length+' '+pl(X.pri.length,'příjezd','příjezdy','příjezdů')+' · '+X.odj.length+' '+pl(X.odj.length,'odjezd','odjezdy','odjezdů')],
     pujcovna:[zbyva(X.vyd,'vyd')+zbyva(X.vra,'vra'),X.vyd.length+' '+pl(X.vyd.length,'výdej','výdeje','výdejů')+' · '+X.vra.length+' '+pl(X.vra.length,'vrácení','vrácení','vrácení')],
     doprava:[X.jiz.filter(function(g){return !g.hot}).length+X.vyz.filter(function(g){return !g.hot}).length,X.jiz.length+' '+pl(X.jiz.length,'odvoz','odvozy','odvozů')+' · '+X.vyz.length+' '+pl(X.vyz.length,'vyzvednutí','vyzvednutí','vyzvednutí')],dochazka:[0,mojeDoch()?'Moje hodiny a směny':'Rozpis směn – kdo kdy slouží']};
+  if(mojeDoch()&&(KKD.nove|0)){var nv=KKD.nove|0;T.dochazka=[nv,nv+' '+(nv===1?'vyřízená žádost':nv<5?'vyřízené žádosti':'vyřízených žádostí')]}
   h+='<div class="ob-tiles n'+(M.length+(pichOdkaz()?1:0))+'">'+M.map(function(k){var t=T[k];return '<a class="ob-tile m-'+MOD[k].c+'" href="#o/'+k+'"><span class="ob-tile-i">'+sv(IK[k],34)+'</span><span class="ob-tile-t"><b>'+MOD[k].n+'</b><span>'+t[1]+'</span></span>'+
-    (k==='dochazka'?'':'<span class="ob-tile-n'+(t[0]?'':' nic')+'" aria-label="'+(t[0]?'Zbývá '+t[0]:'Hotovo')+'">'+(t[0]||sv(IK.ok,20))+'</span>')+'</a>'}).join('')+
+    (k==='dochazka'&&!t[0]?'':'<span class="ob-tile-n'+(t[0]?'':' nic')+'" aria-label="'+(t[0]?'Zbývá '+t[0]:'Hotovo')+'">'+(t[0]||sv(IK.ok,20))+'</span>')+'</a>'}).join('')+
     (pichOdkaz()?'<a class="ob-tile m-x" href="'+PICH_URL+'"><span class="ob-tile-i">'+sv(IK.dochazka,34)+'</span><span class="ob-tile-t"><b>Docházka</b><span>Píchačka – příchod, odchod a úpravy</span></span></a>':'')+'</div>';
   /* co je potřeba udělat – podle času */
   var U=[],on=function(k){return M.indexOf(k)>=0};
