@@ -1883,12 +1883,15 @@ function kk_doch($A, $POST) {
   case 'doch_plan_vs':
     kk_doch_admin();
     list($m, $od, $do) = kk_doch_mesic_rozsah($_GET['mesic'] ?? '');
+    /* ?od=RRRR-MM-DD&do=RRRR-MM-DD = libovolné období (týden ve Výkazech), nejvýš 62 dní */
+    $tyd = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['od'] ?? '') && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['do'] ?? '') && strtotime($_GET['od']) && strtotime($_GET['do']) && strtotime($_GET['do']) >= strtotime($_GET['od']) && strtotime($_GET['do']) - strtotime($_GET['od']) <= 62 * 86400;
+    if ($tyd) { $od = date('Y-m-d', strtotime($_GET['od'])) . ' 00:00:00'; $do = date('Y-m-d', strtotime('+1 day', strtotime($_GET['do']))) . ' 00:00:00'; }
     $L = kk_doch_lide(false); $o = [];
     foreach (kk_doch_plan_vs(substr($od, 0, 10), date('Y-m-d', strtotime('-1 day', strtotime($do))), $nast) as $x) {
       $u = $L[$x['uid']] ?? null; if (!$u) continue;
       $x['jmeno'] = $u['jmeno']; $x['uvazek'] = $u['uvazek']; $x['foto'] = $u['foto']; $o[] = $x;
     }
-    kk_out(['mesic' => $m, 'lide' => $o, 'tolerance' => (int) $nast['tolerance']]);
+    kk_out(['mesic' => $m, 'od' => substr($od, 0, 10), 'do' => date('Y-m-d', strtotime('-1 day', strtotime($do))), 'lide' => $o, 'tolerance' => (int) $nast['tolerance']]);
 
   case 'doch_kontrola':
     kk_doch_admin();

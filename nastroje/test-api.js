@@ -551,6 +551,10 @@ function klient() {
     over(x && x.planMin === 960 && x.pozde === 1 && x.pozdeMin === 20 && x.dele === 1 && x.deleMin === 60 && x.ne === 1 && x.bez === 1 && x.bezMin === 120,
       'plán vs. skutečnost: pozdě, déle, nedorazil(a), bez rozpisu', x);
     over(x && x.skutMin === 520 + 120 && x.detail.length === 3, 'skutečné hodiny a rozpis po směnách', x);
+    const dm = new Date(+M.slice(0, 4), +M.slice(5, 7), 0).getDate();
+    y = await spr('doch_plan_vs&od=' + M + '-01&do=' + M + '-' + String(dm).padStart(2, '0'));
+    const xt = (y.d.lide || []).filter(l => l.uid === U)[0];
+    over(xt && xt.planMin === x.planMin && xt.skutMin === x.skutMin && y.d.od === M + '-01', 'plán vs. skutečnost jde i za zadané období (týden ve Výkazech)', xt);
     y = await obs('doch_plan_vs&mesic=' + M);
     over(y.kod === 403, 'obsluha přehled nevidí', y.d);
     await spr('doch_smaz', { id: r1 }); await spr('doch_smaz', { id: r2 });

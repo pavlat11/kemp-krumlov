@@ -55,6 +55,7 @@ function admin(m,api){A=api;M=m;kriz(m);
   var t=(location.hash.split('/')[1]||'');if(t==='nastaveni'&&ja().role==='admin'){jdiNast();return}if(/^(dnes|mesic|smeny|lide|kontrola)$/.test(t))stav.tab=t;
   m.innerHTML='<div class="ph"><div><h1>Docházka</h1><p>Píchačka na recepci: <a href="../dochazka/" target="_blank" rel="noopener"><b>'+esc(location.host+location.pathname.replace(/admin\/.*$/,'dochazka/'))+'</b></a></p></div>'+
     '<label class="dh-fq dh-hq"'+(/^(dnes|mesic|smeny|lide)$/.test(stav.tab)?'':' hidden')+'><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input class="inp" type="search" data-hq value="'+esc(F.q)+'" placeholder="Hledat člověka" aria-label="Hledat člověka podle jména" autocomplete="off"></label>'+'<div class="seg dh-tabs" role="group" aria-label="Docházka">'+[['dnes','Dnes'],['mesic','Výkazy'],['smeny','Směny'],['lide','Lidé'],['kontrola','Ke schválení']].map(function(x){return '<button type="button" data-tab="'+x[0]+'" aria-pressed="'+(x[0]===stav.tab)+'">'+x[1]+(x[0]==='kontrola'?' <span class="dh-cnt" id="dhkk" hidden></span>':'')+'</button>'}).join('')+'</div></div><div id="dhb"></div>';
+  uzPripomen(m);
   m.addEventListener('click',function(e){if(e.defaultPrevented)return;var g=e.target.closest&&e.target.closest('.dh-dppc [data-tab-go]');if(!g)return;e.preventDefault();tabGo(g.dataset.tabGo);scrollTo(0,0)});
   $('.dh-tabs',m).addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(!b)return;stav.tab=b.dataset.tab;history.replaceState(null,'','#dochazka/'+stav.tab);$$('[data-tab]',m).forEach(function(x){x.setAttribute('aria-pressed',x===b)});var hq2=$('.dh-hq',m);if(hq2)hq2.hidden=!/^(dnes|mesic|smeny|lide)$/.test(stav.tab);kresli()});
   filtrNapoj($('#dhb',m),function(b){if(FK)FK(b)});
@@ -62,6 +63,17 @@ function admin(m,api){A=api;M=m;kriz(m);
   hq.addEventListener('input',function(){F.q=hq.value;clearTimeout(hqT);hqT=setTimeout(function(){if(FK)FK($('#dhb',m))},180)});
   hq.addEventListener('keydown',function(e){if(e.key==='Escape'&&hq.value){hq.value='';F.q='';if(FK)FK($('#dhb',m))}});
   return kresli()}
+/* připomínka správci: minulý měsíc už skončil a není uzavřený pro výplaty (jen když v něm někdo pracoval) */
+function uzPripomen(m){m=m||M;if(!m||ja().role!=='admin')return;
+  var d0=new Date(),pm=mesicS(new Date(d0.getFullYear(),d0.getMonth()-1,1));
+  get('doch_uzaverka','&mesic='+pm).then(function(d){var el=$('#dhuzp',m),tb=$('.dh-tabs',m);if(!tb)return;
+    var zav=d.uzaverka&&d.uzaverka.stav==='uzavreno';
+    if(zav||!d.konec||!(d.souhrn||[]).length){if(el)el.remove();return}
+    var P=(d.prekazky||[]).length,nz=MES[+pm.slice(5,7)-1]+' '+pm.slice(0,4);
+    if(!el){el=document.createElement('div');el.id='dhuzp';tb.parentNode.insertBefore(el,tb)}
+    el.className='dh-uzpr'+(P?' w':'');
+    el.innerHTML='<span><b>'+esc(nz.replace(/^./,function(c){return c.toUpperCase()}))+(P?' čeká na uzavření':' je připravený k uzavření')+'</b><small>'+(P?'Ještě '+P+' '+skl(P,'věc','věci','věcí')+' k vyřízení, pak jde měsíc uzavřít pro výplaty.':'Vše je schválené. Uzavřením se hodiny zamknou pro výplaty.')+'</small></span><button type="button" class="btn'+(P?' gh':' pri')+'">'+(P?'Co zbývá':'Uzavřít měsíc…')+'</button>';
+    $('button',el).onclick=function(){uzaverka(pm)}}).catch(function(){})}
 function pocetKontrol(n){var c=$('#dhkk');if(c){c.hidden=!n;c.textContent=n||''}odznakNastav(n)}
 /* odznak u položky Docházka v menu administrace: kolik věcí čeká na schválení (záznamy + žádosti obsluhy) */
 var ODZ=null;
@@ -274,9 +286,18 @@ function mesicKresli(b,d){
     (d.uzaverka&&d.uzaverka.stav==='otevreno'?'<p class="dh-uzi w">Měsíc byl znovu otevřen: '+esc(uzStav(d.uzaverka))+'</p>':'')+
     (uz0?'<p class="dh-uzi">'+ZAMEK+'<span><b>Měsíc je uzavřený</b> – '+esc(uzStav(d.uzaverka))+'. Změna směny jde jen s důvodem, který se zapíše do historie.</span></p>':'')+
     (stav.uid?'':'<div class="dh-bar dh-bar2">'+filtrHtml({lide:d.lide,bezPrf:1,bezJp:1})+'</div>');
-  h=h.replace('<span style="flex:1"></span>','<div class="seg" role="group" aria-label="Zobrazení měsíce"><button type="button" data-mpoh="hod" aria-pressed="'+(MPOH==='hod')+'">Hodiny po dnech</button><button type="button" data-mpoh="pvs" aria-pressed="'+(MPOH==='pvs')+'">Plán vs. skutečnost</button></div><span style="flex:1"></span>');
+  h=h.replace('<span style="flex:1"></span>','<div class="seg" role="group" aria-label="Zobrazení měsíce"><button type="button" data-mpoh="hod" aria-pressed="'+(MPOH==='hod')+'">Hodiny po dnech</button><button type="button" data-mpoh="pvs" aria-pressed="'+(MPOH==='pvs')+'">Plán vs. skutečnost</button></div>'+(MPOH==='pvs'?'<div class="seg" role="group" aria-label="Období"><button type="button" data-pvt="mes" aria-pressed="'+(PVT==='mes')+'">Měsíc</button><button type="button" data-pvt="tyd" aria-pressed="'+(PVT==='tyd')+'">Týden</button></div>':'')+'<span style="flex:1"></span>');
+  if(MPOH==='pvs'&&PVT==='tyd'){
+    /* týdenní pohled: místo měsíce šipky po týdnech (po–ne), uzávěrka měsíce se tu nenabízí */
+    if(!stav.tyden)stav.tyden=dS(pondeli(new Date()));
+    var t0=new Date(stav.tyden+'T12:00:00'),t1=new Date(t0);t1.setDate(t1.getDate()+6);
+    var tt=t0.getMonth()===t1.getMonth()?t0.getDate()+'.–'+t1.getDate()+'. '+(t1.getMonth()+1)+'. '+t1.getFullYear():t0.getDate()+'. '+(t0.getMonth()+1)+'.–'+t1.getDate()+'. '+(t1.getMonth()+1)+'. '+t1.getFullYear();
+    h=h.replace(/<button type="button" class="btn ic gh" data-mes="-1"[^>]*>‹<\/button><strong class="dh-mes">[^<]*<\/strong><button type="button" class="btn ic gh" data-mes="1"[^>]*>›<\/button>/,'<button type="button" class="btn ic gh" data-tyd="-7" aria-label="Předchozí týden">‹</button><strong class="dh-mes">'+tt+'</strong><button type="button" class="btn ic gh" data-tyd="7" aria-label="Další týden">›</button>')
+      .replace(/<button type="button" class="dh-uzb[^>]*>[\s\S]*?<\/button>/,'').replace(/<p class="dh-uzi[^"]*">[\s\S]*?<\/p>/g,'')}
   if(MPOH==='pvs'){b.innerHTML=h+'<div id="dhpvs"><div class="dh-skel" role="status" aria-busy="true"><i></i><i></i><i></i><span class="dh-sr">Načítám…</span></div></div>';$('#dhuid',b).onchange=function(){stav.uid=this.value;kresli()};
     b.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.dataset.mpoh){MPOH=t.dataset.mpoh;try{localStorage.setItem('kk_doch_mpoh',MPOH)}catch(x){}return mesicKresli(b,d)}
+      if(t.dataset.pvt){PVT=t.dataset.pvt;try{localStorage.setItem('kk_doch_pvt',PVT)}catch(x){}return mesicKresli(b,d)}
+      if(t.dataset.tyd){var q=new Date(stav.tyden+'T12:00:00');q.setDate(q.getDate()+(+t.dataset.tyd));stav.tyden=dS(q);return mesicKresli(b,d)}
       if(t.dataset.mes){mx.setMonth(mx.getMonth()+(+t.dataset.mes));stav.mesic=mesicS(mx);return kresli()}
       if(t.hasAttribute('data-novy'))return pridat({uid:stav.uid});if(t.dataset.tiskmenu!=null)return tiskMenuMes(t,d,L);if(t.hasAttribute('data-vypl'))return vyplaty(d,L);if(t.hasAttribute('data-uzav'))return uzaverka(d.mesic)};
     return planVs(b,{mesic:d.mesic})}
@@ -319,9 +340,10 @@ function ukoncit(t,x){if(!x||!x.navrh)return;t.disabled=true;
     A.toast(x.jmeno.split(' ')[0]+': odchod '+casDt(x.navrh)+' zapsán ('+hm(r.min)+').');kresli()}).catch(function(e){t.disabled=false;A.toast(e.message,1)})}
 
 /* ----- plán vs. skutečnost (Měsíc → přepínač): kdo chodí pozdě, kdo zůstává déle, kolik hodin navíc ----- */
+var PVT='mes';try{PVT=localStorage.getItem('kk_doch_pvt')==='tyd'?'tyd':'mes'}catch(e){}
 var MPOH='hod';try{MPOH=localStorage.getItem('kk_doch_mpoh')==='pvs'?'pvs':'hod'}catch(e){}
 var PVSR='rozdil';
-function planVs(b,d){return get('doch_plan_vs','&mesic='+d.mesic).then(function(v){var w=$('#dhpvs',b);if(!w)return;var L=v.lide.filter(function(x){return (!stav.uid||x.uid===stav.uid)&&fJmeno(x)}),tol=v.tolerance;
+function planVs(b,d){return get('doch_plan_vs',PVT==='tyd'&&stav.tyden?'&od='+stav.tyden+'&do='+dS(new Date(new Date(stav.tyden+'T12:00:00').getTime()+6*864e5)):'&mesic='+d.mesic).then(function(v){var w=$('#dhpvs',b);if(!w)return;var L=v.lide.filter(function(x){return (!stav.uid||x.uid===stav.uid)&&fJmeno(x)}),tol=v.tolerance;
   var raz={rozdil:function(x){return -(x.skutMin-x.planMin)},pozde:function(x){return -x.pozde},dele:function(x){return -x.deleMin},ne:function(x){return -x.ne},jmeno:function(){return 0}}[PVSR];
   L.sort(function(a,c){return raz(a)-raz(c)||a.jmeno.localeCompare(c.jmeno,'cs')});
   var sg=function(m){return m===0?'0':(m>0?'+':'−')+hd(Math.abs(m))},sum=function(k){return L.reduce(function(a,x){return a+x[k]},0)};
@@ -334,7 +356,7 @@ function planVs(b,d){return get('doch_plan_vs','&mesic='+d.mesic).then(function(
       '<td class="n">'+(x.pozde?'<b class="dh-pvp">'+x.pozde+'×</b><small>Ø '+dobaTxt(x.pozdeMin/x.pozde)+'</small>':'–')+'</td><td class="n">'+(x.driv?x.driv+'×<small>'+dobaTxt(x.drivMin)+'</small>':'–')+'</td><td class="n">'+(x.dele?'<b class="dh-pvl">'+x.dele+'×</b><small>+'+hd(x.deleMin)+' h</small>':'–')+'</td><td class="n">'+(x.ne?'<b class="dh-pvp">'+x.ne+'</b>':'–')+'</td><td class="n">'+(x.bez?x.bez+'×<small>'+hd(x.bezMin)+' h</small>':'–')+'</td></tr>'+det(x)}).join('')+
     '</tbody><tfoot><tr><th scope="row">Celkem</th><td class="n">'+hd(sum('planMin'))+'</td><td class="n">'+hd(sum('skutMin'))+'</td><td class="n"><b>'+sg(sum('skutMin')-sum('planMin'))+'</b></td><td class="n">'+sum('pozde')+'×</td><td class="n">'+sum('driv')+'×</td><td class="n">'+sum('dele')+'× <small>+'+hd(sum('deleMin'))+' h</small></td><td class="n">'+sum('ne')+'</td><td class="n">'+sum('bez')+'×</td></tr></tfoot></table></div></section>'+
     '<p class="mut dh-leg"><span>Porovnává směny z rozpisu se skutečnou docházkou (jen to, co už skončilo). Pozdě / déle = víc než '+tol+' min (tolerance z Nastavení).</span><span>Kliknutím na člověka rozbalíte jeho směny, kliknutím na směnu ji otevřete.</span></p>':
-    '<div class="card dh-empty"><b>V tomto měsíci není co porovnat.</b><span>Přehled se ukáže, až budou ve Směnách naplánované směny a lidé na ně přijdou.</span></div>';
+    '<div class="card dh-empty"><b>V tomto '+(PVT==='tyd'?'týdnu':'měsíci')+' není co porovnat.</b><span>Přehled se ukáže, až budou ve Směnách naplánované směny a lidé na ně přijdou.</span></div>';
   w.onclick=function(e){var r=e.target.closest('[data-pvr]');if(r){PVSR=r.dataset.pvr;return planVs(b,d)}
     var z=e.target.closest('[data-zaz]');if(z)return editor(+z.dataset.zaz);
     var u=e.target.closest('[data-pvu]');if(u){var dt=$('[data-pvd="'+u.dataset.pvu+'"]',w);if(dt){dt.hidden=!dt.hidden;u.classList.toggle('on',!dt.hidden)}}};
@@ -485,7 +507,7 @@ function uzaverka(m){var mo=+m.slice(5,7),y=m.slice(0,4),nz=MES[mo-1]+' '+y;
       $$('button',dl).forEach(function(b){b.disabled=true});
       post('doch_uzaverka',{mesic:m,akce:otev?'otevrit':'uzavrit',duvod:duv}).then(function(){
         try{KK.zaznam('Docházka',otev?'Otevřen uzavřený měsíc '+nz+' – '+duv:'Uzavřen měsíc '+nz+' ('+S.length+' lidí, '+hd(cM)+' h'+(cK?', '+kc(cK):'')+')')}catch(x){}
-        zav();A.toast(otev?'Měsíc '+nz+' je znovu otevřený.':'Měsíc '+nz+' je uzavřený.');kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})});
+        zav();A.toast(otev?'Měsíc '+nz+' je znovu otevřený.':'Měsíc '+nz+' je uzavřený.');uzPripomen();kresli()}).catch(function(x){$$('button',dl).forEach(function(b){b.disabled=false});er.textContent=x.message;er.hidden=false})});
     dl.addEventListener('cancel',function(e){e.preventDefault();zav()});dl.showModal()}).catch(function(x){A.toast(x.message,1)})}
 
 /* očekávaná práce z rezervací po dnech (data rezervací z prohlížeče, window.KKR):
