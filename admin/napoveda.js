@@ -24,8 +24,8 @@ var K=[
  ['navody','Návody ke stažení','Celé návody s obrázky v PDF',function(){var N=function(f,t,p,v){return '<li><a class="np-pdf" href="navody/'+f+'" download target="_blank" rel="noopener"><span class="np-pdf-i" aria-hidden="true">PDF</span><span><b>'+t+'</b><small>'+p+' · '+v+'</small></span></a></li>'};return ''+
   '<p>Podrobné návody krok za krokem s obrázky. Můžete si je stáhnout, vytisknout nebo poslat obsluze.</p>'+
   '<ul class="np-dl">'+
-   N('navod-administrace-kemp-krumlov.pdf','Návod k administraci','pro správce a vedoucí – rezervace, ubytování, lodě, platby, docházka, nastavení','1,8 MB')+
-   N('navod-aplikace-obsluhy-kemp-krumlov.pdf','Návod k aplikaci obsluhy a píchačce','pro obsluhu – aplikace v telefonu, příchod a odchod, volno, výměny směn','12 MB')+
+   N('navod-administrace-kemp-krumlov.pdf','Návod k administraci','pro správce a vedoucí – rezervace, ubytování, lodě, platby, docházka, nastavení','15 MB')+
+   N('navod-aplikace-obsluhy-kemp-krumlov.pdf','Návod k aplikaci obsluhy a píchačce','pro obsluhu – aplikace v telefonu, příchod a odchod, volno, výměny směn','13 MB')+
   '</ul>'}],
 
  ['ulohy','Automatické úlohy (každou hodinu)','Co server dělá sám bez vás',function(){return ''+
