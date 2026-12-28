@@ -94,6 +94,7 @@ var VIEWS={moje_dochazka:function(m){m.innerHTML='<div class="ph"><div><h1>Moje 
 /* finanční souhrny a kalkulace: právo „smí vidět souhrny“ se nastavuje každému uživateli zvlášť (Uživatelé); správce vidí vždy */
 var citSkryt=function(){var u=KK.auth.meSync();return !!u&&u.souhrny===false};
 var NAV=[['Web',[['prehled','Přehled'],['upravit','Upravit web'],['galerie','Galerie'],['seo','SEO']]],['Provoz',[['rezervace','Rezervace'],['ubytovani','Ubytování'],['pujcovna','Půjčovna lodí'],['doprava','Doprava'],['dochazka','Docházka'],['moje_dochazka','Moje docházka'],['platby','Platby'],['kalkulace','Kalkulace']]],['Systém',[['zaznam','Záznam akcí'],['rez_nastaveni','Nastavení'],['uzivatele','Uživatelé']]]];
+/* Moje docházka: správce ji v menu nemá (Patrik 28. 12. 2026), sekce #moje_dochazka mu ale dál funguje; ostatním zůstává */
 function shell(s){
   /* bez práv k webu PE-LA zpět na kemp (Provoz je společný) */
   if(PELA&&!KK.auth.muzeWeb('pela')){KK.LS.set('admin-web','kemp');location.reload();return}
@@ -104,7 +105,7 @@ function shell(s){
   document.documentElement.classList.remove('ob-on');
   app.innerHTML='<div class="top"><div class="logo"><i>'+(PELA?LOGO_PELA:SV(IC.lode,20))+'</i>'+NAZEV+'</div>'+prepinac('wsw-top')+'<button type="button" id="mb" aria-label="Otevřít menu" aria-expanded="false" aria-controls="side">'+SV(IC.menu,22)+'</button></div>'+
   '<div class="app"><nav class="side" id="side" aria-label="Administrace"><div class="logo"><i>'+(PELA?LOGO_PELA:SV(IC.lode,22))+'</i><span>'+NAZEV+'<small>Administrace</small></span></div>'+prepinac('')+
-  NAV.map(function(g){var pol=g[1].filter(function(n){return (n[0]==='moje_dochazka'?!!s.dochazka&&!!window.KKD:KK.auth.muze(n[0]))&&!(n[0]==='kalkulace'&&citSkryt())});if(!pol.length)return '';return '<div class="nav-t">'+g[0]+'</div>'+pol.map(function(n){return '<a class="nv" href="#'+n[0]+'">'+SV(IC[n[0]],19)+n[1]+(n[2]?'<span class="soon">brzy</span>':'')+'</a>'}).join('')}).join('')+
+  NAV.map(function(g){var pol=g[1].filter(function(n){return (n[0]==='moje_dochazka'?!!s.dochazka&&s.role!=='admin'&&!!window.KKD:KK.auth.muze(n[0]))&&!(n[0]==='kalkulace'&&citSkryt())});if(!pol.length)return '';return '<div class="nav-t">'+g[0]+'</div>'+pol.map(function(n){return '<a class="nv" href="#'+n[0]+'">'+SV(IC[n[0]],19)+n[1]+(n[2]?'<span class="soon">brzy</span>':'')+'</a>'}).join('')}).join('')+
   '<a class="nv" href="'+WEB+'index.html" target="_blank" rel="noopener">'+SV(IC.ven,19)+(PELA?'Zobrazit web PE-LA':'Zobrazit web')+'</a>'+
   '<a class="nv" href="#napoveda">'+SV(IC.napoveda,19)+'Nápověda</a>'+
   '<div class="who"><a href="#'+(KK.auth.muze('uzivatele')?'uzivatele':'ucet')+'" class="who-n" title="Můj účet a heslo"><b>'+esc(s.jmeno)+'</b><small>'+esc(KK.ROLE[s.role]||s.role)+'</small></a><button type="button" id="lo">Odhlásit</button></div></nav>'+
@@ -1825,7 +1826,7 @@ function uzivatele(m){
       '<fieldset class="f up-f" data-zrpl><legend>Platby<small>Platby se nikdy nemažou. Zrušená platba zůstane v Pohybech na účtu označená jako zrušená (s důvodem, kdo a kdy) a nepočítá se do zaplaceného. Platí jen s oprávněním Platby. Správce smí vždy.</small></legend><div class="sw-l"><label class="sw dh-sw"><input type="checkbox" name="zrusPlatbu"><span aria-hidden="true"></span><i class="dh-swt">Smí zrušit platbu (pohyb na účtě)<small class="dh-swm">Např. omylem zadaná platba nebo vrácené peníze. Smí i obnovit zrušenou platbu. Bez práva jde platbu jen spárovat, odpárovat nebo označit, že k rezervaci nepatří.</small></i></label></div></fieldset>'+
       '<fieldset class="f up-f" data-cenaf><legend>Rezervace<small>Správce smí vždy všechno.</small></legend><div class="sw-l"><label class="sw dh-sw"><input type="checkbox" name="cena"><span aria-hidden="true"></span><i class="dh-swt">Smí měnit cenu rezervace<small class="dh-swm">Ruční přepsání ceny. Bez práva se cena počítá jen podle ceníku.</small></i></label></div></fieldset>'+
       '<fieldset class="f up-f"><legend>Docházka<small>PIN, úvazek a sazbu nastavíte v Provoz → Docházka.</small></legend><div class="sw-l">'+
-        '<label class="sw dh-sw"><input type="checkbox" name="dh_ev"><span aria-hidden="true"></span><i class="dh-swt">Eviduje docházku<small class="dh-swm" data-dhevt>Píchá na recepci PINem</small></i></label>'+
+        '<label class="sw dh-sw"><input type="checkbox" name="dh_ev"><span aria-hidden="true"></span><i class="dh-swt">Eviduje docházku<small class="dh-swm">Píchá na recepci PINem</small></i></label>'+
         '<label class="sw dh-sw" data-dhpf><input type="checkbox" name="dh_pf"><span aria-hidden="true"></span><i class="dh-swt">Smí zapsat docházku ze svého účtu<small class="dh-swm">Příchod a odchod v aplikaci i v administraci</small></i></label></div></fieldset>'+
       ((window.KKS&&KKS.on)?'<fieldset class="f up-f" data-mfa><legend>Dvoufázové ověření<small>Při přihlášení navíc 6místný kód z aplikace v telefonu (Google / Microsoft Authenticator). Po zapnutí si uživatel telefon nastaví při příštím přihlášení. Zapíná a vypíná jen správce. U správců je zapnuté automaticky; když ho vypnete, přijde všem správcům e-mail.</small></legend><div class="sw-l">'+
         '<label class="sw"><input type="checkbox" name="mfa"><span aria-hidden="true"></span>Vyžadovat kód z telefonu</label></div>'+
@@ -1843,7 +1844,7 @@ function uzivatele(m){
       if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');f.jmeno.focus()}
     function vzhled(){var x=$('[name=vzhled]:checked',f);return x?x.value:'plna'}
     function vzNastav(v){$$('[name=vzhled]',f).forEach(function(x){x.checked=x.value===v})}
-    function prUkaz(){var ad=f.role.value==='admin',ap=!ad&&vzhled()==='aplikace';$('[data-vz]',f).hidden=ad;$('[data-apsek]',f).hidden=!ap;$('[data-prava]',f).hidden=ad||ap;$('[data-souh]',f).hidden=ad||ap;$('[data-cenaf]',f).hidden=ad;$('[data-dhpf]',f).hidden=ad;$('[data-dhevt]',f).textContent=ad?'Píchá na recepci PINem nebo ze svého účtu (Moje docházka)':'Píchá na recepci PINem';$('[data-zrpl]',f).hidden=ad||ap}
+    function prUkaz(){var ad=f.role.value==='admin',ap=!ad&&vzhled()==='aplikace';$('[data-vz]',f).hidden=ad;$('[data-apsek]',f).hidden=!ap;$('[data-prava]',f).hidden=ad||ap;$('[data-souh]',f).hidden=ad||ap;$('[data-cenaf]',f).hidden=ad;$('[data-dhpf]',f).hidden=ad;$('[data-zrpl]',f).hidden=ad||ap}
     f.role.addEventListener('change',prUkaz);
     /* přepnutí vzhledu přenese zaškrtnuté sekce Ubytování / Lodě / Doprava */
     $$('[name=vzhled]',f).forEach(function(x){x.addEventListener('change',function(){var ap=vzhled()==='aplikace';KK.APP_SEKCE.forEach(function(k){if(ap)f['ap_'+k].checked=f['pr_'+k].checked;else f['pr_'+k].checked=f['ap_'+k].checked});prUkaz()})});
