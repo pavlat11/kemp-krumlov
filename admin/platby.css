@@ -4,7 +4,7 @@
 .kp-top{display:flex;gap:8px;flex-wrap:wrap}
 .kp-uk{display:flex;gap:12px;align-items:flex-start;background:#fff7ec;border:1px solid #f3d2a4;color:#5a3a0a;border-radius:14px;padding:12px 16px;margin:0 0 16px;font-size:14px;line-height:1.5}
 .kp-uk svg{flex:none;margin-top:2px;color:var(--sunText)}
-.kp-tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:0 0 18px;overflow-x:auto}
+.kp-tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:0 0 18px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .kp-tabs button{appearance:none;border:0;background:none;padding:10px 14px 12px;font:inherit;font-weight:700;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1.5px;white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
 .kp-tabs button[aria-selected=true]{color:var(--deep);border-bottom-color:var(--sun)}
 .kp-tabs button:hover{color:var(--deep2)}
@@ -38,7 +38,8 @@
 .kp-k.k-nesp{border-left-color:var(--deep2);cursor:pointer}.kp-k.k-nesp:hover{background:var(--bg)}
 .kp-fil{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px;margin-bottom:14px}
 .kp-fil select{width:auto}
-.kp-obd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kp-obd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1 0 100%;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.kp-obd>b{display:inline-flex;gap:8px;align-items:center;color:var(--deep2)}
 .kp-obd label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--mut)}
 .kp-obd input[type=date]{width:auto}
 .kp-oi{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:-4px 4px 12px;font-size:13.5px;color:var(--mut)}
@@ -305,4 +306,4 @@ main:has(.kp-ph){max-width:none}
 .kp-zrb b{display:block;color:var(--err,#b3261e)}
 .kp-zrb small{display:block;color:var(--tx,#2b2a26);margin-top:2px}
 
-@media(max-width:700px){.kp-obd{width:100%;display:grid;grid-template-columns:1fr 1fr}.kp-obd select{grid-column:1/-1;width:100%}.kp-obd label{flex-direction:column;align-items:stretch;gap:3px;min-width:0}.kp-obd input[type=date]{width:100%;min-width:0}}
+@media(max-width:700px){.kp-obd{width:100%;display:grid;grid-template-columns:1fr 1fr}.kp-obd select,.kp-obd>b{grid-column:1/-1;width:100%}.kp-obd label{flex-direction:column;align-items:stretch;gap:3px;min-width:0}.kp-obd input[type=date]{width:100%;min-width:0}}
