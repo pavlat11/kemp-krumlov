@@ -1,0 +1,21 @@
+# Dočasná kontrola (jen čte): jakou verzi Plateb vrací web. Větev se po zjištění smaže.
+name: Diag verze
+on:
+  push:
+    branches: [diag/verze-na-webu]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: |
+          H=http://408445.w45.wedos.ws
+          for u in "admin/" "admin/index.html" "admin/platby.js?v=22obd" "admin/platby.js?v=21nast" "admin/platby.css?v=18obd"; do
+            echo "== $u"; curl -sS -m 15 -D h -o b "$H/$u" || continue
+            grep -iE '^HTTP|^location|cache|last-mod|etag|^age|^via|^server|^x-' h || true
+            echo "sha $(sha1sum < b) obd=$(grep -c data-obd b) $(grep -oE 'platby\.(js|css)\?v=[a-z0-9]+' b | tr '\n' ' ')"
+          done
+          echo "== repo"; sha1sum admin/platby.js admin/platby.css admin/index.html
