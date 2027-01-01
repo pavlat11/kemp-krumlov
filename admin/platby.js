@@ -26,6 +26,7 @@ var IK={
   link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   ok:'<path d="M20 6 9 17l-5-5"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',ven:'<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   hled:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',
+  kal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   hvezda:'<path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6-4.5-4.1 6-.7z"/>'
 };
 var P=window.KKP={};
@@ -159,30 +160,29 @@ function obdRoz(k){var o=OBD[k],t=new Date(),y=t.getFullYear(),m=t.getMonth(),d=
   return ['','']}
 var vObd=function(dat,z){dat=String(dat||'').slice(0,10);return (!z[0]||dat>=z[0])&&(!z[1]||(!!dat&&dat<=z[1]))};
 var OBDT={prehled:'Období pobytu',pohyby:'Období podle data platby',faktury:'Období podle data vystavení'};
-function obdHtml(k){var o=OBD[k],y=new Date().getFullYear(),V=[['den','Dnes'],['tyd','Tento týden'],['mes','Tento měsíc'],['mmes','Minulý měsíc']]
+function obdHtml(k){var o=OBD[k],z=obdRoz(k),y=new Date().getFullYear(),V=[['den','Dnes'],['tyd','Tento týden'],['mes','Tento měsíc'],['mmes','Minulý měsíc']]
     .concat(k==='prehled'?[['akt','Aktuální a budoucí + dluhy']]:[['d30','Posledních 30 dní']],[['rok','Letos ('+y+')'],['loni','Loni ('+(y-1)+')'],['vl','Vlastní období…'],['vse','Vše']]);
-  return '<div class="kp-obd"><select class="inp" data-obd aria-label="'+OBDT[k]+'" title="'+OBDT[k]+'">'+V.map(function(v){return '<option value="'+v[0]+'"'+(v[0]===o.o?' selected':'')+'>'+v[1]+'</option>'}).join('')+'</select>'+
-    (o.o==='vl'?'<label><span>Od</span><input class="inp" type="date" data-od value="'+esc(o.od)+'"></label><label><span>Do</span><input class="inp" type="date" data-do value="'+esc(o.do)+'"></label>':'')+'</div>'}
-/* řádek pod filtrem: jaké dny jsou vidět a kolik dalších záznamů je mimo období */
-function obdInfo(k,mimo,co){var z=obdRoz(k);if(!z[0]&&!z[1])return '';
-  return '<p class="kp-oi"><span>'+(z[0]===z[1]?KRR(z[0]):!z[1]?'Od '+KRR(z[0]):!z[0]?'Do '+KRR(z[1]):KRR(z[0])+' – '+KRR(z[1]))+'</span>'+
-    (mimo?'<span>Mimo období: <b>'+mimo+' '+pl(mimo,co[0],co[1],co[2])+'</b></span><button type="button" data-ovse>Zobrazit vše</button>':'')+'</p>'}
+  return '<div class="kp-obd"><b>'+SV(IK.kal,18)+'Období</b><select class="inp" data-obd aria-label="'+OBDT[k]+'" title="'+OBDT[k]+'">'+V.map(function(v){return '<option value="'+v[0]+'"'+(v[0]===o.o?' selected':'')+'>'+v[1]+'</option>'}).join('')+'</select>'+
+    '<label><span>Od</span><input class="inp" type="date" data-od value="'+esc(z[0])+'"></label><label><span>Do</span><input class="inp" type="date" data-do value="'+esc(z[1])+'"></label></div>'}
+/* řádek pod filtrem: kolik dalších záznamů je mimo období */
+function obdInfo(mimo,co){return mimo?'<p class="kp-oi"><span>Mimo období: <b>'+mimo+' '+pl(mimo,co[0],co[1],co[2])+'</b></span><button type="button" data-ovse>Zobrazit vše</button></p>':''}
 function obdBind(body,k,znovu){var o=OBD[k],s=$('[data-obd]',body),v=$('[data-ovse]',body),t;
   if(s)s.addEventListener('change',function(){if(s.value==='vl'){var z=obdRoz(k),dn=DNES();o.od=z[0]||dn.slice(0,8)+'01';o.do=z[1]||dn}o.o=s.value;znovu();var s2=$('[data-obd]',body);if(s2)s2.focus()});
   if(v)v.addEventListener('click',function(e){e.stopPropagation();o.o='vse';znovu()});
   /* datum se může psát i z klávesnice: počkat, až je dopsaný rok, a vrátit kurzor do pole */
   [['[data-od]','od'],['[data-do]','do']].forEach(function(x){var i=$(x[0],body);if(!i)return;
     i.addEventListener('change',function(){clearTimeout(t);if(i.value&&i.value<'2000')return;t=setTimeout(function(){if(!i.isConnected)return;var a=document.activeElement,ak=a&&body.contains(a)?(a.hasAttribute('data-od')?'[data-od]':a.hasAttribute('data-do')?'[data-do]':''):'';
-      ['od','do'].forEach(function(n){var y=$('[data-'+n+']',body).value;if(!y||y>='2000')o[n]=y});znovu();if(ak){var n=$(ak,body);if(n)n.focus()}},700)})})}
+      ['od','do'].forEach(function(n){var y=$('[data-'+n+']',body).value;if(!y||y>='2000')o[n]=y});o.o='vl';znovu();if(ak){var n=$(ak,body);if(n)n.focus()}},700)})})}
 
 /* ---- Přehled: rezervace rozdělené podle plateb ---- */
 function prehled(body,m){
   var dn=DNES(),mes=dn.slice(0,7),q=bezD(FIL.q).trim(),ob=OBD.prehled.o,z=obdRoz('prehled');
-  var V=R().vse().filter(aktivni).map(function(r){return {r:r,s:stav(r)}}).filter(function(x){var r=x.r,dk=r.do||r.od||'';
-    if(ob==='akt'&&!(dk>=dn||x.s.g==='po'))return false;
-    if((ob==='rok'||ob==='loni')&&!vObd(r.od,z))return false;/* rok podle příjezdu, kratší období = kdo je v něm v kempu */
-    if(['den','tyd','mes','mmes','vl'].indexOf(ob)>=0&&((z[1]&&!((r.od||dk)<=z[1]))||(z[0]&&!(dk>=z[0]))))return false;
-    if(q&&bezD([r.jmeno,r.cislo,VS(r),r.email,r.telefon].join(' ')).indexOf(q)<0)return false;return true});
+  var VV=R().vse().filter(aktivni).map(function(r){return {r:r,s:stav(r)}}).filter(function(x){var r=x.r;
+    return !q||bezD([r.jmeno,r.cislo,VS(r),r.email,r.telefon].join(' ')).indexOf(q)>=0});
+  var V=VV.filter(function(x){var r=x.r,dk=r.do||r.od||'';
+    if(ob==='akt')return dk>=dn||x.s.g==='po';
+    if(ob==='rok'||ob==='loni')return vObd(r.od,z);/* rok podle příjezdu, kratší období = kdo je v něm v kempu */
+    return (!z[1]||(!!dk&&(r.od||dk)<=z[1]))&&(!z[0]||dk>=z[0])}),mimo=VV.length-V.length;
   var G={};SKUP.forEach(function(g){G[g[0]]=[]});V.forEach(function(x){G[x.s.g].push(x)});
   var sum=function(L,k){return L.reduce(function(s,x){return s+Math.max(0,x.s[k])},0)};
   var prijMes=D.platby.filter(function(p){return p.castka>0&&p.datum.slice(0,7)===mes}).reduce(function(s,p){return s+p.castka},0),
@@ -195,8 +195,8 @@ function prehled(body,m){
     '<div class="kp-k k-zap"><b>'+(G.zap.length+G.cast.length)+'</b><span>Zaplaceno<small>'+G.zap.length+' celé · '+G.cast.length+' záloha</small></span></div>'+
     '<button type="button" class="kp-k k-nesp" data-tab="pohyby" data-pf="nesp" title="Zobrazit nespárované platby"><b>'+nesp.length+'</b><span>Nespárované platby<small>přijato tento měsíc '+kc(prijMes)+'</small></span></button>'+
   '</div>'+
-  '<div class="card kp-fil"><label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, číslo rezervace, VS…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+
-    obdHtml('prehled')+'</div>'+
+  '<div class="card kp-fil">'+obdHtml('prehled')+'<label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, číslo rezervace, VS…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+
+    '</div>'+obdInfo(mimo,['další rezervace','další rezervace','dalších rezervací'])+
   '<div class="kp-cols">'+SKUP.map(function(g){var L=G[g[0]];return '<section class="kp-col '+g[3]+'"><header><h2>'+g[1]+' <span>'+L.length+'</span></h2><small>'+g[2]+'</small></header>'+
     (L.length?'<ul>'+L.slice(0,60).map(function(x){return radekR(x.r,x.s)}).join('')+'</ul>'+(L.length>60?'<p class="mut kp-vic">a dalších '+(L.length-60)+' – zužte hledání nebo období</p>':''):'<p class="mut kp-0">Nic tu není.</p>')+'</section>'}).join('')+'</div>';
   var inp=$('.kp-q input',body),t;inp.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){FIL.q=inp.value;var pos=inp.selectionStart;prehled(body,m);var i2=$('.kp-q input',body);i2.focus();try{i2.setSelectionRange(pos,pos)}catch(e){}},200)});
@@ -252,9 +252,9 @@ function pohyby(body,m){
   var cnt={nesp:0,sp:0,ign:0,out:0,zr:0,vse:0},z=obdRoz('pohyby'),nespV=0;D.platby.forEach(function(p){if(druh(p)==='nesp')nespV++;if(vObd(p.datum,z)){cnt[druh(p)]++;cnt.vse++}});
   var LV=D.platby.filter(function(p){var k=druh(p);if(FIL.pf!=='vse'&&k!==FIL.pf)return false;
     if(q){var r=p.rez&&najdiR(p.rez);if(bezD([p.nazev,p.zprava,p.vs,p.protiucet,String(p.castka),r&&r.jmeno,r&&r.cislo,p.stav==='zrus'?'zrušena '+((p.zruseno||{}).duvod||''):''].join(' ')).indexOf(q)<0)return false}return true}),L=LV.filter(function(p){return vObd(p.datum,z)}),mimo=LV.length-L.length;
-  body.innerHTML='<div class="card kp-fil"><div class="kp-pf" role="group" aria-label="Filtr">'+F.map(function(f){return '<button type="button" data-pf="'+f[0]+'" aria-pressed="'+(FIL.pf===f[0])+'">'+f[1]+' <span>'+cnt[f[0]]+'</span></button>'}).join('')+'</div>'+
-    '<label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, VS, účet, částku…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+obdHtml('pohyby')+
-    (nespV?'<button type="button" class="btn sm gh" data-auto>'+SV(IK.sync,15)+'Spárovat podle VS</button>':'')+'</div>'+obdInfo('pohyby',mimo,FIL.pf==='nesp'?['nespárovaná platba','nespárované platby','nespárovaných plateb']:['další platba','další platby','dalších plateb'])+
+  body.innerHTML='<div class="card kp-fil">'+obdHtml('pohyby')+'<div class="kp-pf" role="group" aria-label="Filtr">'+F.map(function(f){return '<button type="button" data-pf="'+f[0]+'" aria-pressed="'+(FIL.pf===f[0])+'">'+f[1]+' <span>'+cnt[f[0]]+'</span></button>'}).join('')+'</div>'+
+    '<label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat jméno, VS, účet, částku…" value="'+esc(FIL.q)+'" aria-label="Hledat"></label>'+
+    (nespV?'<button type="button" class="btn sm gh" data-auto>'+SV(IK.sync,15)+'Spárovat podle VS</button>':'')+'</div>'+obdInfo(mimo,FIL.pf==='nesp'?['nespárovaná platba','nespárované platby','nespárovaných plateb']:['další platba','další platby','dalších plateb'])+
     (L.length?'<div class="card kp-tw"><table class="kp-t"><thead><tr><th>Datum</th><th>Od koho</th><th>VS · zpráva</th><th class="r">Částka</th><th>Rezervace</th><th></th></tr></thead><tbody>'+L.map(function(p){
       var n=p.stav==='nova'&&p.castka>0?P.navrh(p):null;
       return '<tr data-pl="'+p.id+'" class="'+(p.stav==='zrus'?'kp-zr':p.stav==='nova'&&p.castka>0?'nesp':'')+'"><td>'+KRR(p.datum)+'</td><td><b>'+esc(p.nazev||'—')+'</b><small>'+esc(p.protiucet||zdrojTxt(p))+'</small></td>'+
@@ -418,8 +418,8 @@ var fHled=function(f,q){if(!q)return true;var x=f.data||{},o=x.odberatel||{},r=n
   return q.split(/\s+/).every(function(w){return t.indexOf(w)>=0})||(/^\d+(\.\d+)?$/.test(qd)&&(String(c)===qd||String(Math.round(c))===qd||String(c).indexOf(qd)===0))};
 function faktury(body){var q=bezD(FQ).trim(),z=obdRoz('faktury'),FV=D.faktury.filter(function(f){return (FF==='vse'||fStav(f).typ===FF)&&fHled(f,q)}),FL=FV.filter(function(f){return vObd(f.vystaveno,z)}),mimo=FV.length-FL.length,
     cn=function(t){return D.faktury.filter(function(f){return vObd(f.vystaveno,z)&&(t==='vse'||fStav(f).typ===t)}).length};
-  body.innerHTML=(D.faktury.length?'<div class="card kp-fil"><div class="kp-pf" role="group" aria-label="Druh faktury">'+[['vse','Všechny'],['zal','Zálohové'],['cela','Na celou částku']].map(function(t){return '<button type="button" data-ff="'+t[0]+'" aria-pressed="'+(FF===t[0])+'">'+t[1]+' <span>'+cn(t[0])+'</span></button>'}).join('')+'</div>'+
-    '<label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat číslo faktury, odběratele, rezervaci, VS, částku, e-mail…" value="'+esc(FQ)+'" aria-label="Hledat fakturu"></label>'+obdHtml('faktury')+'</div>'+obdInfo('faktury',mimo,['další faktura','další faktury','dalších faktur']):'')+(FL.length?'<div class="card kp-tw"><table class="kp-t"><thead><tr><th>Číslo</th><th>Druh</th><th>Vystaveno</th><th>Odběratel</th><th>Rezervace</th><th class="r">Na částku</th><th>Stav</th><th>Odesláno</th><th></th></tr></thead><tbody>'+FL.map(function(f){var x=f.data||{},fs=fStav(f),r=fs.r,zr=zrus(f),nh=nahrF(f),nR=D.faktury.filter(function(y){return y.rez===f.rez}).length;
+  body.innerHTML=(D.faktury.length?'<div class="card kp-fil">'+obdHtml('faktury')+'<div class="kp-pf" role="group" aria-label="Druh faktury">'+[['vse','Všechny'],['zal','Zálohové'],['cela','Na celou částku']].map(function(t){return '<button type="button" data-ff="'+t[0]+'" aria-pressed="'+(FF===t[0])+'">'+t[1]+' <span>'+cn(t[0])+'</span></button>'}).join('')+'</div>'+
+    '<label class="kp-q">'+SV(IK.hled,17)+'<input class="inp" type="search" placeholder="Hledat číslo faktury, odběratele, rezervaci, VS, částku, e-mail…" value="'+esc(FQ)+'" aria-label="Hledat fakturu"></label></div>'+obdInfo(mimo,['další faktura','další faktury','dalších faktur']):'')+(FL.length?'<div class="card kp-tw"><table class="kp-t"><thead><tr><th>Číslo</th><th>Druh</th><th>Vystaveno</th><th>Odběratel</th><th>Rezervace</th><th class="r">Na částku</th><th>Stav</th><th>Odesláno</th><th></th></tr></thead><tbody>'+FL.map(function(f){var x=f.data||{},fs=fStav(f),r=fs.r,zr=zrus(f),nh=nahrF(f),nR=D.faktury.filter(function(y){return y.rez===f.rez}).length;
       return '<tr'+(zr?' class="kp-zr"':nh?' class="kp-nh"':'')+'><td><b>'+esc(f.cislo)+'</b>'+(x.opravuje?'<small>opravuje '+esc(x.opravuje)+'</small>':'')+(nh?'<small>nahrazena '+esc(nh)+'</small>':'')+'</td><td><span class="kp-na '+(fs.typ==='zal'?'zal':'dop')+'">'+(fs.typ==='zal'?'Zálohová':'Na celou částku')+'</span></td><td>'+KRR(f.vystaveno)+'</td><td>'+esc((x.odberatel||{}).jmeno||'')+'</td><td>'+(r?'<a href="#rezervace/'+encodeURIComponent(r.id)+'">'+esc(r.cislo||'')+'</a>':'<span class="mut">smazána</span>')+(nR>1?'<small title="K této rezervaci je víc dokladů">'+nR+' '+pl(nR,'doklad','doklady','dokladů')+' k rezervaci</small>':'')+'</td><td class="r kp-fc">'+kc(fs.cil)+'</td><td>'+(zr?chip('c-zrus','✕ Zrušena'):nh?chip('c-nah','Nahrazena '+esc(nh)):r?fChip(fs):'')+'</td><td class="kp-fod">'+(zr?'<span class="kp-zrt">'+esc(zrusTxt(f))+'</span>'+(odesl(f)?'<small>předtím '+esc(odeslTxt(f))+'</small>':''):odesl(f)?esc(odeslTxt(f).replace(/^odesláno /,''))+((f.data.odeslano||[]).length>1?' <small>('+f.data.odeslano.length+'×)</small>':''):'<span class="mut">—</span>')+'</td>'+
         '<td class="r kp-fak"><button type="button" class="btn sm" data-f="'+f.id+'">'+SV(IK.pdf,15)+'PDF</button>'+(r&&!f.demo&&!zr&&!nh?' <button type="button" class="btn sm gh" data-fs="'+f.id+'" title="Poslat hostovi e-mailem s PDF v příloze">'+SV(IK.mail,15)+(odesl(f)?'Odeslat znovu':'Odeslat')+'</button>':'')+(r&&!zr?' <button type="button" class="btn sm gh" data-fr="'+r.id+'" data-ft="'+fs.typ+'">Upravit</button>':'')+(!f.demo&&!zr&&!fs.zap?' <button type="button" class="btn sm gh kp-fzb" data-fz="'+f.id+'">Zrušit</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>':
     '<div class="card empty"><p>'+(mimo?'V tomto období '+(q?'hledání neodpovídá žádná faktura':'žádná faktura není')+'.</p></div>':q?'Hledání „'+esc(FQ.trim())+'“ neodpovídá žádná faktura'+(FF!=='vse'?' tohoto druhu':'')+'.</p></div>':(D.faktury.length?'Žádná faktura tohoto druhu.':'Zatím žádná faktura.')+' Fakturu vystavíte u rezervace (v Přehledu nebo v detailu rezervace tlačítkem <b>Faktura PDF</b>) – u rezervace se zálohou zálohová, bez zálohy na celou částku.</p></div>'));
