@@ -4,7 +4,7 @@
 .kp-top{display:flex;gap:8px;flex-wrap:wrap}
 .kp-uk{display:flex;gap:12px;align-items:flex-start;background:#fff7ec;border:1px solid #f3d2a4;color:#5a3a0a;border-radius:14px;padding:12px 16px;margin:0 0 16px;font-size:14px;line-height:1.5}
 .kp-uk svg{flex:none;margin-top:2px;color:var(--sunText)}
-.kp-tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:0 0 18px;overflow-x:auto}
+.kp-tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:0 0 18px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .kp-tabs button{appearance:none;border:0;background:none;padding:10px 14px 12px;font:inherit;font-weight:700;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1.5px;white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
 .kp-tabs button[aria-selected=true]{color:var(--deep);border-bottom-color:var(--sun)}
 .kp-tabs button:hover{color:var(--deep2)}
