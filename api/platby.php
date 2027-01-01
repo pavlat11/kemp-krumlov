@@ -300,6 +300,36 @@ function kk_platby_start() {
   kk_meta('platby_start', (string) time());
 }
 
+/* jednorázově (Patrik 1. 1. 2027): faktury zrušené při zkoušení pryč z databáze. Jen ty, které byly zrušené do chvíle zadání
+   (pozdější zrušené zůstávají v řadě jako dřív), předem se celé uloží do kk_faktury_zal_2027. Platby, rezervace ani nahrazené
+   nezrušené faktury se nemění. Když cokoli selže, nesmaže se nic a zkusí se to při dalším otevření Plateb. */
+const KK_STORNA_DO = 1798816649000; /* 1. 1. 2027 16:17:29 */
+function kk_platby_smaz_testovaci_storna($do = KK_STORNA_DO) {
+  if (kk_meta('storna_test_smazana') !== null) return;
+  $db = kk_db();
+  try {
+    try { $a = kk_pdo(true); } catch (PDOException $e) { $a = kk_pdo(false); }
+    $a->exec("CREATE TABLE IF NOT EXISTS kk_faktury_zal_2027 LIKE kk_faktury");
+    $db->beginTransaction();
+    $L = [];
+    foreach ($db->query("SELECT id, cislo, data FROM kk_faktury ORDER BY id FOR UPDATE")->fetchAll() as $x) {
+      $t = (float) (((json_decode($x['data'], true) ?: [])['storno'] ?? [])['t'] ?? 0);
+      if ($t > 0 && $t <= $do) $L[(int) $x['id']] = $x['cislo'];
+    }
+    foreach (array_chunk(array_keys($L), 300) as $ch) {
+      $q = implode(',', array_fill(0, count($ch), '?'));
+      $db->prepare("INSERT IGNORE INTO kk_faktury_zal_2027 SELECT * FROM kk_faktury WHERE id IN ($q)")->execute($ch);
+      $s = $db->prepare("SELECT COUNT(*) FROM kk_faktury_zal_2027 WHERE id IN ($q)"); $s->execute($ch);
+      if ((int) $s->fetchColumn() !== count($ch)) throw new Exception('záloha zrušených faktur není úplná');
+      $db->prepare("DELETE FROM kk_faktury WHERE id IN ($q)")->execute($ch);
+    }
+    if ($L) $db->prepare("INSERT INTO kk_historie (kdy, data) VALUES (?, ?)")->execute([kk_ms(), json_encode(['kdy' => kk_ms(), 'co' => 'Platby',
+      'popis' => 'smazány zrušené testovací faktury (' . count($L) . '): ' . implode(', ', $L), 'kdo' => 'Systém'], JSON_UNESCAPED_UNICODE)]);
+    kk_meta('storna_test_smazana', json_encode(['t' => time(), 'n' => count($L)]));
+    $db->commit();
+  } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); error_log('KK smazání zrušených faktur: ' . $e->getMessage()); }
+}
+
 /* ---------------- zkušební data: pohyby vytvořené podle zkušebních rezervací ----------------
    Čistá a konzistentní data: pohyby přesně odpovídají tomu, co je zapsané v rezervaci.
      - záloha zaplacena (zal)        → příchozí platba = záloha se správným VS, spáruje se sama; zálohová faktura
@@ -509,7 +539,7 @@ function kk_faktura_host($cislo, $k) {
 function kk_platby($db) {
   $ja = kk_musi();
   kk_musi_pravo($ja, 'platby', 'Platby vidí jen účty s oprávněním Platby (Uživatelé → Upravit).');
-  kk_platby_instaluj(); kk_platby_start();
+  kk_platby_instaluj(); kk_platby_start(); kk_platby_smaz_testovaci_storna();
   $co = preg_replace('/[^a-z_]/', '', (string) ($_GET['co'] ?? 'vse'));
   $V = kk_vstup(); $kdo = $ja['jmeno'];
   $POST = $_SERVER['REQUEST_METHOD'] === 'POST';
